@@ -1,10 +1,12 @@
-.git
-.github
+# The only image is built from the repository root for the AI service.
+**
+!apps/
+!apps/ai/
+!apps/ai/Dockerfile
+!apps/ai/requirements.txt
+!apps/ai/start.py
+!apps/ai/app/
+!apps/ai/app/**
+**/__pycache__/
+**/*.pyc
 **/.env*
-**/.next
-**/.venv
-**/__pycache__
-**/dist
-**/node_modules
-gha-creds-*.json
-
