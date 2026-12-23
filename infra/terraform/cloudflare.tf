@@ -14,8 +14,8 @@ variable "ai_service_url" {
 
 variable "enable_deployments" {
   type        = bool
-  default     = false
-  description = "Enable writes to production only after the cutover review."
+  default     = true
+  description = "Release main after CI passes. Set false to pause production releases."
 }
 
 provider "cloudflare" {}
