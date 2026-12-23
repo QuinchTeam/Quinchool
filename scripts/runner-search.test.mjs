@@ -48,7 +48,7 @@ test("require a completed search and keep only bounded HTTPS results", () => {
 test("separate searches preserve successes and leave dates to the grader", async () => {
   const prompts = [];
   const criteria = {
-    roles: ["Full Stack Developer"],
+    roles: ["custom narrow title"],
     sources: ["LinkedIn", "JobStreet", "OnlineJobs.ph"],
     timeRange: "TODAY",
     philippinesWorkModes: ["Remote"],
@@ -65,9 +65,14 @@ test("separate searches preserve successes and leave dates to the grader", async
   assert.equal(prompts.length, 3);
   assert.match(
     prompts[0],
-    /site:linkedin\.com\/jobs\/view\/ Full Stack Developer Philippines/,
+    /site:linkedin\.com\/jobs\/view\/ .*software engineer.*Philippines/,
   );
-  assert.doesNotMatch(prompts[0], /jobstreet|TODAY/);
+  assert.doesNotMatch(prompts[0], /jobstreet|TODAY|custom narrow title/);
+  for (const prompt of prompts) {
+    assert.match(prompt, /frontend.*backend.*full stack/);
+    assert.match(prompt, /AI engineer.*forward deployed/);
+    assert.match(prompt, /Philippines/);
+  }
   assert.deepEqual(
     result.listings.map((l) => l.url),
     ["LinkedIn", "OnlineJobs.ph"],
