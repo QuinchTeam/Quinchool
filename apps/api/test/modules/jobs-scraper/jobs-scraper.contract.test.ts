@@ -3,6 +3,8 @@ import { test } from "node:test";
 
 import {
   DEFAULT_JOB_SCRAPER_CONFIG,
+  todaysJobs,
+  JOB_SOURCES,
   storedJobScraperConfigSchema,
   getUnsetScanCriteria,
   jobScraperConfigSchema,
@@ -25,18 +27,28 @@ const validConfig = {
   philippinesWorkModes: [],
 };
 
-test("retired boards disappear from saved preferences without widening a scan", () => {
-  const mixed = { ...validConfig, sources: ["Retired board", "JobStreet"] };
-  assert.deepEqual(storedJobScraperConfigSchema.parse(mixed).sources, [
-    "JobStreet",
+test("every saved or incoming config uses the three current boards and today", () => {
+  for (const schema of [storedJobScraperConfigSchema, jobScraperConfigSchema]) {
+    const parsed = schema.parse({
+      ...validConfig,
+      sources: ["Retired board"],
+      timeRange: "CUSTOM",
+      customStartDate: "2020-01-01",
+    });
+    assert.deepEqual(parsed.sources, JOB_SOURCES);
+    assert.equal(parsed.timeRange, "TODAY");
+    assert.equal(parsed.customStartDate, null);
+  }
+});
+
+test("job reads switch dates at midnight in Manila and exclude future timestamps", () => {
+  const now = new Date("2026-12-23T16:00:15Z");
+  const filter = todaysJobs(now);
+  assert.equal(filter.postedDate.toISOString(), "2026-12-24T00:00:00.000Z");
+  assert.deepEqual(filter.OR, [
+    { postedAt: null },
+    { postedAt: { gte: new Date("2026-12-23T16:00:00Z"), lte: now } },
   ]);
-  assert.equal(jobScraperConfigSchema.safeParse(mixed).success, false);
-  const retired = storedJobScraperConfigSchema.parse({
-    ...validConfig,
-    sources: ["Retired board"],
-  });
-  assert.deepEqual(getUnsetScanCriteria(retired), ["a source"]);
-  assert.equal(scanRequestSchema.safeParse({ config: retired }).success, false);
 });
 
 test("dedupes criteria case-insensitively and keeps the first spelling", () => {
@@ -66,40 +78,27 @@ test("a filled config has nothing left to set", () => {
   assert.deepEqual(getUnsetScanCriteria(config), []);
 });
 
-test("a CUSTOM range needs both dates", () => {
-  const parsed = jobScraperConfigSchema.safeParse({
-    ...validConfig,
-    timeRange: "CUSTOM",
-    customStartDate: "2026-08-20",
-    customEndDate: null,
+test("automatic scans use only the paired provider selection and server ingestion", () => {
+  const input = {
+    discovery: "automatic",
+    deviceId: "21ff0010-2386-4f80-85cf-d376cb6315d2",
+    provider: "claude",
+    providers: ["claude", "agy"],
+  };
+  const parsed = scanOptionsSchema.parse({
+    ...input,
+    alertHtml: ["untrusted"],
   });
-
-  assert.equal(parsed.success, false);
-  assert.match(parsed.error!.issues[0]!.message, /both custom range dates/);
-});
-
-test("a CUSTOM range may not run backwards", () => {
-  const parsed = jobScraperConfigSchema.safeParse({
-    ...validConfig,
-    timeRange: "CUSTOM",
-    customStartDate: "2026-08-25",
-    customEndDate: "2026-08-20",
-  });
-
-  assert.equal(parsed.success, false);
-  assert.match(parsed.error!.issues[0]!.message, /start on or before/);
-});
-
-test("an old but well-formed CUSTOM range still scans", () => {
-  // Seven-day recency is a save rule; an older saved range must still scan.
-  const parsed = jobScraperConfigSchema.safeParse({
-    ...validConfig,
-    timeRange: "CUSTOM",
-    customStartDate: "2020-01-01",
-    customEndDate: "2020-01-05",
-  });
-
-  assert.equal(parsed.success, true);
+  assert.equal("alertHtml" in parsed, false);
+  assert.equal(parsed.mode, "rule-based");
+  assert.equal(
+    scanOptionsSchema.safeParse({ ...input, providers: ["codex"] }).success,
+    false,
+  );
+  assert.equal(
+    scanOptionsSchema.safeParse({ ...input, mode: "llm-based" }).success,
+    false,
+  );
 });
 
 test("scanId and scannedAt are optional", () => {

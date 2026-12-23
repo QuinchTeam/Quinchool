@@ -56,7 +56,7 @@ const CONFIG: JobScraperConfig = {
     "Neo4j",
     "Redis",
   ],
-  sources: ["LinkedIn", "JobStreet"],
+  sources: ["LinkedIn", "JobStreet", "OnlineJobs.ph"],
   timeRange: "TODAY",
   customStartDate: null,
   customEndDate: null,

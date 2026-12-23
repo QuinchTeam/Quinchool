@@ -24,6 +24,7 @@ const poll = z.object({
   webSearch: z.boolean().default(false),
 });
 const discovery = z.object({
+  alertHtml: z.array(z.string().max(180_000)).max(5).default([]),
   stats: z.array(boardSearchStats).max(3).default([]),
   lease: z.uuid(),
   listings: z
@@ -33,7 +34,7 @@ const discovery = z.object({
         content: z.string().trim().min(1).max(4000),
       }),
     )
-    .max(30)
+    .max(90)
     .nullable(),
 });
 const proof = z.string().regex(/^[0-9a-f]{64}$/);
@@ -120,6 +121,7 @@ export class RunnerController {
       input.lease,
       input.listings,
       input.stats,
+      input.alertHtml,
     );
   }
 

@@ -85,7 +85,7 @@ export class RunnerService {
             hasEvery:
               options.discovery === "codex"
                 ? ["codex", options.provider]
-                : [options.provider],
+                : (options.providers ?? [options.provider]),
           },
         },
       }))
@@ -133,9 +133,7 @@ export class RunnerService {
         scanStatus: "RUNNING",
         scanDeadline: { gt: now },
         scanPrepared: { not: Prisma.DbNull },
-        ...(webSearch && providers.includes("codex")
-          ? {}
-          : { scanStep: "ANALYZING" }),
+        ...(webSearch ? {} : { scanStep: "ANALYZING" }),
         OR: [{ scanLeaseUntil: null }, { scanLeaseUntil: { lte: now } }],
         AND: [
           {
@@ -166,9 +164,13 @@ export class RunnerService {
       return {
         ...task,
         kind: "web-search",
-        provider: "codex",
+        provider:
+          request.discovery === "automatic" ? request.provider : "codex",
+        providers:
+          request.discovery === "automatic" ? request.providers : undefined,
         criteria: {
           roles,
+          scannedAt: request.scannedAt,
           sources,
           philippinesWorkModes,
           targets: request.targets,
@@ -207,6 +209,7 @@ export class RunnerService {
     lease: string,
     listings: { url: string; content: string }[] | null,
     stats: BoardSearchStats[],
+    alertHtml: string[],
   ) {
     const { id, userId } = await this.authenticate(header);
     const where = {
@@ -221,8 +224,14 @@ export class RunnerService {
     });
     if (!row) throw new ConflictException("Inactive search lease.");
     const request = scanRequestSchema.parse(row.scanRequest);
-    if (request.discovery !== "codex")
+    if (request.discovery !== "codex" && request.discovery !== "automatic")
       throw new ConflictException("Unexpected discovery result.");
+    const alertsOnly =
+      request.discovery === "automatic" && !request.providers?.length;
+    if (request.discovery === "automatic" && alertHtml.length) {
+      request.alertHtml = alertHtml;
+      listings ??= [];
+    }
     if (listings && request.refresh) {
       // A refresh cannot introduce new jobs or mix evidence across users.
       const saved = await this.prisma.scrapedJob.findMany({
@@ -254,16 +263,17 @@ export class RunnerService {
           ? {
               ...clearScan,
               scanStatus: "FAILED",
-              scanError:
-                "Codex search failed. Check your CLI sign-in and usage limits, or import Google results.",
+              scanError: alertsOnly
+                ? "No recent HTML exports in ~/.quinchool/job-alerts. Select an agent or save a job alert first."
+                : "Search failed. Check each connected agent’s sign-in and usage limits.",
             }
           : {
               scanRequest: {
                 ...request,
                 listings,
-                failedSources: stats
-                  .filter((s) => s.failed)
-                  .map((s) => s.source),
+                failedSources: alertsOnly
+                  ? []
+                  : stats.filter((s) => s.failed).map((s) => s.source),
               },
               scanPrepared: Prisma.DbNull,
               scanLeaseId: null,
@@ -281,6 +291,7 @@ export class RunnerService {
       failed,
       enriched,
       enrichmentFailed,
+      failedProviders,
     } of stats) {
       domainLog(
         failed || !accepted || enrichmentFailed ? "warn" : "info",
@@ -293,6 +304,7 @@ export class RunnerService {
           accepted,
           enriched,
           enrichmentFailed: Number(enrichmentFailed),
+          failedProviders: failedProviders.join(","),
           failed: Number(failed),
         },
       );

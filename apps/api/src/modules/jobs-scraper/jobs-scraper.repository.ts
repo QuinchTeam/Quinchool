@@ -5,6 +5,8 @@ import { Prisma } from "../../generated/prisma/client";
 import {
   DEFAULT_JOB_SCRAPER_CONFIG,
   getSourceJobId,
+  manilaDay,
+  todaysJobs,
   type JobScraperConfig,
   storedJobScraperConfigSchema,
   JOB_SOURCES,
@@ -39,7 +41,6 @@ export function activeLease(userId: string, scanId: string, lease: string) {
   };
 }
 
-const STALE_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
 // Longer than the 5-minute AI call, so only a scan killed mid-run (e.g. by a deploy) times out.
 const SCAN_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -118,18 +119,14 @@ export class JobsScraperRepository {
       });
       config = await this.upsertConfigRow(userId);
     }
-    // Listings no scan has seen recently are most likely filled or taken down.
-    const fresh = {
-      userId,
-      lastSeenAt: { gte: new Date(Date.now() - STALE_AFTER_MS) },
-    };
+    const fresh = { userId, ...todaysJobs(new Date()) };
     const [jobs, counts, newJobCount] = await Promise.all([
       // shortcut: the cap drops rejected jobs first; paginate when users outgrow it.
       this.prisma.scrapedJob.findMany({
         where: fresh,
         orderBy: [
           { classification: "asc" },
-          { lastSeenAt: "desc" },
+          { postedAt: { sort: "desc", nulls: "last" } },
           { firstSeenAt: "desc" },
         ],
         take: 300,
@@ -142,7 +139,7 @@ export class JobsScraperRepository {
       }),
       config.lastScanId
         ? this.prisma.scrapedJob.count({
-            where: { userId, firstSeenScanId: config.lastScanId },
+            where: { ...fresh, firstSeenScanId: config.lastScanId },
           })
         : Promise.resolve(0),
     ]);
@@ -180,6 +177,8 @@ export class JobsScraperRepository {
     options: ScanOptions,
   ): Promise<boolean> {
     const started = new Date();
+    const search =
+      options.discovery === "codex" || options.discovery === "automatic";
     const targets = options.refresh
       ? (
           await Promise.all(
@@ -187,10 +186,10 @@ export class JobsScraperRepository {
               this.prisma.scrapedJob.findMany({
                 where: {
                   userId,
-                  source,
                   isSearchResult: true,
                   classification: { in: ["MATCH", "POTENTIAL"] },
-                  lastSeenAt: { gte: new Date(Date.now() - STALE_AFTER_MS) },
+                  ...todaysJobs(started),
+                  source,
                 },
                 select: { url: true, title: true, source: true },
                 orderBy: [{ lastSeenAt: "asc" }, { id: "asc" }],
@@ -233,17 +232,12 @@ export class JobsScraperRepository {
         scanDeadline: new Date(started.getTime() + SCAN_TIMEOUT_MS),
         scanRequest: request,
         scanDeviceId:
-          options.mode === "agentic" || options.discovery === "codex"
-            ? options.deviceId
-            : null,
-        scanPrepared:
-          options.discovery === "codex"
-            ? { kind: "web-search" }
-            : Prisma.DbNull,
+          options.mode === "agentic" || search ? options.deviceId : null,
+        scanPrepared: search ? { kind: "web-search" } : Prisma.DbNull,
         scanStatus: "RUNNING",
         scanStartedAt: started,
         scanError: null,
-        scanStep: options.discovery === "codex" ? "SEARCHING" : null,
+        scanStep: search ? "SEARCHING" : null,
         scanStepCount: null,
       },
     });
@@ -379,7 +373,20 @@ export class JobsScraperRepository {
           data: { ...clearScan, scanStatus: null },
         });
         if (!claimed.count) return false;
+        const now = new Date();
+        const day = manilaDay(now);
         for (const job of jobs) {
+          if (job.postedDate !== day || !JOB_SOURCES.includes(job.source))
+            continue;
+          if (job.postedAt) {
+            const posted = new Date(job.postedAt);
+            if (
+              !Number.isFinite(posted.getTime()) ||
+              posted > now ||
+              manilaDay(posted) !== day
+            )
+              continue;
+          }
           const sourceJobId = getSourceJobId(job.url, job.source);
           const existing = await transaction.scrapedJob.findUnique({
             where: {
@@ -390,6 +397,7 @@ export class JobsScraperRepository {
               },
             },
             select: {
+              firstSeenAt: true,
               isManualClassification: true,
               isSearchResult: true,
               company: true,
@@ -403,6 +411,8 @@ export class JobsScraperRepository {
               description: true,
             },
           });
+          // An ID we already saw before today cannot be a new posting today.
+          if (existing && manilaDay(existing.firstSeenAt) !== day) continue;
           const commonData = {
             isSearchResult,
             employmentType: job.employmentType ?? undefined,
@@ -494,7 +504,7 @@ export class JobsScraperRepository {
         });
         return true;
       },
-      { timeout: 30_000 },
+      { timeout: 90_000 },
     );
   }
 
@@ -517,43 +527,15 @@ function toConfigData(config: JobScraperConfig) {
     excludedTechnologies: config.excludedTechnologies,
     sources: config.sources,
     timeRange: config.timeRange,
-    customStartDate: config.customStartDate
-      ? new Date(`${config.customStartDate}T00:00:00Z`)
-      : null,
-    customEndDate: config.customEndDate
-      ? new Date(`${config.customEndDate}T00:00:00Z`)
-      : null,
+    customStartDate: null,
+    customEndDate: null,
     worldwideWorkModes: config.worldwideWorkModes,
     philippinesWorkModes: config.philippinesWorkModes,
   };
 }
 
-function toJobScraperConfig(config: {
-  customEndDate: Date | null;
-  customStartDate: Date | null;
-  excludedLevels: string[];
-  excludedTechnologies: string[];
-  includedLevels: string[];
-  philippinesWorkModes: string[];
-  requiredTechnologies: string[];
-  roles: string[];
-  sources: string[];
-  timeRange: string;
-  worldwideWorkModes: string[];
-}): JobScraperConfig {
-  return storedJobScraperConfigSchema.parse({
-    roles: config.roles,
-    includedLevels: config.includedLevels,
-    requiredTechnologies: config.requiredTechnologies,
-    excludedLevels: config.excludedLevels,
-    excludedTechnologies: config.excludedTechnologies,
-    sources: config.sources,
-    timeRange: config.timeRange,
-    customStartDate: config.customStartDate?.toISOString().slice(0, 10) ?? null,
-    customEndDate: config.customEndDate?.toISOString().slice(0, 10) ?? null,
-    worldwideWorkModes: config.worldwideWorkModes,
-    philippinesWorkModes: config.philippinesWorkModes,
-  });
+function toJobScraperConfig(config: unknown): JobScraperConfig {
+  return storedJobScraperConfigSchema.parse(config);
 }
 
 function toSavedJob(

@@ -96,7 +96,11 @@ export class JobsScraperController {
     }
 
     // A second click while a scan runs just returns the running state.
-    if (options.mode === "agentic" || options.discovery === "codex") {
+    if (
+      options.mode === "agentic" ||
+      options.discovery === "codex" ||
+      options.discovery === "automatic"
+    ) {
       await this.runners.requireOnline(userId, options);
     }
     await this.jobsScraper.start(userId, config, options);

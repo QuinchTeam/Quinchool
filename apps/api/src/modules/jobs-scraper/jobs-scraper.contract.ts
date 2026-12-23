@@ -2,12 +2,6 @@ import { z } from "zod";
 
 export const JOB_SOURCES = ["LinkedIn", "JobStreet", "OnlineJobs.ph"] as const;
 export const JOB_WORK_MODES = ["Remote", "Hybrid", "Onsite"] as const;
-export const JOB_TIME_RANGES = [
-  "LAST_HOUR",
-  "TODAY",
-  "THIS_WEEK",
-  "CUSTOM",
-] as const;
 export const JOB_CLASSIFICATIONS = ["MATCH", "POTENTIAL", "REJECTED"] as const;
 
 const criterionSchema = z.string().trim().min(1).max(80);
@@ -16,7 +10,7 @@ const criteriaSchema = z
   .max(30)
   .transform(uniqueStrings);
 
-// Saved preferences can reference retired boards. Never select new ones on the user’s behalf.
+// Old saved filters and stale clients cannot narrow the boards or widen the date window.
 export const storedJobScraperConfigSchema = z
   .object({
     roles: criteriaSchema,
@@ -24,14 +18,6 @@ export const storedJobScraperConfigSchema = z
     requiredTechnologies: criteriaSchema,
     excludedLevels: criteriaSchema,
     excludedTechnologies: criteriaSchema,
-    sources: z
-      .array(z.string())
-      .transform((saved) =>
-        JOB_SOURCES.filter((source) => saved.includes(source)),
-      ),
-    timeRange: z.enum(JOB_TIME_RANGES),
-    customStartDate: z.iso.date().nullable(),
-    customEndDate: z.iso.date().nullable(),
     worldwideWorkModes: z
       .array(z.enum(JOB_WORK_MODES))
       .transform(uniqueStrings),
@@ -39,46 +25,45 @@ export const storedJobScraperConfigSchema = z
       .array(z.enum(JOB_WORK_MODES))
       .transform(uniqueStrings),
   })
-  .superRefine((value, context) => {
-    if (value.timeRange !== "CUSTOM") {
-      return;
-    }
+  .transform((preferences) => ({
+    ...preferences,
+    sources: [...JOB_SOURCES],
+    timeRange: "TODAY" as const,
+    customStartDate: null,
+    customEndDate: null,
+  }));
 
-    if (!value.customStartDate || !value.customEndDate) {
-      context.addIssue({
-        code: "custom",
-        message: "Choose both custom range dates.",
-        path: ["customStartDate"],
-      });
-      return;
-    }
+export const jobScraperConfigSchema = storedJobScraperConfigSchema;
 
-    // Saved ranges may be older than seven days; scanning only checks their order.
-    if (value.customStartDate > value.customEndDate) {
-      context.addIssue({
-        code: "custom",
-        message: "Custom range must start on or before it ends.",
-        path: ["customEndDate"],
-      });
-    }
-  });
+export function manilaDay(now: Date) {
+  return new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
+}
 
-export const jobScraperConfigSchema = storedJobScraperConfigSchema.safeExtend({
-  sources: z.array(z.enum(JOB_SOURCES)).min(1).transform(uniqueStrings),
-});
+export function todaysJobs(now: Date) {
+  const day = manilaDay(now);
+  const start = new Date(day + "T00:00:00+08:00");
+  return {
+    source: { in: [...JOB_SOURCES] },
+    postedDate: new Date(day + "T00:00:00Z"),
+    OR: [{ postedAt: null }, { postedAt: { gte: start, lte: now } }],
+  };
+}
 
 export type JobScraperConfig = z.infer<typeof jobScraperConfigSchema>;
 
 export const runnerProvider = z.enum(["codex", "claude", "agy"]);
 
 const options = z.object({
-  discovery: z.enum(["listing", "codex", "google"]).default("listing"),
+  discovery: z
+    .enum(["listing", "codex", "google", "automatic"])
+    .default("listing"),
   searchText: z.string().trim().max(60_000).optional(),
   refresh: z.boolean().optional(),
   mode: z.enum(["rule-based", "llm-based", "agentic"]).default("rule-based"),
   fallback: z.boolean().default(false),
   deviceId: z.uuid().optional(),
   provider: runnerProvider.optional(),
+  providers: z.array(runnerProvider).max(3).optional(),
   listings: z
     .array(
       z.object({
@@ -91,6 +76,18 @@ const options = z.object({
 });
 
 export const scanOptionsSchema = options.prefault({}).refine((input) => {
+  if (input.discovery === "automatic")
+    return (
+      !!input.deviceId &&
+      !!input.provider &&
+      !!input.providers &&
+      (!input.providers.length || input.providers[0] === input.provider) &&
+      input.mode === "rule-based" &&
+      !input.refresh &&
+      !input.listings.length &&
+      !input.searchText
+    );
+  if (input.providers) return false;
   if (input.refresh && input.discovery !== "codex") return false;
   if (input.discovery === "listing")
     return input.listings.length > 0 && !input.searchText;
@@ -104,9 +101,10 @@ export const boardSearchStats = z.object({
   source: z.enum(JOB_SOURCES),
   searches: z.int().nonnegative(),
   returned: z.int().nonnegative(),
-  accepted: z.int().min(0).max(10),
+  accepted: z.int().min(0).max(30),
   failed: z.boolean(),
-  enriched: z.int().min(0).max(8).default(0),
+  failedProviders: z.array(runnerProvider).max(3).default([]),
+  enriched: z.int().min(0).max(30).default(0),
   enrichmentFailed: z.boolean().default(false),
 });
 
@@ -123,8 +121,13 @@ export const scanRequestSchema = z.object({
     )
     .max(24)
     .optional(),
+  alertHtml: z.array(z.string().max(180_000)).max(5).optional(),
   failedSources: z.array(z.enum(JOB_SOURCES)).max(3).optional(),
   ...options.shape,
+  listings: z
+    .array(options.shape.listings.unwrap().element)
+    .max(90)
+    .default([]),
   config: jobScraperConfigSchema,
   scanId: z.string().min(1).optional(),
   scannedAt: z.iso.datetime({ offset: true }).optional(),
@@ -211,12 +214,11 @@ export const DEFAULT_JOB_SCRAPER_CONFIG: JobScraperConfig = {
   philippinesWorkModes: [],
 };
 
-// These four criteria are required by both the API and AI scan boundaries.
+// These criteria are required by both the API and AI scan boundaries.
 export function getUnsetScanCriteria(config: JobScraperConfig): string[] {
   return [
     config.roles.length === 0 ? "a role" : "",
     config.includedLevels.length === 0 ? "a level" : "",
-    config.sources.length === 0 ? "a source" : "",
     config.worldwideWorkModes.length === 0 &&
     config.philippinesWorkModes.length === 0
       ? "a location and work mode"

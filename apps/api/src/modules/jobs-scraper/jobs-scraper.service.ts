@@ -38,7 +38,8 @@ export class JobsScraperService {
     const scanId = randomUUID();
     if (!(await this.repository.startScan(userId, scanId, config, options)))
       return;
-    if (options.discovery !== "codex") await this.enqueue(userId, scanId);
+    if (options.discovery !== "codex" && options.discovery !== "automatic")
+      await this.enqueue(userId, scanId);
   }
 
   async enqueue(userId: string, scanId: string) {
