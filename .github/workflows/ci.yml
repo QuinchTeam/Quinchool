@@ -25,7 +25,7 @@ jobs:
         run: pnpm lint:tailwind
 
   observability:
-    name: Observability migration
+    name: Application checks
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://test:test@localhost:5432/test
@@ -51,7 +51,13 @@ jobs:
       - run: pnpm --filter @quinchool/web exec next typegen
       - run: pnpm --filter @quinchool/web check
       - run: pnpm --filter @quinchool/web test
-      - name: Validate production collector
+      - name: Bundle API Worker with Nest metadata
         run: |
-          docker build --file infra/otel-collector/Dockerfile --tag quinchool-otel-validation .
-          docker run --rm -e GOOGLE_CLOUD_PROJECT=validation-project quinchool-otel-validation validate --config=/etc/otelcol-google/config.yaml
+          node scripts/worker-prisma.mjs
+          pnpm --filter @quinchool/api build:worker
+          pnpm --filter @quinchool/api exec wrangler deploy --dry-run
+      - name: Bundle Web Worker
+        env:
+          QUINCHOOL_WORKER: "1"
+          NEXT_PUBLIC_API_URL: https://api.quinchool.quinchy.dev
+        run: pnpm --filter @quinchool/web build:worker

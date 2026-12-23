@@ -1,107 +1,104 @@
-name: "🚀 Deploy"
+name: Deploy
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      ai_only:
+        description: Deploy only the private Modal service
+        type: boolean
+        default: true
 
 permissions:
   contents: read
-  # Required by google-github-actions/auth for Workload Identity Federation.
-  id-token: write
+
+concurrency:
+  group: production
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    name: ${{ matrix.label }}
+    if: github.ref == 'refs/heads/main' && (inputs.ai_only || vars.ENABLE_DEPLOYMENTS == 'true')
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Private: only the API calls it, with an ID token. Generation is
-          # slow, so the request timeout matches the API's own client timeout.
-          - service: ai
-            label: "🤖 AI"
-            serviceFlags: --no-allow-unauthenticated --timeout=300 --cpu-throttling
-            flags: >-
-              --memory=1Gi
-              --set-env-vars=CRAWL4AI_URL=${{ vars.CRAWL4AI_URL }},GEMINI_MODEL=${{ vars.GEMINI_MODEL }},LANGFUSE_HOST=${{ vars.LANGFUSE_HOST }},OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318,GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }},OTEL_SERVICE_NAME=quinchool-ai
-              --set-secrets=GEMINI_API_KEY=gemini-api-key:latest,CLOUDFLARE_ACCOUNT_ID=cloudflare-account-id:latest,CLOUDFLARE_API_TOKEN=cloudflare-api-token:latest,OPENROUTER_API_KEY=openrouter-api-key:latest,GROQ_API_KEY=groq-api-key:latest,LANGFUSE_PUBLIC_KEY=langfuse-public-key:latest,LANGFUSE_SECRET_KEY=langfuse-secret-key:latest
-          # Public: the browser calls it directly with the session cookie.
-          # Request-based CPU to stay in the free tier. Scans still finish after the 202
-          # because the client polls every 3s, and each poll lends the instance CPU.
-          # ponytail: one instance so polls hit the scanning one; move scans to Cloud Tasks if this ceiling bites.
-          - service: api
-            label: "⚙️ API"
-            serviceFlags: --allow-unauthenticated --timeout=300 --cpu-throttling --max-instances=1
-            flags: >-
-              --set-env-vars=AI_SERVICE_URL=${{ vars.AI_SERVICE_URL }},BETTER_AUTH_URL=${{ vars.API_URL }},WEB_ORIGIN=${{ vars.WEB_URL }},COOKIE_DOMAIN=${{ vars.COOKIE_DOMAIN }},S3_ENDPOINT=${{ vars.S3_ENDPOINT }},S3_REGION=${{ vars.S3_REGION }},S3_BUCKET=${{ vars.S3_BUCKET }},OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318,GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }},OTEL_SERVICE_NAME=quinchool-api
-              --set-secrets=DATABASE_URL=database-url:latest,BETTER_AUTH_SECRET=better-auth-secret:latest,S3_ACCESS_KEY_ID=s3-access-key-id:latest,S3_SECRET_ACCESS_KEY=s3-secret-access-key:latest
-          - service: web
-            label: "🌐 Web"
-            serviceFlags: --allow-unauthenticated --cpu-throttling
-            buildArgs: >-
-              --build-arg NEXT_PUBLIC_API_URL=${{ vars.API_URL }}
-              --build-arg NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
-              --build-arg SENTRY_ORG=${{ vars.SENTRY_ORG }}
-              --build-arg SENTRY_PROJECT=${{ vars.SENTRY_PROJECT }}
-              --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN
-            flags: >-
-              --set-env-vars=SENTRY_DSN=${{ vars.SENTRY_DSN }},OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318,GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }},OTEL_SERVICE_NAME=quinchool-web
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-
-      - uses: google-github-actions/auth@v2
+      - uses: pnpm/action-setup@v4
+        if: ${{ !inputs.ai_only }}
+      - uses: actions/setup-node@v4
+        if: ${{ !inputs.ai_only }}
         with:
-          project_id: ${{ vars.GCP_PROJECT_ID }}
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
-
-      - uses: google-github-actions/setup-gcloud@v2
-
-      - name: Authenticate Docker to Artifact Registry
-        run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
-
-      - name: Build and push
+          node-version: 22
+          cache: pnpm
+      - name: Prepare both Workers before changing production
+        if: ${{ !inputs.ai_only }}
         env:
-          IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/quinchool/${{ matrix.service }}:${{ github.sha }}
-          DOCKER_BUILDKIT: "1"
+          NEXT_PUBLIC_API_URL: ${{ vars.API_URL }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          QUINCHOOL_WORKER: "1"
         run: |
-          if [ "${{ matrix.service }}" = "web" ]; then
-            # Used only by the web build's BuildKit secret mount; never written
-            # to the image or command output.
-            export SENTRY_AUTH_TOKEN="$(gcloud secrets versions access latest --secret=sentry-auth-token)"
-          fi
-          docker build \
-            --file apps/${{ matrix.service }}/Dockerfile \
-            ${{ matrix.buildArgs }} \
-            --tag "$IMAGE" \
-            .
-          docker push "$IMAGE"
+          pnpm install --frozen-lockfile
+          node scripts/worker-prisma.mjs
+          pnpm --filter @quinchool/api build:worker
+          pnpm --filter @quinchool/api exec wrangler deploy --dry-run
+          pnpm --filter @quinchool/web build:worker
 
-      - name: Deploy to Cloud Run
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Publish authenticated FastAPI server
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          LANGFUSE_HOST: ${{ vars.LANGFUSE_HOST }}
         run: |
-          COLLECTOR_IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/quinchool/otel-collector:${{ github.sha }}-${{ matrix.service }}"
-          docker build --file infra/otel-collector/Dockerfile --tag "$COLLECTOR_IMAGE" .
-          docker push "$COLLECTOR_IMAGE"
-          SERVICE_CONFIG="$(mktemp)"
-          gcloud run services describe quinchool-${{ matrix.service }} \
-            --region ${{ vars.GCP_REGION }} --format=json > "$SERVICE_CONFIG"
-          APP_CONTAINER="$(jq -er '[.spec.template.spec.containers[] | select((.ports // []) | length > 0)] | if length == 1 then .[0].name else error("Expected exactly one ingress container") end' "$SERVICE_CONFIG")"
-          gcloud run deploy quinchool-${{ matrix.service }} \
-            --region ${{ vars.GCP_REGION }} \
-            --service-account ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }} \
-            --quiet \
-            ${{ matrix.serviceFlags }} \
-            --container "$APP_CONTAINER" \
-            --depends-on otel-collector \
-            --image ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/quinchool/${{ matrix.service }}:${{ github.sha }} \
-            --port 8080 \
-            ${{ matrix.flags }} \
-            --container otel-collector \
-            --image "$COLLECTOR_IMAGE" \
-            --memory 128Mi \
-            --cpu 0.25 \
-            --set-env-vars GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }} \
-            --startup-probe httpGet.path=/,httpGet.port=13133,timeoutSeconds=5,periodSeconds=5,failureThreshold=12 \
-            --liveness-probe httpGet.path=/,httpGet.port=13133,timeoutSeconds=5,periodSeconds=30,failureThreshold=3
+          python -m pip install modal
+          modal image build -f apps/ai/Dockerfile -t "quinchool-ai:$GITHUB_SHA" .
+          modal server deploy --yes --app-name quinchool-ai --image "quinchool-ai:$GITHUB_SHA" \
+            --port 8080 --secret quinchool-ai --env-var "LANGFUSE_HOST=$LANGFUSE_HOST" \
+            --memory 3072 --min-containers 0 --max-containers 1 --max-concurrency 3
+
+      - name: Wait for private readiness
+        if: ${{ !inputs.ai_only }}
+        env:
+          AI_SERVICE_URL: ${{ vars.AI_SERVICE_URL }}
+          MODAL_PROXY_TOKEN: ${{ secrets.MODAL_PROXY_TOKEN }}
+        run: |
+          curl --fail --silent --show-error --retry 7 --retry-delay 4 --max-time 15 \
+            -H "Authorization: Bearer $MODAL_PROXY_TOKEN" "$AI_SERVICE_URL/health"
+      - name: Apply compatible database migrations once
+        if: ${{ !inputs.ai_only }}
+        env:
+          DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+        run: pnpm exec prisma migrate deploy
+
+      - name: Publish API and bind its runtime secrets
+        if: ${{ !inputs.ai_only }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          MODAL_PROXY_TOKEN: ${{ secrets.MODAL_PROXY_TOKEN }}
+          AI_SERVICE_URL: ${{ vars.AI_SERVICE_URL }}
+          API_URL: ${{ vars.API_URL }}
+          WEB_URL: ${{ vars.WEB_URL }}
+          COOKIE_DOMAIN: ${{ vars.COOKIE_DOMAIN }}
+        run: |
+          set -eu
+          : "${DATABASE_URL:?}" "${BETTER_AUTH_SECRET:?}" "${MODAL_PROXY_TOKEN:?}" "${CLOUDFLARE_DEPLOY_TOKEN:?}"
+          file="$(mktemp --suffix=.json)"
+          trap 'rm -f "$file"' EXIT
+          jq -n '{DATABASE_URL: env.DATABASE_URL, BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET, MODAL_PROXY_TOKEN: env.MODAL_PROXY_TOKEN}' > "$file"
+          pnpm --filter @quinchool/api deploy:worker --secrets-file "$file" \
+            --var "AI_SERVICE_URL:$AI_SERVICE_URL" --var "BETTER_AUTH_URL:$API_URL" \
+            --var "WEB_ORIGIN:$WEB_URL" --var "COOKIE_DOMAIN:$COOKIE_DOMAIN"
+          curl --fail --silent --show-error --retry 4 "$API_URL/health"
+      - name: Publish Web
+        if: ${{ !inputs.ai_only }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+        run: pnpm --filter @quinchool/web deploy:worker --var "SENTRY_DSN:$SENTRY_DSN"
