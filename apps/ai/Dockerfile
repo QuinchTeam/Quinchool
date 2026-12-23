@@ -8,7 +8,9 @@ WORKDIR /app
 RUN groupadd --system --gid 1001 app \
   && useradd --system --create-home --uid 1001 --gid app ai
 COPY apps/ai/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir --requirement requirements.txt \
+# Playwright's Node driver needs libatomic before it can install browser deps.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+  && pip install --no-cache-dir --requirement requirements.txt \
   && python -m playwright install --with-deps chromium \
   && chmod -R a+rX /opt/browsers \
   && rm -rf /var/lib/apt/lists/*
