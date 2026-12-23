@@ -29,7 +29,12 @@ if (/["%$\\\r\n]/.test(path))
 // Run a private copy so changing branches cannot change the code that runs at login.
 await mkdir(directory, { recursive: true, mode: 0o700 });
 await mkdir(units, { recursive: true });
-for (const file of ["runner.mjs", "runner-connect.mjs", "runner-search.mjs"])
+for (const file of [
+  "runner.mjs",
+  "runner-connect.mjs",
+  "runner-search.mjs",
+  "runner-lease.mjs",
+])
   await copyFile(new URL(file, import.meta.url), join(directory, file));
 
 await writeFile(

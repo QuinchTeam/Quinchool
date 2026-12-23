@@ -22,6 +22,7 @@ import {
   searchPrompt,
   searchSchema,
 } from "./runner-search.mjs";
+import { keepLease, submitWithRetry } from "./runner-lease.mjs";
 import { listenForPairing } from "./runner-connect.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -94,7 +95,7 @@ async function request(path, body, token, method = "POST") {
   const response = await fetch(api.origin + "/jobs-scraper/runners" + path, {
     method,
     redirect: "error",
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(method === "PATCH" ? 8000 : 45_000),
     headers: {
       "Content-Type": "application/json",
       ...(token && { Authorization: "Bearer " + token }),
@@ -306,18 +307,10 @@ async function run(task, token, tools) {
   const controller = new AbortController();
   const evidence = [];
   const timer = setTimeout(() => controller.abort(), remaining);
-  const heartbeat = setInterval(async () => {
-    try {
-      await request(
-        path,
-        { lease, completed: evidence.length },
-        token,
-        "PATCH",
-      );
-    } catch {
-      controller.abort();
-    }
-  }, 15_000);
+  const stopHeartbeat = keepLease(
+    () => request(path, { lease, completed: evidence.length }, token, "PATCH"),
+    controller,
+  );
   try {
     if (task.kind === "web-search") {
       const selected = [...new Set(task.providers ?? [provider])].filter(
@@ -341,8 +334,10 @@ async function run(task, token, tools) {
         : { listings: null, stats: [] };
       if (task.providers) result.alertHtml = await readAlerts();
       controller.signal.throwIfAborted();
-      clearInterval(heartbeat);
-      await request(path + "/discovery", { lease, ...result }, token);
+      await submitWithRetry(
+        () => request(path + "/discovery", { lease, ...result }, token),
+        controller.signal,
+      );
       return;
     }
     // Leave room to submit completed excerpts even when later listings take too long.
@@ -393,10 +388,13 @@ async function run(task, token, tools) {
       }
     }
     controller.signal.throwIfAborted();
-    await request(path + "/results", { lease, evidence }, token);
+    await submitWithRetry(
+      () => request(path + "/results", { lease, evidence }, token),
+      controller.signal,
+    );
     console.log("Scan submitted.");
   } finally {
-    clearInterval(heartbeat);
+    stopHeartbeat();
     clearTimeout(timer);
   }
 }
