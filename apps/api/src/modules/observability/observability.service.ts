@@ -5,134 +5,7 @@ import {
 } from "@nestjs/common";
 import type { WebTelemetry } from "./observability.contract";
 
-export function webTracePayload(records: WebTelemetry, authenticated = true) {
-  return {
-    resourceSpans: [
-      {
-        resource: {
-          attributes: [
-            {
-              key: "app.telemetry.authenticated",
-              value: { boolValue: authenticated },
-            },
-            {
-              key: "service.name",
-              value: { stringValue: "quinchool-web-browser" },
-            },
-          ],
-        },
-        scopeSpans: [
-          {
-            scope: { name: "quinchool.sentry" },
-            spans: records
-              .filter((record) => record.kind === "trace")
-              .map((record) => {
-                return {
-                  traceId: record.traceId,
-                  spanId: record.spanId,
-                  parentSpanId: record.parentSpanId,
-                  name: record.operation,
-                  attributes: [
-                    {
-                      key: "app.domain",
-                      value: {
-                        stringValue:
-                          record.domain ?? record.operation.split(".")[0],
-                      },
-                    },
-                  ],
-                  kind:
-                    record.operation === "http.client"
-                      ? 3
-                      : record.operation === "http.server"
-                        ? 2
-                        : 1,
-                  status: {
-                    code:
-                      record.status === undefined
-                        ? 0
-                        : record.status === "ok"
-                          ? 1
-                          : 2,
-                  },
-                  startTimeUnixNano: (
-                    BigInt(Math.round(record.startTime * 1e6)) * 1000n
-                  ).toString(),
-                  endTimeUnixNano: (
-                    BigInt(Math.round(record.endTime * 1e6)) * 1000n
-                  ).toString(),
-                };
-              }),
-          },
-        ],
-      },
-    ],
-  };
-}
-
-export function webLogPayload(records: WebTelemetry, authenticated = true) {
-  return {
-    resourceLogs: [
-      {
-        resource: {
-          attributes: [
-            {
-              key: "service.name",
-              value: { stringValue: "quinchool-web-browser" },
-            },
-            {
-              key: "app.telemetry.authenticated",
-              value: { boolValue: authenticated },
-            },
-          ],
-        },
-        scopeLogs: [
-          {
-            scope: { name: "quinchool.sentry" },
-            logRecords: records
-              .filter((record) => record.kind !== "trace")
-              .map((record) => ({
-                timeUnixNano: (BigInt(Date.now()) * 1_000_000n).toString(),
-                body: { stringValue: record.message },
-                severityText: record.severity,
-                severityNumber: {
-                  DEBUG: 5,
-                  INFO: 9,
-                  WARNING: 13,
-                  ERROR: 17,
-                  CRITICAL: 21,
-                }[record.severity],
-                traceId: record.traceId,
-                spanId: record.spanId,
-                attributes: [
-                  {
-                    key: "app.domain",
-                    value: { stringValue: record.domain ?? "application" },
-                  },
-                  ...(record.eventId
-                    ? [
-                        {
-                          key: "sentry.event_id",
-                          value: { stringValue: record.eventId },
-                        },
-                      ]
-                    : []),
-                  ...(record.errorType
-                    ? [
-                        {
-                          key: "error.type",
-                          value: { stringValue: record.errorType },
-                        },
-                      ]
-                    : []),
-                ],
-              })),
-          },
-        ],
-      },
-    ],
-  };
-}
+import { Batch } from "@quinchool/observability/server";
 
 @Injectable()
 export class ObservabilityService {
@@ -163,48 +36,12 @@ export class ObservabilityService {
     window.count++;
     this.windows.set(userId, window);
 
-    const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-    for (const record of records) {
-      if (record.kind === "trace") continue;
-      if (endpoint) continue;
-      console.log(
-        JSON.stringify({
-          ...record,
-          authenticated: !userId.startsWith("anonymous:"),
-          service: "quinchool-web-browser",
-        }),
-      );
-    }
-    if (!endpoint) return;
+    if (!process.env.OTEL_EXPORTER_OTLP_ENDPOINT) return;
     try {
+      const batch = new Batch("browser");
       const authenticated = !userId.startsWith("anonymous:");
-      const payloads = [
-        ...(records.some((record) => record.kind === "trace")
-          ? [
-              {
-                signal: "traces",
-                body: webTracePayload(records, authenticated),
-              },
-            ]
-          : []),
-        ...(records.some((record) => record.kind !== "trace")
-          ? [{ signal: "logs", body: webLogPayload(records, authenticated) }]
-          : []),
-      ];
-      await Promise.all(
-        payloads.map(async (payload) => {
-          const response = await fetch(
-            `${endpoint.replace(/\/$/, "")}/v1/${payload.signal}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload.body),
-              signal: AbortSignal.timeout(3000),
-            },
-          );
-          if (!response.ok) throw new Error("Collector rejected telemetry");
-        }),
-      );
+      for (const record of records) batch.browser(record, authenticated);
+      await batch.flush();
     } catch {
       throw new ServiceUnavailableException({
         code: "TELEMETRY_UNAVAILABLE",

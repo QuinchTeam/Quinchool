@@ -1,3 +1,4 @@
+import { observeRequest } from "@quinchool/observability/server";
 // Local-only: seed:jobs-scraper [user-email] replaces the scan criteria; defaults to the oldest user.
 import {
   type JobScraperConfig,
@@ -81,13 +82,13 @@ async function main() {
     // Parse through the API contract so the fixture can never drift from what the app accepts.
     const config = jobScraperConfigSchema.parse(CONFIG);
     await new JobsScraperRepository(prisma).saveConfig(user.id, config);
-    console.log(`Seeded jobs scraper criteria for ${user.email}.`);
   } finally {
     await prisma.$disconnect();
   }
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+void observeRequest({ service: "api", name: "jobs-scraper.seed" }, main).catch(
+  () => {
+    process.exitCode = 1;
+  },
+);

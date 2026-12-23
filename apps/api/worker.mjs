@@ -1,3 +1,4 @@
+import { instrumentWorker } from "@quinchool/observability/worker";
 import { handleAsNodeRequest } from "cloudflare:node";
 import { env } from "cloudflare:workers";
 import { Readable } from "node:stream";
@@ -33,16 +34,13 @@ useStorage({
 
 const app = bootstrap();
 
-export default {
+export default instrumentWorker("api", {
   async fetch(request) {
     await app;
     return withDatabase(() => handleAsNodeRequest(3001, request));
   },
-  async queue(batch) {
+  async queue({ scanId }) {
     const scans = (await app).get(JobsScraperService);
-    for (const message of batch.messages) {
-      await withDatabase(() => scans.consume(message.body.scanId));
-      message.ack();
-    }
+    await withDatabase(() => scans.consume(scanId));
   },
-};
+});

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { domainLog } from "../../core/observability/logger";
+import { domainLog } from "@quinchool/observability/server";
 
 import { callAiService } from "../../shared/clients/ai/ai-client";
 import type { TextGenerationModelId } from "../text-generation/text-generation.types";

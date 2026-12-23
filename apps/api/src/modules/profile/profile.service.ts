@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import { env } from "../../core/config/env";
 import { PrismaService } from "../../core/database/prisma/prisma.service";
-import { domainLog } from "../../core/observability/logger";
+import { domainLog } from "@quinchool/observability/server";
 import {
   deleteObject,
   putObject,

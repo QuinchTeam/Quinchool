@@ -67,3 +67,6 @@ tfplan
 packages/prisma/worker.prisma
 *.tfvars
 *.tfplan
+
+# Local development password reset mailbox
+.dev-reset-link

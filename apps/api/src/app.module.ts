@@ -2,7 +2,6 @@ import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { ApiExceptionFilter } from "./core/http/exception.filter";
 import { ResponseInterceptor } from "./core/http/response.interceptor";
-import { DomainInterceptor } from "./core/observability/domain.interceptor";
 
 import { AppController } from "./app.controller";
 import { BuildResumeModule } from "./modules/build-resume/build-resume.module";
@@ -17,7 +16,6 @@ import { ObservabilityModule } from "./modules/observability/observability.modul
 
 @Module({
   providers: [
-    { provide: APP_INTERCEPTOR, useClass: DomainInterceptor },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
   ],

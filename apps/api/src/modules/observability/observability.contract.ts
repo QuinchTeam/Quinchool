@@ -1,62 +1,45 @@
+import { contract, type BrowserSpan } from "@quinchool/observability";
 import { z } from "zod";
 
-const traceId = z
+const traceId = z.string().regex(/^(?!0+$)[a-f0-9]{32}$/);
+const spanId = z.string().regex(/^(?!0+$)[a-f0-9]{16}$/);
+const operation = z
   .string()
-  .regex(/^[a-f0-9]{32}$/)
-  .refine((id) => !/^0+$/.test(id));
-const spanId = z
-  .string()
-  .regex(/^[a-f0-9]{16}$/)
-  .refine((id) => !/^0+$/.test(id));
-const log = z
-  .object({
-    kind: z.enum(["error", "log"]),
-    message: z.string().max(512),
-    severity: z.enum(["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]),
-    eventId: z
-      .string()
-      .regex(/^[a-f0-9]{32}$/)
-      .optional(),
-    errorType: z.string().max(80).optional(),
-    domain: z
-      .enum([
-        "auth",
-        "profile",
-        "dashboard",
-        "career-profile",
-        "resume-builder",
-        "build-resume",
-        "chatbot",
-        "finance-tracker",
-        "jobs-scraper",
-        "node-based-builder",
-        "text-generation",
-        "prompt-enhancer",
-        "tools",
-        "application",
-      ])
-      .optional(),
-    traceId: traceId.optional(),
-    spanId: spanId.optional(),
-  })
-  .strict();
+  .max(80)
+  .refine((name) => {
+    const [feature, ...action] = name.split(".");
+    return (
+      contract.domains.includes(feature) &&
+      /^(get|post|put|patch|delete|head|options|request|render|layout|load|save|tile|send-message|avatar\.upload|node|run|tailor|pdf-render|pdf-download|sign-in|sign-out|sign-up|update-user|get-session|request-password-reset|reset-password)$/.test(
+        action.join("."),
+      )
+    );
+  });
+
 const span = z
   .object({
-    domain: log.shape.domain,
-    kind: z.literal("trace"),
+    operation,
     traceId,
     spanId,
     parentSpanId: spanId.optional(),
-    startTime: z.number().finite().positive().max(1e11),
-    endTime: z.number().finite().positive().max(1e11),
-    operation: z.string().min(1).max(80),
-    status: z.string().max(40).optional(),
+    startTime: z.number().positive(),
+    endTime: z.number().positive(),
+    status: z.number().int().min(100).max(599),
+    client: z.boolean(),
+    eventId: traceId.optional(),
+    validationErrors: z.number().int().min(0).max(10000).optional(),
+    partialFailure: z.boolean().optional(),
   })
   .strict()
-  .refine((record) => record.endTime >= record.startTime);
+  .refine(
+    ({ startTime, endTime }) =>
+      endTime >= startTime &&
+      endTime - startTime <= 3600000 &&
+      Math.abs(endTime - Date.now()) <= 3600000,
+  );
 
-export const webTelemetrySchema = z
-  .array(z.union([log, span]))
+export const webTelemetrySchema: z.ZodType<BrowserSpan[]> = z
+  .array(span)
   .min(1)
   .max(50);
 export type WebTelemetry = z.infer<typeof webTelemetrySchema>;

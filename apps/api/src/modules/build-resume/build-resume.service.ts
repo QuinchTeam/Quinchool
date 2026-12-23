@@ -1,6 +1,5 @@
 import {
   Injectable,
-  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
@@ -17,8 +16,6 @@ export interface TailoredResume {
 
 @Injectable()
 export class BuildResumeService {
-  private readonly logger = new Logger(BuildResumeService.name);
-
   constructor(private readonly repository: BuildResumeRepository) {}
 
   async tailor(
@@ -87,7 +84,6 @@ export class BuildResumeService {
       "Failed to build resume",
     );
 
-    this.logger.log("tailor.completed");
     return result;
   }
 }

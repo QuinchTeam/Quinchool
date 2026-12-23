@@ -4,12 +4,11 @@ import {
   type ExceptionFilter,
   HttpException,
   HttpStatus,
-  Logger,
 } from "@nestjs/common";
 import type { Response } from "express";
 import type { ApiErrorBody, ApiErrorPayload } from "./api-response";
 
-const logger = new Logger("ExceptionsHandler");
+import { recordFailure } from "@quinchool/observability/server";
 
 // Derive codes from HTTP status when a Nest exception has no explicit code.
 @Catch()
@@ -18,10 +17,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
 
     if (!(exception instanceof HttpException)) {
-      logger.error(
-        exception instanceof Error ? exception.message : String(exception),
-        exception instanceof Error ? exception.stack : undefined,
-      );
+      recordFailure(exception, 500);
       response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
         error: {
           code: "INTERNAL_SERVER_ERROR",
@@ -32,6 +28,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     }
 
     const status = exception.getStatus();
+    if (status >= 500) recordFailure(exception, status);
     const { meta, ...error } = toPayload(exception.getResponse(), status);
 
     response.status(status).json(meta ? { error, meta } : { error });

@@ -1,5 +1,5 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { observeDomain } from "../../core/observability/logger";
+import { Injectable } from "@nestjs/common";
+import { domainLog, observeDomain } from "@quinchool/observability/server";
 
 import { callAiService } from "../../shared/clients/ai/ai-client";
 import type {
@@ -50,8 +50,6 @@ const MAX_TOOL_STEPS = 4;
 
 @Injectable()
 export class ChatbotService {
-  private readonly logger = new Logger(ChatbotService.name);
-
   constructor(private readonly tools: ToolRegistry) {}
 
   respond(input: ChainInput): Promise<ChatbotResult> {
@@ -119,14 +117,14 @@ export class ChatbotService {
       const tool = this.tools.find(answer.toolCall.name);
 
       if (!tool) {
-        this.logger.warn("chat.tool.unknown");
+        domainLog("warn", "chat.tool.unknown", { domain: "chatbot" });
         return { ...stripToolCall(answer), toolUsed: toolResults.length > 0 };
       }
 
       const parsed = tool.arguments.safeParse(answer.toolCall.arguments);
 
       if (!parsed.success) {
-        this.logger.warn("chat.tool.invalid-arguments");
+        domainLog("warn", "chat.tool.invalid-arguments", { domain: "chatbot" });
         return {
           ...stripToolCall(answer),
           text: "I could not work out the details for that. Could you rephrase it?",
@@ -167,7 +165,7 @@ export class ChatbotService {
       });
     }
 
-    this.logger.warn("chat.tool.step-limit");
+    domainLog("warn", "chat.tool.step-limit", { domain: "chatbot" });
 
     const final = await this.ask({ messages, modelId, summary, toolResults });
 

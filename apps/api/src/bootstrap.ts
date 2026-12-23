@@ -7,7 +7,6 @@ import { AppModule } from "./app.module";
 import { createAuth } from "./core/auth/better-auth";
 import { env } from "./core/config/env";
 import { PrismaService } from "./core/database/prisma/prisma.service";
-import { TelemetryLogger } from "./core/observability/logger";
 import { requestTelemetry } from "./core/observability/request";
 
 export async function bootstrap(local = false) {
@@ -15,14 +14,14 @@ export async function bootstrap(local = false) {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
     abortOnError: false,
-    logger: new TelemetryLogger(),
+    logger: false,
   });
   if (local) app.enableShutdownHooks();
 
   // Browser requests authenticate with cross-origin session cookies.
   app.enableCors({ credentials: true, origin: env.WEB_ORIGIN });
 
-  app.use(requestTelemetry);
+  if (local) app.use(requestTelemetry);
   app.use("/api/auth", toNodeHandler(createAuth(app.get(PrismaService))));
   app.use(json({ limit: "5mb" }));
 

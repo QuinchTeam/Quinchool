@@ -1,6 +1,10 @@
 import { HttpException, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { domainLog } from "../../core/observability/logger";
+import {
+  observeRequest,
+  recordFailure,
+  traceparent,
+} from "@quinchool/observability/server";
 
 import {
   callAiService,
@@ -17,7 +21,7 @@ import { JobsScraperRepository } from "./jobs-scraper.repository";
 
 // Set once by the Worker entry point. Local Nest has no queue binding.
 export interface ScanQueue {
-  send(body: { scanId: string }): Promise<void>;
+  send(body: { scanId: string; traceparent?: string }): Promise<void>;
 }
 
 let queue: ScanQueue | undefined;
@@ -36,6 +40,7 @@ export class JobsScraperService {
       return;
     if (!queue) {
       if (process.env.QUINCHOOL_WORKER === "1") {
+        recordFailure(new Error("Scan queue unavailable"));
         await this.repository.failScan(
           userId,
           scanId,
@@ -43,17 +48,22 @@ export class JobsScraperService {
         );
         return;
       }
-      void this.consume(scanId).catch(() =>
-        domainLog("error", "scan.interrupted", {
-          domain: "jobs-scraper",
+      void observeRequest(
+        {
+          name: "jobs-scraper.consume",
+          service: "api",
+          queue: true,
           scanId,
-        }),
-      );
+          parent: traceparent(),
+        },
+        () => this.consume(scanId),
+      ).catch(() => {});
       return;
     }
     try {
-      await queue.send({ scanId });
-    } catch {
+      await queue.send({ scanId, traceparent: traceparent() });
+    } catch (error) {
+      recordFailure(error);
       await this.repository.failScan(
         userId,
         scanId,
@@ -89,6 +99,10 @@ export class JobsScraperService {
       await progress("SAVING", result.jobs.length);
       await this.save(userId, scanId, lease, result);
     } catch (error) {
+      recordFailure(
+        error,
+        error instanceof HttpException ? error.getStatus() : undefined,
+      );
       const message =
         error instanceof HttpException || error instanceof AiServiceError
           ? error.message
@@ -124,24 +138,15 @@ export class JobsScraperService {
     );
   }
 
-  // Generate scanId here so API and AI logs stay linked, even on failure.
+  // The API and AI share this identifier even when the stream fails.
   async scan(
     request: ScanRequest,
     onStep: (step: string, count: number | null) => Promise<void>,
   ): Promise<ScanResult> {
     const scanId = request.scanId ?? randomUUID();
-    const startedAt = Date.now();
-
-    domainLog("info", "scan.started", {
-      domain: "jobs-scraper",
-      scanId,
-      roleCount: request.config.roles.length,
-    });
-
-    let result: ScanResult;
 
     try {
-      result = await streamAiService<ScanResult>(
+      return await streamAiService<ScanResult>(
         "/jobs-scraper/scan",
         {
           ...request,
@@ -164,12 +169,6 @@ export class JobsScraperService {
               status: 503,
             };
 
-      domainLog("error", "scan.failed", {
-        domain: "jobs-scraper",
-        errorType: error instanceof Error ? error.name : typeof error,
-        scanId,
-      });
-
       throw new HttpException(
         {
           code: failure.code,
@@ -179,16 +178,5 @@ export class JobsScraperService {
         failure.status,
       );
     }
-
-    domainLog("info", "scan.completed", {
-      domain: "jobs-scraper",
-      documentCount: result.documentCount,
-      durationMs: Date.now() - startedAt,
-      jobCount: result.jobs?.length ?? 0,
-      scanId,
-      sourceIssueCount: result.sourceIssues?.length ?? 0,
-    });
-
-    return result;
   }
 }

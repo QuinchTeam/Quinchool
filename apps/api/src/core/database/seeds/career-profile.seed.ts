@@ -1,3 +1,4 @@
+import { observeRequest } from "@quinchool/observability/server";
 // Local-only: seed:career-profile [user-email] replaces the career profile; defaults to the oldest user.
 import {
   type CareerProfileValues,
@@ -197,13 +198,14 @@ async function main() {
     // Parse through the API contract so the fixture can never drift from what the app accepts.
     const values = careerProfileSchema.parse({ ...PROFILE, email: user.email });
     await new CareerProfileRepository(prisma).save(user.id, values);
-    console.log(`Seeded career profile for ${user.email}.`);
   } finally {
     await prisma.$disconnect();
   }
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
+void observeRequest(
+  { service: "api", name: "career-profile.seed" },
+  main,
+).catch(() => {
   process.exitCode = 1;
 });

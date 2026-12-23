@@ -1,144 +1,85 @@
 import * as assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { HttpException } from "@nestjs/common";
+import { Batch } from "@quinchool/observability/server";
 import { webTelemetrySchema } from "../../../src/modules/observability/observability.contract";
-import {
-  ObservabilityService,
-  webTracePayload,
-  webLogPayload,
-} from "../../../src/modules/observability/observability.service";
+import { ObservabilityService } from "../../../src/modules/observability/observability.service";
 
 const span = {
-  kind: "trace" as const,
+  operation: "chatbot.get",
   traceId: "1".repeat(32),
   spanId: "2".repeat(16),
-  parentSpanId: "3".repeat(16),
-  startTime: 1_800_000_000,
-  endTime: 1_800_000_001,
-  operation: "http.client",
+  startTime: Date.now() - 100,
+  endTime: Date.now(),
+  status: 200,
+  client: true,
 };
 
-test("telemetry boundary rejects private fields, malformed spans and oversized batches", () => {
+test("browser telemetry allows only known fields, safe names and bounded time ranges", () => {
   assert.ok(webTelemetrySchema.safeParse([span]).success);
-  for (const record of [
-    { ...span, headers: { authorization: "secret" } },
-    { ...span, traceId: "0".repeat(32) },
-    { ...span, endTime: span.startTime - 1 },
-    { ...span, spanId: "not-a-span" },
+  for (const bad of [
+    { headers: { authorization: "private" } },
+    { traceId: "0".repeat(32) },
+    { endTime: 1 },
+    { operation: "chatbot.private" },
+    { operation: "private.get" },
+    { status: 600 },
   ])
-    assert.equal(webTelemetrySchema.safeParse([record]).success, false);
+    assert.equal(
+      webTelemetrySchema.safeParse([{ ...span, ...bad }]).success,
+      false,
+    );
   assert.equal(
     webTelemetrySchema.safeParse(Array(51).fill(span)).success,
     false,
   );
+  const batch = new Batch("browser");
+  batch.browser({ ...span, parentSpanId: "3".repeat(16) }, false);
+  const record = batch.spans[0];
+  assert.equal(record.spanContext().traceId, span.traceId);
+  assert.equal(record.spanContext().spanId, span.spanId);
+  assert.equal(record.parentSpanContext?.spanId, "3".repeat(16));
+  assert.equal(record.attributes["app.telemetry.authenticated"], false);
 });
 
-test("browser spans retain their original IDs and timestamps in OTLP", () => {
-  const record = webTracePayload([span]).resourceSpans[0].scopeSpans[0]
-    .spans[0];
-  assert.equal(record.traceId, span.traceId);
-  assert.equal(record.spanId, span.spanId);
-  assert.equal(record.parentSpanId, span.parentSpanId);
-  assert.equal(record.startTimeUnixNano, "1800000000000000000");
-  assert.equal(record.endTimeUnixNano, "1800000001000000000");
-});
-
-test("browser logs use OTLP severity, original trace IDs and bounded anonymous quotas", async () => {
-  const payload = webLogPayload(
-    [
-      {
-        kind: "log",
-        message: "chatbot.get.rejected",
-        severity: "WARNING",
-        traceId: span.traceId,
-        spanId: span.spanId,
-      },
-    ],
-    false,
-  );
-  const record = payload.resourceLogs[0].scopeLogs[0].logRecords[0];
-  assert.equal(record.severityNumber, 13);
-  assert.equal(record.traceId, span.traceId);
-  assert.equal(
-    payload.resourceLogs[0].resource.attributes[1].value.boolValue,
-    false,
-  );
-  const original = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-  delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-  try {
-    const service = new ObservabilityService();
-    for (let i = 0; i < 20; i++)
-      await service.receive([span], "anonymous:127.0.0.1", 20);
-    await assert.rejects(
-      service.receive([span], "anonymous:127.0.0.1", 20),
-      (error: unknown) =>
-        error instanceof HttpException && error.getStatus() === 429,
-    );
-  } finally {
-    if (original !== undefined)
-      process.env.OTEL_EXPORTER_OTLP_ENDPOINT = original;
-  }
-});
-
-test("relay uses the fixed collector destination; failures and quotas are bounded", async () => {
-  const original = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+test("the relay exports three binary OTLP signals and bounds retries and quotas", async () => {
+  const previous = { ...process.env };
   process.env.OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318/";
-  const fetchMock = mock.method(
-    globalThis,
-    "fetch",
-    async () => new Response("{}"),
-  );
+  process.env.OTEL_EXPORTER_OTLP_HEADERS = "Authorization=Basic%20example";
+  const sent = mock.method(globalThis, "fetch", async () => new Response(""));
   try {
-    const service = new ObservabilityService();
-    await service.receive([span], "user");
-    assert.equal(
-      fetchMock.mock.calls[0].arguments[0],
-      "http://127.0.0.1:4318/v1/traces",
+    const relay = new ObservabilityService();
+    await relay.receive([span], "user");
+    assert.deepEqual(
+      sent.mock.calls.map((c) => c.arguments[0]).sort(),
+      ["logs", "metrics", "traces"].map(
+        (name) => "http://127.0.0.1:4318/v1/" + name,
+      ),
     );
-    fetchMock.mock.mockImplementation(
-      async () => new Response("", { status: 500 }),
-    );
+    for (const call of sent.mock.calls) {
+      const init = call.arguments[1] as RequestInit;
+      const headers = new Headers(init.headers);
+      assert.equal(headers.get("authorization"), "Basic example");
+      assert.equal(headers.get("content-type"), "application/x-protobuf");
+      assert.ok(init.body instanceof Uint8Array && init.body.length > 0);
+      assert.equal(init.redirect, "error");
+    }
+    sent.mock.mockImplementation(async () => new Response("", { status: 403 }));
     await assert.rejects(
-      service.receive([span], "other-user"),
+      relay.receive([span], "user"),
       (error: unknown) =>
         error instanceof HttpException && error.getStatus() === 503,
     );
     delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-    for (let i = 1; i < 120; i++) await service.receive([span], "user");
+    for (let i = 0; i < 20; i++)
+      await relay.receive([span], "anonymous:local", 20);
     await assert.rejects(
-      service.receive([span], "user"),
+      relay.receive([span], "anonymous:local", 20),
       (error: unknown) =>
         error instanceof HttpException && error.getStatus() === 429,
     );
   } finally {
-    if (original === undefined) delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-    else process.env.OTEL_EXPORTER_OTLP_ENDPOINT = original;
-    mock.restoreAll();
-  }
-});
-
-test("Worker error summaries link to both the source trace and Sentry event", async () => {
-  const output = mock.method(console, "log", () => {});
-  try {
-    await new ObservabilityService().receive(
-      [
-        {
-          kind: "error",
-          message: "Web application error",
-          severity: "ERROR",
-          traceId: span.traceId,
-          spanId: span.spanId,
-          eventId: "4".repeat(32),
-        },
-      ],
-      "user",
-    );
-    const record = JSON.parse(output.mock.calls[0].arguments[0]);
-    assert.equal(record.traceId, span.traceId);
-    assert.equal(record.spanId, span.spanId);
-    assert.equal(record.eventId, "4".repeat(32));
-    assert.equal(record.severity, "ERROR");
-  } finally {
+    process.env = previous;
     mock.restoreAll();
   }
 });

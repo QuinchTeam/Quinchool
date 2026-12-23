@@ -3,7 +3,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 
 import { env } from "../config/env";
 import type { PrismaService } from "../database/prisma/prisma.service";
-import { domainLog } from "../observability/logger";
+import { domainLog } from "@quinchool/observability/server";
 
 export type Auth = ReturnType<typeof createAuth>;
 
@@ -33,15 +33,18 @@ export function createAuth(prisma: PrismaService) {
     },
     emailAndPassword: {
       enabled: true,
-      sendResetPassword: async ({ user, url }) => {
+      sendResetPassword: async ({ url }) => {
         domainLog("warn", "auth.password-reset.delivery-unconfigured", {
           domain: "auth",
         });
-        // Development prints reset links; production still needs an email sender.
-        if (process.env.NODE_ENV !== "production")
-          console.log(
-            `\n[better-auth] Password reset link for ${user.email}:\n${url}\n`,
-          );
+        // Password reset links are credentials. Only the local dev mailbox may contain them.
+        if (
+          process.env.NODE_ENV !== "production" &&
+          process.env.QUINCHOOL_WORKER !== "1"
+        ) {
+          const { writeFile } = await import("node:fs/promises");
+          await writeFile(".dev-reset-link", url, { mode: 0o600 });
+        }
       },
     },
   });

@@ -1,3 +1,4 @@
+import { observeRequest } from "@quinchool/observability/server";
 // Local-only: seed:finance [user-email] replaces finance data; defaults to the oldest user.
 import { PrismaPg } from "@prisma/adapter-pg";
 import { env } from "../../config/env";
@@ -367,15 +368,14 @@ async function main() {
       },
       { timeout: 60_000 },
     );
-    console.log(
-      `Seeded 3 wallets and ${entries.length} transactions for ${user.email}.`,
-    );
   } finally {
     await prisma.$disconnect();
   }
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
+void observeRequest(
+  { service: "api", name: "finance-tracker.seed" },
+  main,
+).catch(() => {
   process.exitCode = 1;
 });

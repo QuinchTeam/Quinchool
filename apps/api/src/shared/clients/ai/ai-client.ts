@@ -1,5 +1,5 @@
 import { env } from "../../../core/config/env";
-import { observeDomain } from "../../../core/observability/logger";
+import { observeDomain, traceparent } from "@quinchool/observability/server";
 import {
   AI_ERROR_CODES,
   type AiErrorResponse,
@@ -12,6 +12,8 @@ const AI_SERVICE_TIMEOUT_MS = 300_000;
 async function post(path: string, body: unknown): Promise<Response> {
   const signal = AbortSignal.timeout(AI_SERVICE_TIMEOUT_MS);
   const headers = new Headers({ "Content-Type": "application/json" });
+  const parent = traceparent();
+  if (parent) headers.set("traceparent", parent);
   if (env.AI_SERVICE_URL.startsWith("https://")) {
     if (!env.MODAL_PROXY_TOKEN) throw new Error("Missing Modal proxy token");
     headers.set("Authorization", `Bearer ${env.MODAL_PROXY_TOKEN}`);
