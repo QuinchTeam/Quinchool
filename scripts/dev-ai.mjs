@@ -6,7 +6,15 @@ const python =
     : ".venv/bin/python";
 const server = spawn(
   python,
-  ["-m", "uvicorn", "app.main:app", "--reload", "--port", "8000"],
+  [
+    "-m",
+    "uvicorn",
+    "app.main:app",
+    "--no-access-log",
+    "--reload",
+    "--port",
+    "8000",
+  ],
   {
     cwd: new URL("../apps/ai/", import.meta.url),
     stdio: "inherit",

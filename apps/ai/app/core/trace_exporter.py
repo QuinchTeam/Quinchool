@@ -8,6 +8,11 @@ from opentelemetry.trace import Link, Status
 def sanitize_span(span: ReadableSpan) -> ReadableSpan:
     safe_keys = {
         "app.domain",
+        "sentry.event_id",
+        "gen_ai.provider.name",
+        "gen_ai.request.model",
+        "gen_ai.usage.input_tokens",
+        "gen_ai.usage.output_tokens",
         "http.request.method",
         "http.method",
         "http.response.status_code",

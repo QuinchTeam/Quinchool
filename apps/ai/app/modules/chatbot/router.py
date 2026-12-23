@@ -14,9 +14,7 @@ from app.modules.text_generation.error_response import llm_error_response
 router = APIRouter(prefix="/chatbot", tags=["chatbot"])
 
 
-@router.post(
-    "/respond", response_model=ChatbotAIResult, response_model_by_alias=True
-)
+@router.post("/respond", response_model=ChatbotAIResult, response_model_by_alias=True)
 async def chatbot_respond(request: ChatbotRequest):
     try:
         return await respond(
@@ -26,14 +24,10 @@ async def chatbot_respond(request: ChatbotRequest):
             request.summary,
         )
     except Exception as error:  # noqa: BLE001 - every failure becomes a response
-        return llm_error_response(
-            error, "The assistant could not respond. Try again.", "chatbot"
-        )
+        return llm_error_response(error, "The assistant could not respond. Try again.")
 
 
-@router.post(
-    "/summarize", response_model=SummarizeResult, response_model_by_alias=True
-)
+@router.post("/summarize", response_model=SummarizeResult, response_model_by_alias=True)
 async def chatbot_summarize(request: SummarizeRequest):
     try:
         return SummarizeResult(
@@ -42,9 +36,7 @@ async def chatbot_summarize(request: SummarizeRequest):
             )
         )
     except Exception as error:  # noqa: BLE001 - every failure becomes a response
-        return llm_error_response(
-            error, "The conversation could not be summarized.", "chatbot"
-        )
+        return llm_error_response(error, "The conversation could not be summarized.")
 
 
 @router.post("/title", response_model=TitleResult, response_model_by_alias=True)
@@ -54,6 +46,4 @@ async def chatbot_title(request: TitleRequest):
             title=await generate_title(request.messages, request.model_id)
         )
     except Exception as error:  # noqa: BLE001 - every failure becomes a response
-        return llm_error_response(
-            error, "The chat could not be titled.", "chatbot"
-        )
+        return llm_error_response(error, "The chat could not be titled.")

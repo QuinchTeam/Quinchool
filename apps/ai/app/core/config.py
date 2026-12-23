@@ -21,11 +21,7 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     groq_api_key: str = ""
 
-    # Tracing is disabled unless both Langfuse keys are present.
-    langfuse_public_key: str = ""
-    langfuse_secret_key: str = ""
-    langfuse_host: str = ""
-
+    sentry_dsn: str = ""
     otel_exporter_otlp_endpoint: str = ""
 
 

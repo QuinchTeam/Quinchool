@@ -41,14 +41,38 @@ def test_every_domain_has_spans_and_outcome_logs(domain, status):
         expected_domain = "resume-builder" if domain == "resume" else domain
         assert span.attributes["app.domain"] == expected_domain
         assert span.attributes["http.response.status_code"] == status
-        assert log.call_args_list[0].args[:3] == (
-            "info",
-            expected_domain,
-            "request.started",
-        )
+        assert log.call_count == 1
+        assert log.call_args.args[1] == expected_domain
         assert log.call_args.args[0] == (
             "error" if status >= 500 else "warn" if status >= 400 else "info"
         )
         assert "payload" not in str(log.call_args_list)
     finally:
         provider.shutdown()
+
+
+def test_streamed_failure_after_http_success_is_reported_once():
+    from app.core.request_telemetry import record_failure
+
+    app = FastAPI()
+    app.add_middleware(RequestTelemetry)
+
+    @app.post("/jobs-scraper/scan")
+    def scan():
+        record_failure(RuntimeError("private resume"), 503)
+        return {"status": "in-band failure"}
+
+    with (
+        patch(
+            "app.core.request_telemetry.sentry_sdk.capture_event", return_value="1" * 32
+        ) as capture,
+        patch("app.core.request_telemetry.log_event") as log,
+        patch("app.core.request_telemetry.measure") as measure,
+        TestClient(app) as client,
+    ):
+        assert client.post("/jobs-scraper/scan").status_code == 200
+    capture.assert_called_once()
+    assert "private resume" not in str(capture.call_args)
+    assert log.call_count == 1
+    assert log.call_args.args[3]["sentry.event_id"] == "1" * 32
+    assert measure.call_args.args[:2] == ("jobs-scraper", "failure")

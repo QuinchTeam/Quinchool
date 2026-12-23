@@ -10,6 +10,7 @@ from datetime import datetime
 
 import httpx
 
+from app.core.telemetry import domain_operation
 from app.lib.jobs_scraper.rules import (
     MANILA,
     find_matching_criterion,
@@ -149,6 +150,7 @@ def _candidate(
     return DiscoveredJob.model_validate(fields)
 
 
+@domain_operation("jobs-scraper.extract")
 async def extract_jobs(
     request: ScanRequest,
     prepared: PreparedScan,

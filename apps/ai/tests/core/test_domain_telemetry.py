@@ -27,7 +27,6 @@ def test_domain_operation_preserves_results_and_original_errors():
                 "app.core.telemetry.domain_tracer",
                 return_value=provider.get_tracer("test"),
             ),
-            patch("app.core.telemetry.log_event") as log,
         ):
             assert asyncio.run(run()) == "private resume"
             with pytest.raises(RuntimeError) as caught:
@@ -36,6 +35,6 @@ def test_domain_operation_preserves_results_and_original_errors():
         spans = exporter.get_finished_spans()
         assert len(spans) == 2
         assert spans[1].status.status_code.name == "ERROR"
-        assert "private" not in str(log.call_args_list)
+        assert all("private" not in span.to_json() for span in spans)
     finally:
         provider.shutdown()

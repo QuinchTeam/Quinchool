@@ -14,6 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
   && python -m playwright install --with-deps chromium \
   && chmod -R a+rX /opt/browsers \
   && rm -rf /var/lib/apt/lists/*
+COPY --chown=ai:app packages/observability/contract.json ./contract.json
 COPY --chown=ai:app apps/ai/app ./app
 # Modal may ignore USER. Drop privileges before importing any application code.
 COPY apps/ai/start.py ./start.py

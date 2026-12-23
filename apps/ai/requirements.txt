@@ -4,7 +4,6 @@ pydantic-settings
 httpx
 crawl4ai==0.9.6
 beautifulsoup4
-langfuse
+sentry-sdk>=2,<3
 opentelemetry-sdk
 opentelemetry-exporter-otlp-proto-http
-opentelemetry-instrumentation-fastapi

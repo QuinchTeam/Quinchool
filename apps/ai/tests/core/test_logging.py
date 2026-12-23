@@ -5,7 +5,7 @@ from opentelemetry.sdk._logs.export import (
 )
 from opentelemetry.sdk.trace import TracerProvider
 
-from app.core.logging import configure_logs, log_event, use_log_span
+from app.core.logging import configure_logs, log_event
 
 
 def test_otlp_logs_preserve_severity_and_trace_without_private_fields():
@@ -17,8 +17,6 @@ def test_otlp_logs_preserve_severity_and_trace_without_private_fields():
     try:
         with (
             tracer.get_tracer("test").start_as_current_span("chatbot.respond") as span,
-            use_log_span(span),
-            tracer.get_tracer("langfuse").start_as_current_span("private generation"),
         ):
             log_event(
                 "warn",
@@ -33,9 +31,8 @@ def test_otlp_logs_preserve_severity_and_trace_without_private_fields():
         record = exporter.get_finished_logs()[0].log_record
         assert record.trace_id == span.get_span_context().trace_id
         assert record.span_id == span.get_span_context().span_id
-        assert record.severity_text == "WARNING"
+        assert record.severity_text == "WARN"
         assert record.attributes["app.domain"] == "chatbot"
-        assert span.status.status_code.name == "ERROR"
         assert "private prompt" not in str(record.attributes)
     finally:
         configure_logs(None)

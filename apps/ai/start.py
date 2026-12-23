@@ -15,6 +15,7 @@ os.execvp(
     [
         "uvicorn",
         "app.main:app",
+        "--no-access-log",
         "--host",
         "0.0.0.0",
         "--port",

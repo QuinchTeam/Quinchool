@@ -36,6 +36,7 @@ from app.modules.jobs_scraper.schemas import (
 from app.modules.jobs_scraper.strategies import extract_jobs
 
 
+@domain_operation("jobs-scraper.prepare")
 async def prepare_scan(
     request: ScanRequest, on_step: OnScanStep = ignore_scan_step
 ) -> PreparedScan:
@@ -206,12 +207,10 @@ def _complete(
         "scan.completed",
         scan_id,
         {
-            "classificationCounts": counts,
+            **counts,
             "documentCount": len(documents),
             "durationMs": elapsed_ms(scan_started_at),
-            "sourceIssues": [
-                issue.model_dump(by_alias=True) for issue in source_issues
-            ],
+            "sourceIssueCount": len(source_issues),
         },
     )
 

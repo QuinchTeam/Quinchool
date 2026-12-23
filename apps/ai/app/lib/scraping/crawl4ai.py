@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import re
 import time
 from collections.abc import Sequence
@@ -19,7 +18,7 @@ from playwright.async_api import Error as PlaywrightError
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.exceptions import Crawl4AiUnavailableError
-from app.core.logging import elapsed_ms, log_jobs_scraper
+from app.core.logging import elapsed_ms, log_event, log_jobs_scraper
 from app.core.telemetry import domain_operation
 from app.lib.jobs_scraper.rules import (
     MANILA,
@@ -43,7 +42,6 @@ MAX_JOBS_PER_SOURCE = 10
 # Keep full tech stacks; shorter text limits caused false technology rejections.
 MAX_DOCUMENT_LENGTH = 30_000
 CRAWL_TIMEOUT_SECONDS = 90.0
-logger = logging.getLogger(__name__)
 
 BLOCKED_PATTERN = re.compile(
     r"additional verification required|just a moment|access denied|captcha",
@@ -94,7 +92,8 @@ async def collect_job_documents(
         scan_id,
         {
             "durationMs": elapsed_ms(search_started_at),
-            "sources": _summarize_crawl_batch(search_urls, search_results),
+            "requestedCount": len(search_urls),
+            "returnedCount": len(search_results),
         },
     )
 
@@ -131,10 +130,7 @@ async def collect_job_documents(
         "crawl.links.selected",
         scan_id,
         {
-            "sources": {
-                source: {"count": len(urls), "urls": urls}
-                for source, urls in detail_urls.items()
-            }
+            "count": sum(len(urls) for urls in detail_urls.values()),
         },
     )
 
@@ -214,20 +210,8 @@ async def collect_job_documents(
         scan_id,
         {
             "durationMs": elapsed_ms(details_started_at),
-            "issues": [issue.model_dump(by_alias=True) for issue in source_issues],
-            "sources": {
-                source: {
-                    **_summarize_source_crawl(
-                        source, selected_detail_urls, detail_results
-                    ),
-                    "documents": [
-                        document.url
-                        for document in documents
-                        if document.source == source
-                    ],
-                }
-                for source in JOB_SOURCES
-            },
+            "issueCount": len(source_issues),
+            "documentCount": len(documents),
         },
     )
 
@@ -388,8 +372,11 @@ async def crawl_urls(urls: list[str]) -> list[CrawlResult]:
                 RuntimeError,
                 ValueError,
             ) as error:
-                logger.warning(
-                    "Failed to read %s listing (%s)", source, type(error).__name__
+                log_event(
+                    "warn",
+                    "jobs-scraper",
+                    "crawl.listing.failed",
+                    {"errorName": type(error).__name__},
                 )
                 results[url] = CrawlResult(
                     success=False, url=url, error_message=type(error).__name__
@@ -616,28 +603,3 @@ def read_indeed_posted_labels(results: list[CrawlResult]) -> dict[str, str]:
                 )
 
     return labels
-
-
-def _summarize_crawl_batch(
-    urls: list[str], results: list[CrawlResult]
-) -> dict[str, dict[str, int]]:
-    return {
-        source: _summarize_source_crawl(source, urls, results) for source in JOB_SOURCES
-    }
-
-
-def _summarize_source_crawl(
-    source: str, urls: list[str], results: list[CrawlResult]
-) -> dict[str, int]:
-    source_results = [
-        result for result in results if get_job_source_from_url(result.url) == source
-    ]
-
-    return {
-        "requestedCount": len(
-            [url for url in urls if get_job_source_from_url(url) == source]
-        ),
-        "returnedCount": len(source_results),
-        "successfulCount": len([r for r in source_results if r.success]),
-        "blockedCount": len([r for r in source_results if is_blocked(r)]),
-    }

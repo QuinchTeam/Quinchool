@@ -20,7 +20,7 @@ async def generate(request: TextGenerationRequest):
     try:
         return await generate_text(request.model_id, request.prompt)
     except Exception as error:  # noqa: BLE001 - every failure becomes a response
-        return llm_error_response(error, "Failed to generate text", "text-generation")
+        return llm_error_response(error, "Failed to generate text")
 
 
 @router.post(
@@ -32,4 +32,4 @@ async def enhance(request: TextGenerationRequest):
     try:
         return await enhance_prompt(request.model_id, request.prompt)
     except Exception as error:  # noqa: BLE001 - every failure becomes a response
-        return llm_error_response(error, "Failed to enhance prompt", "text-generation")
+        return llm_error_response(error, "Failed to enhance prompt")

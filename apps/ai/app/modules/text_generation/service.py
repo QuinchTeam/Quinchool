@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import asyncio
 
+from opentelemetry import trace
+
 from app.core.logging import log_event
-from app.core.telemetry import domain_operation
-from app.core.tracing import observe, usage_details
+from app.core.telemetry import domain_operation, domain_tracer
 from app.lib.llm.errors import (
     ProviderNotConfigured,
     TextGenerationError,
@@ -27,113 +28,65 @@ GENERATION_BUDGET_SECONDS = 240
 async def generate_text(
     model_id: TextGenerationModelId, prompt: str
 ) -> GenerateTextResult:
-    with observe(
-        "generate-text",
-        as_type="chain",
-        input=prompt,
-        metadata={"feature": SERVICE, "requestedModelId": model_id},
-    ) as chain:
-        last_error: Exception | None = None
-        rate_limit: TextGenerationError | None = None
-        routes = list(generation_routes(model_id))
+    last_error: Exception | None = None
+    rate_limit: TextGenerationError | None = None
+    routes = list(generation_routes(model_id))
 
-        for candidate, provider_id, provider_model_id in routes:
-            with observe(
-                "generate-response",
-                as_type="generation",
-                model=provider_model_id,
-                input=[{"content": prompt, "role": "user"}],
-                metadata={
-                    "providerId": provider_id,
-                    "requestedModelId": model_id,
-                    "modelId": candidate,
-                },
-            ) as generation:
+    for candidate, provider_id, provider_model_id in routes:
+        with domain_tracer().start_as_current_span(
+            "text-generation.provider",
+            attributes={
+                "app.domain": SERVICE,
+                "gen_ai.provider.name": provider_id,
+                "gen_ai.request.model": provider_model_id,
+            },
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
+            try:
+                async with asyncio.timeout(GENERATION_BUDGET_SECONDS / len(routes)):
+                    response = await TEXT_GENERATION_PROVIDERS[provider_id](
+                        prompt, provider_model_id
+                    )
+            except ProviderNotConfigured:
+                span.add_event("provider.unconfigured")
+                continue
+            except Exception as error:  # noqa: BLE001 - the next provider gets its turn
+                last_error = map_provider_error(error, provider_id, provider_model_id)
+                if rate_limit is None and isinstance(last_error, TextGenerationError):
+                    rate_limit = last_error
+                span.set_status(trace.Status(trace.StatusCode.ERROR))
                 log_event(
-                    "info",
+                    "warn",
                     SERVICE,
-                    "provider.started",
-                    {"providerId": provider_id, "providerModelId": provider_model_id},
-                )
-
-                try:
-                    async with asyncio.timeout(GENERATION_BUDGET_SECONDS / len(routes)):
-                        response = await TEXT_GENERATION_PROVIDERS[provider_id](
-                            prompt, provider_model_id
-                        )
-                except ProviderNotConfigured:
-                    _ = generation.update(
-                        level="WARNING", status_message="Not configured"
-                    )
-                    continue
-                except Exception as error:  # noqa: BLE001 - the next provider gets its turn
-                    last_error = map_provider_error(
-                        error, provider_id, provider_model_id
-                    )
-                    if rate_limit is None and isinstance(
-                        last_error, TextGenerationError
-                    ):
-                        rate_limit = last_error
-                    _ = generation.update(level="ERROR", status_message=str(error))
-                    log_event(
-                        "warn",
-                        SERVICE,
-                        "provider.failed",
-                        {
-                            "errorMessage": str(error),
-                            "errorName": type(error).__name__,
-                            "providerId": provider_id,
-                            "providerModelId": provider_model_id,
-                        },
-                    )
-                    continue
-
-                usage = response.usage
-                log_event(
-                    "info",
-                    SERVICE,
-                    "provider.completed",
+                    "provider.failed",
                     {
+                        "errorName": type(error).__name__,
                         "providerId": provider_id,
                         "providerModelId": provider_model_id,
-                        "modelFallback": candidate != model_id,
-                        "inputTokens": usage.input_tokens if usage else None,
-                        "outputTokens": usage.output_tokens if usage else None,
                     },
                 )
-                _ = generation.update(
-                    output=response.text,
-                    usage_details=usage_details(
-                        usage.input_tokens if usage else None,
-                        usage.output_tokens if usage else None,
-                    ),
-                )
-                _ = chain.update(
-                    output=response.text,
-                    metadata={
-                        "feature": SERVICE,
-                        "providerId": provider_id,
-                        "providerModelId": provider_model_id,
-                        "requestedModelId": model_id,
-                        "modelId": candidate,
-                    },
-                )
+                continue
 
-                return GenerateTextResult(
-                    model_id=candidate,
-                    provider_id=provider_id,
-                    provider_model_id=provider_model_id,
-                    text=response.text,
-                    usage=usage,
-                )
+            usage = response.usage
+            if usage and usage.input_tokens is not None:
+                span.set_attribute("gen_ai.usage.input_tokens", usage.input_tokens)
+            if usage and usage.output_tokens is not None:
+                span.set_attribute("gen_ai.usage.output_tokens", usage.output_tokens)
 
-        failure = (
-            rate_limit
-            or last_error
-            or RuntimeError(f"Text generation failed for model: {model_id}")
-        )
-        _ = chain.update(level="ERROR", status_message=str(failure))
-        raise failure
+            return GenerateTextResult(
+                model_id=candidate,
+                provider_id=provider_id,
+                provider_model_id=provider_model_id,
+                text=response.text,
+                usage=usage,
+            )
+
+    raise (
+        rate_limit
+        or last_error
+        or RuntimeError(f"Text generation failed for model: {model_id}")
+    )
 
 
 @domain_operation("prompt-enhancer.enhance")

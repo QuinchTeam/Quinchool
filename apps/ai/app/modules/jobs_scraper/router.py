@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.core.exceptions import Crawl4AiUnavailableError
-from app.core.logging import log_jobs_scraper
+from app.core.request_telemetry import record_failure
 from app.modules.jobs_scraper.schemas import (
     AgentSubmission,
     PreparedScan,
@@ -89,25 +89,11 @@ async def _stream_scan(
                 message, status = "The scan timed out.", 504
             if isinstance(error, ValueError):
                 message, status = "Check the listing URL and selected boards.", 422
-            log_jobs_scraper(
-                "error",
-                "scan.failed",
-                request.scan_id,
-                {
-                    "errorMessage": message,
-                    "errorName": type(error).__name__,
-                    "status": status,
-                },
-            )
+            record_failure(error, status)
             yield _line({"type": "error", "error": message, "status": status})
             return
         except Exception as error:
-            log_jobs_scraper(
-                "error",
-                "scan.failed",
-                request.scan_id,
-                {"errorName": type(error).__name__, "status": 500},
-            )
+            record_failure(error, 500)
             yield _line(
                 {"type": "error", "error": "The job scan failed.", "status": 500}
             )
