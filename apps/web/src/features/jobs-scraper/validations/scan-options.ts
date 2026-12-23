@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+export const discoveryMethods = {
+  codex: "Automatic · Codex search",
+  google: "Import Google results",
+  listing: "Paste one listing",
+};
+
 export const modes = {
   "rule-based": "Rules only",
   "llm-based": "Workers AI",
@@ -8,24 +14,47 @@ export const modes = {
 
 export const scanOptions = z
   .object({
+    discovery: z.enum(["codex", "google", "listing"]),
+    searchText: z.string(),
     mode: z.enum(["rule-based", "llm-based", "agentic"]),
     fallback: z.boolean(),
     runner: z.string(),
-    url: z.union([z.literal(""), z.url({ protocol: /^https$/ }).max(2048)]),
+    url: z.string().trim(),
     content: z.string().trim().max(30_000),
   })
   .superRefine((input, ctx) => {
-    if (input.mode === "agentic" && !input.runner) {
+    if (
+      (input.mode === "agentic" || input.discovery === "codex") &&
+      !input.runner
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["runner"],
         message: "Choose an online runner.",
       });
     }
-    if (Boolean(input.url) !== Boolean(input.content)) {
+    if (
+      input.discovery === "google" &&
+      (!/https:\/\//i.test(input.searchText) || input.searchText.length > 60000)
+    ) {
       ctx.addIssue({
         code: "custom",
-        path: [input.url ? "content" : "url"],
+        path: ["searchText"],
+        message:
+          "Include complete HTTPS job links with the copied text. Use up to 60,000 characters.",
+      });
+    }
+    if (
+      input.discovery === "listing" &&
+      (!input.content ||
+        !z
+          .url({ protocol: /^https$/ })
+          .max(2048)
+          .safeParse(input.url).success)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: [input.url && !input.content ? "content" : "url"],
         message: "Include both the original listing URL and its text.",
       });
     }

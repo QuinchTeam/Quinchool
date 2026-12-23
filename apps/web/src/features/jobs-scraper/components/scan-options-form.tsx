@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { GoogleResults } from "./google-results";
 import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
 import {
   useJobsScraper,
@@ -33,6 +34,7 @@ import { useRunners } from "@/features/jobs-scraper/hooks/use-runners";
 import { getUnsetScanCriteria } from "@/features/jobs-scraper/lib/criteria";
 import {
   modes,
+  discoveryMethods,
   scanOptions,
   type ScanOptions,
 } from "@/features/jobs-scraper/validations/scan-options";
@@ -44,6 +46,8 @@ export function ScanOptionsForm() {
     resolver: zodResolver(scanOptions),
     defaultValues: {
       mode: "rule-based",
+      discovery: "codex",
+      searchText: "",
       fallback: false,
       runner: "",
       url: "",
@@ -51,6 +55,7 @@ export function ScanOptionsForm() {
     },
   });
   const mode = useWatch({ control: form.control, name: "mode" });
+  const discovery = useWatch({ control: form.control, name: "discovery" });
 
   return (
     <SectionCard icon={MagnifyingGlassIcon} title="Scan options">
@@ -67,6 +72,35 @@ export function ScanOptionsForm() {
           })}
         >
           <fieldset disabled={isScanning} className="grid min-w-0 gap-4">
+            <FormField
+              control={form.control}
+              name="discovery"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Find jobs</FormLabel>
+                  <Select
+                    items={discoveryMethods}
+                    value={field.value}
+                    onValueChange={(value) => {
+                      if (value) field.onChange(value);
+                    }}
+                  >
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {Object.entries(discoveryMethods).map(([key, label]) => (
+                        <SelectItem key={key} value={key}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="mode"
@@ -96,7 +130,9 @@ export function ScanOptionsForm() {
                 </FormItem>
               )}
             />
-            {mode === "agentic" ? <RunnerOptions /> : null}
+            {mode === "agentic" || discovery === "codex" ? (
+              <RunnerOptions />
+            ) : null}
             {mode !== "rule-based" ? (
               <FormField
                 control={form.control}
@@ -114,36 +150,39 @@ export function ScanOptionsForm() {
                 )}
               />
             ) : null}
-            <p className="text-sm text-muted-foreground">
-              Leave both fields blank to search authorized boards. Paste a
-              listing you can share to scan only that job.
-            </p>
-            <FormField
-              control={form.control}
-              name="url"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Listing URL</FormLabel>
-                  <FormControl>
-                    <Input {...field} type="url" placeholder="https://" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="content"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Listing text</FormLabel>
-                  <FormControl>
-                    <Textarea {...field} maxLength={30000} rows={5} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {discovery === "google" && state ? (
+              <GoogleResults config={state.config} />
+            ) : null}
+            {discovery === "listing" ? (
+              <>
+                <FormField
+                  control={form.control}
+                  name="url"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Listing URL</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="url" placeholder="https://" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="content"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Listing text</FormLabel>
+                      <FormControl>
+                        <Textarea {...field} maxLength={30000} rows={5} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </>
+            ) : null}
             {cancel.error ? <p role="alert">{cancel.error.message}</p> : null}
           </fieldset>
         </form>
@@ -154,18 +193,22 @@ export function ScanOptionsForm() {
 
 function RunnerOptions() {
   const { control, setValue } = useFormContext<ScanOptions>();
+  const automatic = useWatch({ control, name: "discovery" }) === "codex";
+  const agentic = useWatch({ control, name: "mode" }) === "agentic";
   const selected = useWatch({ control, name: "runner" });
   const { devices, revoke } = useRunners();
   const options: Record<string, string> = Object.fromEntries(
     (devices.data ?? []).flatMap((device) =>
-      device.online
-        ? device.providers.map(
-            (provider) =>
-              [
-                device.id + "/" + provider,
-                device.name + " · " + provider,
-              ] as const,
-          )
+      device.online && (!automatic || device.providers.includes("codex"))
+        ? device.providers
+            .filter((provider) => agentic || provider === "codex")
+            .map(
+              (provider) =>
+                [
+                  device.id + "/" + provider,
+                  device.name + " · " + provider,
+                ] as const,
+            )
         : [],
     ),
   );
@@ -182,7 +225,9 @@ function RunnerOptions() {
         name="runner"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>Device and provider</FormLabel>
+            <FormLabel>
+              {agentic ? "Device and extraction provider" : "Search device"}
+            </FormLabel>
             <Select
               disabled={!available}
               items={options}
@@ -197,7 +242,9 @@ function RunnerOptions() {
                         ? "Choose a runner"
                         : devices.isPending
                           ? "Checking devices…"
-                          : "No runners online"
+                          : automatic
+                            ? "No Codex runner online"
+                            : "No runners online"
                     }
                   />
                 </SelectTrigger>
@@ -215,9 +262,11 @@ function RunnerOptions() {
         )}
       />
       <p className="text-sm text-muted-foreground">
-        {available
-          ? "The selected CLI receives the listing text. Keep your computer awake during scans."
-          : "Connect this computer to use a local CLI. The runner must be installed and running."}
+        {automatic
+          ? "Codex searches the web with your saved criteria and uses your ChatGPT allowance. Keep the paired computer awake. Results may be incomplete."
+          : available
+            ? "The selected CLI receives the listing text. Keep your computer awake during scans."
+            : "Connect this computer to use a local CLI. The runner must be installed and running."}
       </p>
       {devices.data?.map((device) => (
         <div key={device.id} className="grid gap-2 text-sm">

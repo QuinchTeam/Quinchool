@@ -34,7 +34,7 @@ export function SourceIssues({
   return (
     <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-sm font-medium">Partial scan</p>
+        <p className="text-sm font-medium">Scan issues</p>
         <button
           type="button"
           className="rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/20"

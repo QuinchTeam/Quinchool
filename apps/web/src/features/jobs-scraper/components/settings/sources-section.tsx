@@ -9,7 +9,7 @@ export function SourcesSection() {
     <SectionCard
       icon={BroadcastIcon}
       title="Sources"
-      description="Job boards the next scan reads from."
+      description="Choose which boards to include in searches and imports."
     >
       <CheckboxGroupField name="sources" options={JOB_SOURCES} />
     </SectionCard>

@@ -26,7 +26,7 @@ export function JobsScraperHeader() {
     <AppHeader
       icon={BriefcaseIcon}
       title="Jobs Scraper"
-      description="Scan job boards and save the listings that match your criteria."
+      description="Search for jobs or import listings to check against your criteria."
     >
       <Button
         variant="outline"
@@ -59,7 +59,7 @@ export function JobsScraperHeader() {
         type="submit"
         disabled={!state || unsetCriteria.length > 0}
         loading={isScanning}
-        loadingText="Scanning job boards..."
+        loadingText="Scanning jobs..."
       >
         <AppIcon
           icon={state?.lastScannedAt ? ArrowClockwiseIcon : MagnifyingGlassIcon}

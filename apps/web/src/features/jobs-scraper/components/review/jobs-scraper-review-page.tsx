@@ -15,7 +15,7 @@ export function JobsScraperReviewPage() {
         <AppHeader
           icon={ListChecksIcon}
           title="Review Scan Results"
-          description="Every listing the crawler read, with the verdict the scan gave it. Move anything the scan got wrong — your choice sticks and later scans will not overwrite it."
+          description="Review listings and search snippets. Later scans keep your manual decisions."
         >
           <Button
             variant="outline"

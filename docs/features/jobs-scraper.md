@@ -1,19 +1,14 @@
 # Jobs scraper
 
-Choose roles, levels, work modes and boards under **Edit criteria**. Select
-an extraction mode on **Jobs Scraper**. To grade one listing, supply its
-original URL and text you may share. This skips network collection entirely.
-Leaving both fields blank searches authorized boards.
+Save roles, levels, work modes and boards in **Edit criteria**. Under **Find jobs** choose how to supply listings. All three inputs work with every extraction mode.
 
-To find a listing through a search engine, try one of these queries.
+- **Automatic · Codex search** sends the selected boards, roles, date range and work modes to the paired computer. Its signed-in Codex CLI uses [web search](https://developers.openai.com/codex/config-basic/) and consumes subscription usage, even with rules extraction. Keep that computer awake. The runner asks for up to five results per board and requires a completed web search event. A model can still return an incorrect link or snippet.
+- **Import Google results** opens a search for each selected board when you click its button. Copy the results with links and paste groups into the editable field. For plain text, put each full HTTPS job URL before its title and snippet. Only the text shown in the field goes into the scan. The input limit is 60,000 characters and the parser considers up to 40 results.
+- **Paste one listing** grades a URL and the listing text you supply. Use this to replace a short snippet with the full details. Quinchool never fetches the pasted URL.
 
-    site:ph.jobstreet.com/job/ "Full Stack Engineer"
-    site:www.linkedin.com/jobs/view/ "Full Stack Engineer" "Philippines"
-    site:www.onlinejobs.ph/jobseekers/job/ "Full Stack Engineer"
+No dedicated search key or board login is required. LinkedIn, JobStreet and OnlineJobs.ph are search filters. FastAPI accepts only individual listing paths from selected boards. It strips tracking parameters, deduplicates by board and job ID and keeps up to ten jobs per board. Search snippets are potential matches or rejections. Unknown dates and relative times in snippets need verification. A search result cannot replace a stored full listing.
 
-Search snippets can omit requirements or show expired jobs. Check the
-original listing and supply the URL and text you can share. Quinchool
-doesn't fetch the pasted URL.
+## Extraction
 
 | Mode        | Execution                                                                                                      | External model access            |
 | ----------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------- |
@@ -27,27 +22,6 @@ deduplicate by board and job ID, use Manila dates, preserve manual decisions
 and report missing evidence for review. The model cannot set the source,
 job ID or verdict. A CLI subscription still has its own usage limits.
 
-## Source access
-
-`AUTHORIZED_JOB_SOURCES` in AI defaults to empty. Include only boards where
-the operator has permission to automate access. Exact names are `LinkedIn`,
-`JobStreet` and `OnlineJobs.ph`. The selected subset is applied
-before any requests. Access restrictions are reported without escalation.
-
-For production, set Terraform's `authorized_job_sources` to the approved
-board names and apply the production configuration. Run the **Deploy**
-workflow on `main` with **AI only** selected. GitHub Actions passes the list
-to Modal as `AUTHORIZED_JOB_SOURCES`. An empty set disables direct searches
-on the next AI deploy. Keep the list separate from the provider secret.
-In **Edit criteria**, choose the boards to search. Leave the listing fields
-blank and click **Scan jobs** to start collection. This runs on demand.
-
-Review the terms for [LinkedIn Jobs](https://www.linkedin.com/help/linkedin/answer/a1341387/prohibited-software-and-extensions),
-[JobStreet Philippines](https://ph.jobstreet.com/terms) and
-[OnlineJobs.ph](https://www.onlinejobs.ph/terms). Permission to share
-text and permission to fetch pages are separate. Feed posts, Reddit and other
-sites are outside this release.
-
 ## Pair a computer
 
 1. Install and sign in to an official CLI on the computer that should receive
@@ -57,7 +31,7 @@ sites are outside this release.
    root. The user service starts now and at login. Rerun the installer to
    update it after changing Node versions or runner code. Other systems
    can run `pnpm runner` in the foreground.
-3. In **Jobs Scraper**, select **Local agent** and **Connect device** on
+3. In **Jobs Scraper**, select **Automatic · Codex search** or **Local agent**, then **Connect device** on
    that computer. Check the account, computer name and CLI list in the new
    tab and select **Approve connection** within five minutes.
 4. Return to the original tab. Select the online computer and provider
@@ -83,7 +57,7 @@ for local credentials and stop the installed service before starting a
 foreground runner on the same port.
 
 The runner invokes fixed executable arguments in a temporary directory.
-Codex runs read-only with shell and search disabled. Claude runs with tools
+Codex runs read-only with shell and plugins disabled. It uses search only for discovery. Claude runs with tools
 disabled. Antigravity is offered only when a dedicated profile's
 `~/.gemini/antigravity-cli/settings.json` contains every entry below under
 [permissions](https://antigravity.google/docs/permissions/?tab=cli).
@@ -109,12 +83,12 @@ These rules affect other sessions using that profile.
 ## Execution and recovery
 
 `POST /jobs-scraper/scans` persists one active scan, criteria and deadline
-before returning 202. Only its ID enters the queue. A consumer claims the
+before returning 202. Automatic search first leases discovery to the selected computer. The API accepts the returned URLs and snippets only for that active lease, then releases it. Only the scan ID enters the queue. A consumer claims the
 scan once. Local Nest invokes the same consumer directly. Web polls the API
 every three seconds. Closing the browser does not cancel the job.
 
 For hosted scans the consumer reads FastAPI's NDJSON stream. For local
-agents the consumer prepares permitted documents on AI and releases the
+agents the consumer prepares documents on AI and releases the
 hosted lease. The selected device polls for work, renews a 90-second lease
 every 15 seconds, and submits excerpts by document position. The API sends
 the original documents and proposed excerpts to FastAPI for verification.
