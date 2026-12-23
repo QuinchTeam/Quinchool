@@ -16,9 +16,9 @@ import {
   TracerProvider,
   type ReadableSpan,
 } from "@opentelemetry/sdk-trace";
-import contract from "./contract.json";
+import contract from "./contract.json" with { type: "json" };
 
-export { contract, SpanKind };
+export { contract };
 export type Service = keyof typeof contract.services;
 export type Level = "info" | "warn" | "error";
 

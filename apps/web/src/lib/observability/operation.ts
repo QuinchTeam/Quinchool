@@ -1,11 +1,10 @@
-import type { Span } from "@opentelemetry/api";
+import { SpanKind, type Span } from "@opentelemetry/api";
 import {
   errorContext,
   errorStatus,
   finish,
   requestName,
   safeError,
-  SpanKind,
   start,
   traceHeader,
 } from "@quinchool/observability";

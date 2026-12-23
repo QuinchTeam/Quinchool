@@ -26,7 +26,7 @@ import {
   type BrowserSpan,
   type Level,
   type Service,
-} from "./index";
+} from "./index.js";
 
 // Workers cannot run a periodic exporter or share in-flight I/O across requests.
 class RequestReader extends MetricReader {

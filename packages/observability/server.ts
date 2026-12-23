@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { Span } from "@opentelemetry/api";
+import { SpanKind, type Span } from "@opentelemetry/api";
 import {
   createTracer,
   domain,
@@ -7,13 +7,12 @@ import {
   errorStatus,
   finish,
   safeError,
-  SpanKind,
   start,
   traceHeader,
   type Level,
   type Service,
-} from "./index";
-import { Batch } from "./signals";
+} from "./index.js";
+import { Batch } from "./signals.js";
 export { Batch };
 
 type Capture = (
