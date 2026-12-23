@@ -1,3 +1,5 @@
+# Rollback only. Keep these existing resources in state until the retirement
+# sequence in docs/architecture/deployment.md has been reviewed and completed.
 locals {
   apis = toset([
     "run.googleapis.com",
@@ -15,8 +17,7 @@ locals {
     "cloudtrace.googleapis.com",
   ])
 
-  # Values are added by hand (`gcloud secrets versions add`), never in Terraform,
-  # so they stay out of state. Every name deploy.yml mounts must exist.
+  # Previous revisions still depend on these secret names.
   secrets = toset([
     "database-url",
     "better-auth-secret",
@@ -43,7 +44,7 @@ locals {
     "roles/serviceusage.serviceUsageConsumer",
   ])
 
-  # Built from this repo and deployed by .github/workflows/deploy.yml.
+  # Keep previous revisions available during rollback.
   app_services = toset(["ai", "api", "web"])
 
   domains = {
