@@ -5,6 +5,7 @@ import { PrismaService } from "../../core/database/prisma/prisma.service";
 
 export interface StoredMessage {
   id: string;
+  modelId?: string | null;
   role: "user" | "assistant";
   content: string;
   position: number;
@@ -15,6 +16,7 @@ export interface StoredMessage {
 
 const messageFields = {
   id: true,
+  modelId: true,
   role: true,
   content: true,
   position: true,
@@ -25,6 +27,7 @@ const messageFields = {
 
 function toStored(row: {
   id: string;
+  modelId: string | null;
   role: "USER" | "ASSISTANT";
   content: string;
   position: number;

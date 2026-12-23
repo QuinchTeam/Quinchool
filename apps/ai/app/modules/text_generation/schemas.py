@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
 from pydantic.alias_generators import to_camel
 
 
@@ -17,17 +17,28 @@ class CamelModel(BaseModel):
     )
 
 
-TextGenerationModelId = Literal[
-    "gemini-3.6-flash",
-    "gemini-3.5-flash-lite",
-    "gemma-4-26b-a4b",
-    "qwen-3.8-27b",
-    "north-mini-code",
-    "gpt-oss-20b",
+def _current_model(value: object) -> object:
+    # Accept old chat actions during rollout without changing their saved history.
+    if value in ("gemini-3.6-flash", "gemini-3.5-flash-lite"):
+        return "gpt-oss-20b"
+    if value == "north-mini-code":
+        return "glm-5.3"
+    return value
+
+
+TextGenerationModelId = Annotated[
+    Literal[
+        "gpt-oss-120b",
+        "gpt-oss-20b",
+        "gemma-4-31b",
+        "gemma-4-26b-a4b",
+        "qwen-3.8-27b",
+        "glm-5.3",
+    ],
+    BeforeValidator(_current_model),
 ]
 
 TextGenerationProviderId = Literal[
-    "google-ai-studio",
     "cloudflare-workers-ai",
     "openrouter",
     "groq",
@@ -35,7 +46,7 @@ TextGenerationProviderId = Literal[
 
 TextGenerationErrorCode = Literal["rate_limit"]
 
-DEFAULT_TEXT_GENERATION_MODEL_ID: TextGenerationModelId = "gemini-3.5-flash-lite"
+DEFAULT_TEXT_GENERATION_MODEL_ID: TextGenerationModelId = "gpt-oss-120b"
 
 Prompt = Annotated[str, StringConstraints(min_length=1)]
 

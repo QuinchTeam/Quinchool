@@ -24,6 +24,7 @@ export interface PendingToolAction {
 
 export interface DisplayMessage extends ChatMessage {
   id: string;
+  modelId?: string | null;
   toolUsed?: boolean;
   pendingAction?: PendingToolAction;
   // Completing or dismissing an action retires its confirmation form.
@@ -46,6 +47,7 @@ export interface StoredChat {
 
 export interface ChatTurn {
   chatId: string;
+  modelId: string;
   title: string | null;
   messageId: string;
   text: string;

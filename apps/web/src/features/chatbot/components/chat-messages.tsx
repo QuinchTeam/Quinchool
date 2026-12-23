@@ -30,8 +30,17 @@ export function ChatMessages({
 }) {
   return (
     <div className="grid w-full gap-8 px-4 py-8 md:px-6">
-      {messages.map((message) => (
-        <ChatMessage key={message.id} action={action} message={message} />
+      {messages.map((message, index) => (
+        <ChatMessage
+          key={message.id}
+          action={action}
+          message={message}
+          requestedModelId={
+            messages[index - 1]?.role === "user"
+              ? messages[index - 1]?.modelId
+              : undefined
+          }
+        />
       ))}
       {isPending ? <ChatThinking /> : null}
       {error ? (

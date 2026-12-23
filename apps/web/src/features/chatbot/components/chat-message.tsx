@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { resolveToolAction } from "@/features/chatbot/components/tools/registry";
 import type { ChatbotActions } from "@/features/chatbot/hooks/use-chatbot";
 import type { DisplayMessage } from "@/features/chatbot/lib/types";
+import { getBackupModelName } from "@/lib/ai/text-generation/models";
 
 const markdownComponents: Components = {
   a: ({ node: _node, ...props }) => (
@@ -30,9 +31,11 @@ export function ChatAvatar() {
 export function ChatMessage({
   action,
   message,
+  requestedModelId,
 }: {
   action: ChatbotActions;
   message: DisplayMessage;
+  requestedModelId?: string | null;
 }) {
   if (message.role === "user") {
     return (
@@ -45,12 +48,18 @@ export function ChatMessage({
   }
 
   const pending = message.pendingAction;
+  const backup = getBackupModelName(requestedModelId, message.modelId);
   const ToolAction = pending ? resolveToolAction(pending.domain) : null;
 
   return (
     <article className="flex gap-3">
       <ChatAvatar />
       <div className="grid min-w-0 flex-1 gap-2 pt-1">
+        {backup ? (
+          <Badge variant="outline" className="w-fit">
+            Answered by {backup}
+          </Badge>
+        ) : null}
         {message.toolUsed ? (
           <Badge variant="outline" className="w-fit">
             <AppIcon icon={IdentificationCardIcon} />

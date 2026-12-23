@@ -16,76 +16,17 @@ export function ModelIcon({
   const iconClassName = cn("size-8 shrink-0 text-foreground", className);
 
   switch (modelId) {
-    case TEXT_GENERATION_MODEL_IDS.GEMINI_3_6_FLASH:
-    case TEXT_GENERATION_MODEL_IDS.GEMINI_3_5_FLASH_LITE:
-      return <GeminiLogo className={iconClassName} />;
+    case TEXT_GENERATION_MODEL_IDS.GEMMA_4_31B:
     case TEXT_GENERATION_MODEL_IDS.GEMMA_4_26B_A4B:
       return <GemmaLogo className={iconClassName} />;
     case TEXT_GENERATION_MODEL_IDS.QWEN_3_8_27B:
       return <QwenLogo className={iconClassName} />;
-    case TEXT_GENERATION_MODEL_IDS.NORTH_MINI_CODE:
-      return <CohereLogo className={iconClassName} />;
+    case TEXT_GENERATION_MODEL_IDS.GLM_5_3:
+      return <ZaiLogo className={iconClassName} />;
+    case TEXT_GENERATION_MODEL_IDS.GPT_OSS_120B:
     case TEXT_GENERATION_MODEL_IDS.GPT_OSS_20B:
       return <OpenAILogo className={iconClassName} />;
   }
-}
-
-function GeminiLogo(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
-      <path
-        d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z"
-        fill="#3186FF"
-      />
-      <path
-        d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z"
-        fill="url(#lobe-icons-gemini-0-_R_0_)"
-      />
-      <path
-        d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z"
-        fill="url(#lobe-icons-gemini-1-_R_0_)"
-      />
-      <path
-        d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z"
-        fill="url(#lobe-icons-gemini-2-_R_0_)"
-      />
-      <defs>
-        <linearGradient
-          gradientUnits="userSpaceOnUse"
-          id="lobe-icons-gemini-0-_R_0_"
-          x1="7"
-          x2="11"
-          y1="15.5"
-          y2="12"
-        >
-          <stop stopColor="#08B962" />
-          <stop offset="1" stopColor="#08B962" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient
-          gradientUnits="userSpaceOnUse"
-          id="lobe-icons-gemini-1-_R_0_"
-          x1="8"
-          x2="11.5"
-          y1="5.5"
-          y2="11"
-        >
-          <stop stopColor="#F94543" />
-          <stop offset="1" stopColor="#F94543" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient
-          gradientUnits="userSpaceOnUse"
-          id="lobe-icons-gemini-2-_R_0_"
-          x1="3.5"
-          x2="17.5"
-          y1="13.5"
-          y2="12"
-        >
-          <stop stopColor="#FABC12" />
-          <stop offset=".46" stopColor="#FABC12" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-    </svg>
-  );
 }
 
 function GemmaLogo(props: SVGProps<SVGSVGElement>) {
@@ -124,25 +65,16 @@ function QwenLogo(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-function CohereLogo(props: SVGProps<SVGSVGElement>) {
+function ZaiLogo(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
-      <path
-        clipRule="evenodd"
-        d="M8.128 14.099c.592 0 1.77-.033 3.398-.703 1.897-.781 5.672-2.2 8.395-3.656 1.905-1.018 2.74-2.366 2.74-4.18A4.56 4.56 0 0018.1 1H7.549A6.55 6.55 0 001 7.55c0 3.617 2.745 6.549 7.128 6.549z"
-        fill="#39594D"
-        fillRule="evenodd"
-      />
-      <path
-        clipRule="evenodd"
-        d="M9.912 18.61a4.387 4.387 0 012.705-4.052l3.323-1.38c3.361-1.394 7.06 1.076 7.06 4.715a5.104 5.104 0 01-5.105 5.104l-3.597-.001a4.386 4.386 0 01-4.386-4.387z"
-        fill="#D18EE2"
-        fillRule="evenodd"
-      />
-      <path
-        d="M4.776 14.962A3.775 3.775 0 001 18.738v.489a3.776 3.776 0 007.551 0v-.49a3.775 3.775 0 00-3.775-3.775z"
-        fill="#FF7759"
-      />
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      fillRule="evenodd"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M12.105 2L9.927 4.953H.653L2.83 2h9.276zM23.254 19.048L21.078 22h-9.242l2.174-2.952h9.244zM24 2L9.264 22H0L14.736 2H24z" />
     </svg>
   );
 }

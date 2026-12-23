@@ -1,16 +1,21 @@
 from typing import final
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, call, patch
 
 import httpx
 
-from app.lib.llm.errors import ProviderHttpError, TextGenerationError
+from app.lib.llm.errors import (
+    ProviderHttpError,
+    ProviderNotConfigured,
+    TextGenerationError,
+)
 from app.lib.llm.models import TEXT_GENERATION_MODELS, get_provider_chain
 from app.lib.llm.providers import ProviderText
 from app.main import app
 from app.modules.text_generation.schemas import (
     GenerateTextResult,
     TextGenerationModelId,
+    TextGenerationRequest,
     TextGenerationUsage,
 )
 from app.modules.text_generation.service import generate_text
@@ -42,26 +47,56 @@ class TextGenerationTest(IsolatedAsyncioTestCase):
         self.assertEqual(result.provider_model_id, "@cf/openai/gpt-oss-20b")
         self.assertEqual(result.text, "answer")
 
-    async def test_reports_the_last_failure_when_every_provider_fails(self) -> None:
+    async def test_backup_reports_the_model_that_actually_answered(self) -> None:
+        request = TextGenerationRequest(prompt="hello")
+        self.assertEqual(request.model_id, "gpt-oss-120b")
+        groq = AsyncMock(
+            side_effect=[
+                ProviderHttpError("Rate limited", 429),
+                ProviderText(text="answer", usage=None),
+            ]
+        )
+        workers = AsyncMock(side_effect=ProviderHttpError("Unavailable", 503))
+        with patch.dict(
+            "app.modules.text_generation.service.TEXT_GENERATION_PROVIDERS",
+            {"groq": groq, "cloudflare-workers-ai": workers},
+        ):
+            result = await generate_text(request.model_id, request.prompt)
+
+        groq.assert_has_awaits(
+            [
+                call("hello", "openai/gpt-oss-120b"),
+                call("hello", "openai/gpt-oss-20b"),
+            ]
+        )
+        workers.assert_awaited_once_with("hello", "@cf/openai/gpt-oss-120b")
+        self.assertEqual(result.model_id, "gpt-oss-20b")
+        self.assertEqual(result.provider_model_id, "openai/gpt-oss-20b")
+
+    async def test_missing_backup_keys_preserve_the_original_rate_limit(self) -> None:
         with (
             patch.dict(
                 "app.modules.text_generation.service.TEXT_GENERATION_PROVIDERS",
                 {
-                    "google-ai-studio": AsyncMock(
+                    "openrouter": AsyncMock(
                         side_effect=ProviderHttpError(
                             '{"error":{"message":"Quota exceeded."}}', 429
                         )
-                    )
+                    ),
+                    "groq": AsyncMock(side_effect=ProviderNotConfigured()),
+                    "cloudflare-workers-ai": AsyncMock(
+                        side_effect=ProviderNotConfigured()
+                    ),
                 },
             ),
             self.assertRaises(TextGenerationError) as raised,
         ):
-            _ = await generate_text("gemini-3.6-flash", "hello")
+            _ = await generate_text("glm-5.3", "hello")
 
         self.assertEqual(raised.exception.status, 429)
         self.assertEqual(raised.exception.code, "rate_limit")
         self.assertEqual(raised.exception.message, "Quota exceeded.")
-        self.assertEqual(raised.exception.provider_id, "google-ai-studio")
+        self.assertEqual(raised.exception.provider_id, "openrouter")
 
     async def test_every_model_has_at_least_one_provider(self) -> None:
         for model_id in TEXT_GENERATION_MODELS:

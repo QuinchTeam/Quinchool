@@ -55,9 +55,9 @@ class RespondTest(IsolatedAsyncioTestCase):
     @staticmethod
     def _generation(text: str) -> GenerateTextResult:
         return GenerateTextResult(
-            model_id="gemini-3.5-flash-lite",
-            provider_id="google-ai-studio",
-            provider_model_id="gemini-3.5-flash-lite",
+            model_id="gpt-oss-20b",
+            provider_id="groq",
+            provider_model_id="openai/gpt-oss-20b",
             text=text,
         )
 
@@ -68,7 +68,7 @@ class RespondTest(IsolatedAsyncioTestCase):
         ):
             return await respond(
                 [ChatMessage(role="user", content="Tailor this to my background")],
-                "gemini-3.5-flash-lite",
+                "gpt-oss-20b",
             )
 
     async def test_surfaces_the_tool_the_model_picked(self) -> None:

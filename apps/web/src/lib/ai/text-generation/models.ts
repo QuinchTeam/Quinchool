@@ -8,7 +8,7 @@ import {
 } from "@/lib/ai/text-generation/types";
 
 export const DEFAULT_TEXT_GENERATION_MODEL_ID =
-  TEXT_GENERATION_MODEL_IDS.GEMINI_3_5_FLASH_LITE;
+  TEXT_GENERATION_MODEL_IDS.GPT_OSS_120B;
 
 export interface TextGenerationModelConfig {
   description: string;
@@ -19,20 +19,21 @@ export interface TextGenerationModelConfig {
 
 export const TEXT_GENERATION_MODELS = [
   {
-    id: TEXT_GENERATION_MODEL_IDS.GEMINI_3_6_FLASH,
-    name: "Gemini 3.6 Flash",
-    description:
-      "Google's most capable free Flash model for agentic and coding tasks.",
+    id: TEXT_GENERATION_MODEL_IDS.GPT_OSS_120B,
+    name: "GPT-OSS 120B",
+    description: "General reasoning, planning, and coding.",
     providerModels: {
-      [TEXT_GENERATION_PROVIDER_IDS.GOOGLE_AI_STUDIO]: "gemini-3.6-flash",
+      [TEXT_GENERATION_PROVIDER_IDS.GROQ]: "openai/gpt-oss-120b",
+      [TEXT_GENERATION_PROVIDER_IDS.CLOUDFLARE_WORKERS_AI]:
+        "@cf/openai/gpt-oss-120b",
     },
   },
   {
-    id: TEXT_GENERATION_MODEL_IDS.GEMINI_3_5_FLASH_LITE,
-    name: "Gemini 3.5 Flash-Lite",
-    description: "Cheapest, fastest current-generation Gemini model.",
+    id: TEXT_GENERATION_MODEL_IDS.GEMMA_4_31B,
+    name: "Gemma 4 31B",
+    description: "Detailed analysis of long documents and complex questions.",
     providerModels: {
-      [TEXT_GENERATION_PROVIDER_IDS.GOOGLE_AI_STUDIO]: "gemini-3.5-flash-lite",
+      [TEXT_GENERATION_PROVIDER_IDS.OPENROUTER]: "google/gemma-4-31b-it:free",
     },
   },
   {
@@ -40,7 +41,6 @@ export const TEXT_GENERATION_MODELS = [
     name: "Gemma 4 26B (A4B)",
     description: "Lighter, faster open-weight Gemma model.",
     providerModels: {
-      [TEXT_GENERATION_PROVIDER_IDS.GOOGLE_AI_STUDIO]: "gemma-4-26b-a4b-it",
       [TEXT_GENERATION_PROVIDER_IDS.OPENROUTER]:
         "google/gemma-4-26b-a4b-it:free",
       [TEXT_GENERATION_PROVIDER_IDS.CLOUDFLARE_WORKERS_AI]:
@@ -58,11 +58,11 @@ export const TEXT_GENERATION_MODELS = [
     },
   },
   {
-    id: TEXT_GENERATION_MODEL_IDS.NORTH_MINI_CODE,
-    name: "Cohere North Mini Code",
-    description: "Compact Cohere model tuned for coding tasks.",
+    id: TEXT_GENERATION_MODEL_IDS.GLM_5_3,
+    name: "Z.ai GLM 5.3",
+    description: "Reasoning model for coding and complex software tasks.",
     providerModels: {
-      [TEXT_GENERATION_PROVIDER_IDS.OPENROUTER]: "cohere/north-mini-code:free",
+      [TEXT_GENERATION_PROVIDER_IDS.OPENROUTER]: "z-ai/glm-5.3:free",
     },
   },
   {
@@ -76,6 +76,14 @@ export const TEXT_GENERATION_MODELS = [
     },
   },
 ] as const satisfies readonly TextGenerationModelConfig[];
+
+export function getBackupModelName(
+  requested?: string | null,
+  served?: string | null,
+) {
+  if (!requested || !served || requested === served) return;
+  return TEXT_GENERATION_MODELS.find((model) => model.id === served)?.name;
+}
 
 export function getTextGenerationModelConfig(
   modelId: TextGenerationModelId,

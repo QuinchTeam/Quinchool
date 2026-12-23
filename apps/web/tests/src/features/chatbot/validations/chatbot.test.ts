@@ -9,7 +9,7 @@ import {
 test("a first message needs no chat id, and a follow-up carries one", () => {
   const request = {
     content: "Help me plan my week.",
-    modelId: "gemini-3.5-flash-lite",
+    modelId: "gpt-oss-20b",
   };
 
   assert.equal(chatbotRequestSchema.safeParse(request).success, true);

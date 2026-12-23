@@ -3,12 +3,14 @@ from __future__ import annotations
 import json
 from typing import cast
 
-from google.genai import errors as genai_errors
-
 from app.modules.text_generation.schemas import (
     TextGenerationErrorCode,
     TextGenerationProviderId,
 )
+
+
+class ProviderNotConfigured(RuntimeError):
+    """A missing optional credential should not hide a real provider error."""
 
 
 class ProviderHttpError(Exception):
@@ -55,10 +57,7 @@ def map_provider_error(
 
 
 def read_provider_error_message(error: Exception) -> str | None:
-    # Google may return error.message inside a JSON envelope.
-    if isinstance(error, genai_errors.APIError):
-        message = error.message or ""
-    elif isinstance(error, ProviderHttpError):
+    if isinstance(error, ProviderHttpError):
         message = error.message
     else:
         return None
@@ -81,9 +80,6 @@ def read_provider_error_message(error: Exception) -> str | None:
 
 
 def _get_provider_status(error: Exception) -> int | None:
-    if isinstance(error, genai_errors.APIError):
-        return error.code
-
     if isinstance(error, ProviderHttpError):
         return error.status
 

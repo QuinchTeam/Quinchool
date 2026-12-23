@@ -1,14 +1,13 @@
 export const TEXT_GENERATION_MODEL_IDS = {
-  GEMINI_3_6_FLASH: "gemini-3.6-flash",
-  GEMINI_3_5_FLASH_LITE: "gemini-3.5-flash-lite",
+  GPT_OSS_120B: "gpt-oss-120b",
+  GEMMA_4_31B: "gemma-4-31b",
   GEMMA_4_26B_A4B: "gemma-4-26b-a4b",
   QWEN_3_8_27B: "qwen-3.8-27b",
-  NORTH_MINI_CODE: "north-mini-code",
+  GLM_5_3: "glm-5.3",
   GPT_OSS_20B: "gpt-oss-20b",
 } as const;
 
 export const TEXT_GENERATION_PROVIDER_IDS = {
-  GOOGLE_AI_STUDIO: "google-ai-studio",
   CLOUDFLARE_WORKERS_AI: "cloudflare-workers-ai",
   OPENROUTER: "openrouter",
   GROQ: "groq",

@@ -1,134 +1,76 @@
-# Text Generation
+# Text generation
 
-All simple text generation runs through `POST /text-generation` on the API. It
-accepts modelId and prompt, and returns the generated text result. The LLM work
-itself happens in `apps/ai`: providers, fallback, and tracing live with the rest
-of the AI service, and the API keeps auth and the HTTP boundary the browser
-already talks to.
+Web sends prompts and model choices to the authenticated Nest API. FastAPI
+owns provider calls, fallback and Langfuse observations. The same provider
+catalog serves generation, prompt enhancement, chat, summaries and résumé
+tailoring. Scraper extraction has a separate [bounded JSON workflow](jobs-scraper.md).
 
-## Providers
+| Selected model                                                  | First provider                                         | Next provider                                                                   | Backup model |
+| --------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------ |
+| GPT-OSS 120B (default)                                          | Groq                                                   | [Workers AI](https://developers.cloudflare.com/workers-ai/models/gpt-oss-120b/) | GPT-OSS 20B  |
+| GPT-OSS 20B                                                     | Groq                                                   | Workers AI                                                                      | GPT-OSS 120B |
+| [Gemma 4 31B](https://openrouter.ai/google/gemma-4-31b-it:free) | OpenRouter                                             | —                                                                               | Gemma 4 26B  |
+| Gemma 4 26B                                                     | OpenRouter                                             | Workers AI                                                                      | Gemma 4 31B  |
+| Qwen 3.8 27B                                                    | [Groq (preview)](https://console.groq.com/docs/models) | Workers AI                                                                      | GPT-OSS 20B  |
+| [Z.ai GLM 5.3](https://openrouter.ai/z-ai/glm-5.3:free)         | OpenRouter                                             | —                                                                               | GPT-OSS 120B |
 
-### Direct Providers
+FastAPI tries the selected model's providers in order, then the backup model's
+providers once. This can send the prompt to a different provider. Missing keys,
+unlisted models and exhausted quotas skip inference. Generation splits a
+240-second budget across at most four attempts. If all attempts fail, the
+first rate limit takes precedence over other errors.
 
-1. Google (Google AI Studio) - for Gemini and Gemma
+OpenRouter uses only `:free` IDs. GLM uses low reasoning effort. GPT-OSS
+on Workers AI allows up to 4,096 generated tokens for reasoning and the answer. The default
+and its backup require Groq or Workers AI. With only an OpenRouter key, select
+a Gemma model or GLM. A fallback leaves the picker selection unchanged.
+Generation returns the actual model and provider. Chat stores the actual
+model with the assistant reply.
 
-### Third-party Providers
+FastAPI maps incoming `north-mini-code` requests to `glm-5.3` because
+[OpenRouter stopped serving North Mini Code](https://openrouter.ai/cohere/north-mini-code:free).
+The app maps legacy Gemini Flash IDs to GPT-OSS 20B. Existing chat history
+stays unchanged.
 
-1. Cloudflare Workers AI
-2. OpenRouter
-3. Groq
+## Availability and quota
 
-## Models and Fallback Order
+On first use per provider, FastAPI checks its [Groq](https://console.groq.com/docs/api-reference#models),
+[OpenRouter](https://openrouter.ai/docs/api/api-reference/models/get-models) or
+[Workers AI](https://developers.cloudflare.com/api/ai/models/methods/list/) catalog.
+It caches the result for an hour and logs `model.unlisted` for missing IDs.
+If metadata is unavailable, inference continues and the next catalog check
+can run after five minutes. Health probes never contact providers.
 
-Providers are listed in fallback order.
+- [Groq](https://console.groq.com/docs/rate-limits) reports remaining requests
+  and tokens in response headers. Empty counters pause that model until reset.
+- [OpenRouter](https://openrouter.ai/docs/api_reference/limits) shares the
+  daily free counter across models. FastAPI reads it at most once a minute
+  and reserves one request before each attempt when the counter is available.
+- [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+  shares its daily allocation with job extraction. FastAPI estimates neurons
+  from reported tokens for known models. A [3036 response](https://developers.cloudflare.com/workers-ai/platform/errors/)
+  pauses all Workers AI calls until midnight UTC. Temporary capacity errors
+  pause only the affected model.
 
-Every model below runs on a free tier. Before adding one, confirm a real request
-succeeds on the free plan: some providers list models they only serve on paid
-plans (Cloudflare's Kimi and GLM models, for example).
+Look for `quota.remaining`, `quota.limited` and `quota.unknown` in AI logs.
+These counters and cooldowns live in one process. They reset on restart and
+can miss concurrent requests or other apps' usage. They cannot guarantee a
+zero bill. Keep free plans enabled and check account dashboards for actual usage.
 
-1. Gemini 3.6 Flash : Google AI Studio
-2. Gemini 3.5 Flash-Lite (default) : Google AI Studio
-3. Gemma 4 26B (A4B) : Google AI Studio → OpenRouter → Cloudflare Workers AI
-4. Qwen 3.8 27B : Groq → Cloudflare Workers AI
-5. Cohere North Mini Code : OpenRouter
-6. GPT-OSS 20B : Groq → Cloudflare Workers AI
+## Where to change a model
 
-## Architecture
+1. Update [schemas](../../apps/ai/app/modules/text_generation/schemas.py),
+   [provider order and backup](../../apps/ai/app/lib/llm/models.py) and any
+   [Workers AI rates](../../apps/ai/app/lib/llm/quota.py). Keep provider-specific
+   HTTP and response logic in [providers.py](../../apps/ai/app/lib/llm/providers.py).
+2. Update [Web IDs](../../apps/web/src/lib/ai/text-generation/types.ts),
+   [model picker data](../../apps/web/src/lib/ai/text-generation/models.ts)
+   and [icons](../../apps/web/src/components/shared/model-icon.tsx).
+3. Confirm the model is usable on the intended account and review its quota
+   before enabling it. Keep keys in [AI settings](../../apps/ai/README.md).
 
-### Runtime Path
-
-```txt
-POST /text-generation (apps/api controller, session guard)
-  -> apps/api text-generation client (one HTTP hop)
-  -> POST /text-generation (apps/ai route)
-  -> generate_text() service
-  -> provider chain, in the order the model config lists
-  -> one provider call function
-```
-
-`/prompt-enhancer` is the same path with the prompt wrapped first; the wrapping
-is `build_enhanced_prompt()` in the AI service.
-
-### Pieces
-
-| Piece           | File                                                         | Job                                                                         |
-| --------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| API route       | `apps/api/src/text-generation/text-generation.controller.ts` | HTTP boundary: session guard, validate, call the client, return the result. |
-| API validation  | `apps/api/src/text-generation/text-generation.contract.ts`   | Transport validation for non-empty model ID and prompt.                     |
-| API client      | `apps/api/src/common/ai-service.ts`                          | Shared HTTP hop to FastAPI, plus failure translation.                       |
-| API workflow    | `apps/api/src/text-generation/service.ts`                    | Maps the public routes to their FastAPI routes.                             |
-| API errors      | `apps/api/src/text-generation/errors.ts`                     | `TextGenerationError` and the response body the browser reads.              |
-| AI route        | `apps/ai/app/routes/text_generation.py`                      | HTTP boundary: parse, run the service, map failures to a status.            |
-| AI validation   | `apps/ai/app/validations/text_generation.py`                 | Model IDs, provider IDs, request and result contracts.                      |
-| AI service      | `apps/ai/app/services/text_generation.py`                    | Orchestration: default model, provider fallback, Langfuse observations.     |
-| Model config    | `apps/ai/app/lib/llm/models.py`                              | Source of truth for which providers serve a model, in fallback order.       |
-| Provider calls  | `apps/ai/app/lib/llm/providers.py`                           | One function per provider: env key, client, API call, usage.                |
-| Provider errors | `apps/ai/app/lib/llm/errors.py`                              | Turns a provider failure into a status and a readable sentence.             |
-| Tracing         | `apps/ai/app/core/tracing.py`                                | Optional Langfuse client and observation wrappers.                          |
-| UI model list   | `apps/web/src/lib/ai/text-generation/models.ts`              | Display names and descriptions for the model picker.                        |
-
-### Ownership Rules
-
-- The API controller handles HTTP and auth only.
-- The API client handles the hop and failure translation only.
-- The AI route handles HTTP only.
-- The AI service handles orchestration and fallback only.
-- A provider function handles one provider's API only.
-- Model config is shared data, not business logic.
-- The web app keeps model display copy, nothing else.
-
-There is no adapter layer between the service and the providers: every provider
-function already returns the same `ProviderText`, so there was nothing left for
-one to translate.
-
-## Provider Configuration
-
-Every provider key lives in `apps/ai/.env`: `GEMINI_API_KEY`,
-`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, `OPENROUTER_API_KEY`,
-`GROQ_API_KEY`. A missing key costs a fallback, not the request.
-
-## Failures
-
-A provider rate limit becomes `{ code: "rate_limit", error, providerId,
-providerModelId }` with status 429, and the API forwards that body unchanged —
-the provider's own wording says more than a generic message can. Anything else
-becomes a 500 with the fallback sentence. An AI service that is not running
-becomes a 503 telling you to start it.
-
-## Add a Provider
-
-Example: Anthropic.
-
-1. Add `"anthropic"` to `TextGenerationProviderId` in
-   `apps/ai/app/validations/text_generation.py`.
-2. Add the call function to `apps/ai/app/lib/llm/providers.py` and register it
-   in `TEXT_GENERATION_PROVIDERS`.
-3. Add its key to `Settings` in `apps/ai/app/core/config.py`.
-4. Add Anthropic model IDs to `TEXT_GENERATION_MODELS` in
-   `apps/ai/app/lib/llm/models.py`.
-5. Mirror the provider ID in `apps/web/src/lib/ai/text-generation/types.ts` only
-   if the picker needs to name it.
-
-## Add a Model
-
-1. Add the app-facing ID to `TextGenerationModelId` in the AI validations.
-2. Add one `TEXT_GENERATION_MODELS` entry mapping each provider to its real
-   provider model ID, first provider first.
-3. Add the same ID to the web app's model registry so the picker can show it.
-4. Map the ID to its brand logo in `apps/web/src/components/shared/model-icon.tsx`.
-
-Nest deliberately does not keep a model or provider registry. FastAPI validates
-the requested model; Nest only checks that the transport field is non-empty.
-
-## Mirror for Other AI Types
-
-Use the same shape only when the capability needs several providers:
-
-```txt
-apps/ai/app/lib/llm/   (text)
-apps/ai/app/lib/image/
-apps/ai/app/lib/audio/
-```
-
-Do not create shared `generation` abstractions until two AI types duplicate the
-same code.
+The [API module](../../apps/api/src/modules/text-generation) validates the
+session and request. The [shared client](../../apps/api/src/shared/clients/ai/ai-client.ts)
+handles service authentication, readiness and transport. The
+[AI module](../../apps/ai/app/modules/text_generation) constructs prompts and
+maps errors. Only the API contacts the private AI service.

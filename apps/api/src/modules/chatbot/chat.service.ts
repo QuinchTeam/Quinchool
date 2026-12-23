@@ -26,6 +26,7 @@ export interface ChatTurn {
   chatId: string;
   title: string | null;
   messageId: string;
+  modelId: TextGenerationModelId;
   text: string;
   toolUsed: boolean;
   pendingAction?: PendingToolAction;
@@ -73,7 +74,7 @@ export class ChatService {
       userId,
     });
 
-    return this.recordReply(userId, chat.id, chat.title, modelId, result);
+    return this.recordReply(userId, chat.id, chat.title, result);
   }
 
   // Mark the stored confirmation complete so reloads cannot offer it again.
@@ -93,7 +94,7 @@ export class ChatService {
       "done",
     );
 
-    return this.recordReply(userId, chat.id, chat.title, modelId, result);
+    return this.recordReply(userId, chat.id, chat.title, result);
   }
 
   dismissAction(userId: string, { chatId, messageId }: DismissAction) {
@@ -104,9 +105,9 @@ export class ChatService {
     userId: string,
     chatId: string,
     currentTitle: string | null,
-    modelId: TextGenerationModelId,
     result: ChatbotResult,
   ): Promise<ChatTurn> {
+    const { modelId } = result;
     const stored = await this.chats.appendMessage(chatId, {
       role: "assistant",
       content: result.text,
@@ -121,6 +122,7 @@ export class ChatService {
       chatId,
       title,
       messageId: stored.id,
+      modelId,
       text: result.text,
       toolUsed: result.toolUsed,
       pendingAction: result.pendingAction,
