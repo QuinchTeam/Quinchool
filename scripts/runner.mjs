@@ -224,7 +224,7 @@ async function invoke(
           cwd,
           signal,
           env,
-          timeout: search ? 85_000 : cliTimeout,
+          timeout: search ? (excerpt.broaden ? 45_000 : 75_000) : cliTimeout,
           maxBuffer: search ? 2_000_000 : 256_000,
         },
         (error, result) =>

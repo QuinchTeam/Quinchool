@@ -222,3 +222,88 @@ test("combine duplicate IDs across agents and isolate one agent failing", async 
   assert.match(result.listings[0].content, /Posted: 2026-12-24/);
   assert.deepEqual(result.stats[0].failedProviders, ["codex"]);
 });
+
+test("retry a board with only category URLs, then try dates separately", async () => {
+  const calls = [];
+  const result = await searchAgents(
+    criteria,
+    ["codex"],
+    async (_, input) => {
+      calls.push(input);
+      if (input.broaden) {
+        assert.doesNotMatch(searchPrompt(input), /after:/);
+        return batch(hit);
+      }
+      if (input.dateOnly)
+        return batch({ url, content: "Title: Developer\nPosted: 24 Dec 2026" });
+      if (input.targets)
+        return batch({
+          url,
+          content: "Title: Developer\nUpdated: 24 Dec 2026",
+        });
+      return batch({
+        url: "https://www.onlinejobs.ph/jobseekers/jobsearch",
+        content: "Category",
+      });
+    },
+    new AbortController().signal,
+  );
+  assert.equal(calls.length, 4);
+  assert.match(result.listings[0].content, /Posted: 24 Dec 2026/);
+  assert.match(result.listings[0].content, /Updated: 24 Dec 2026/);
+});
+
+test("later agents receive only unresolved IDs and dates survive long excerpts", async () => {
+  const second = { url: url + "4", content: hit.content };
+  const result = await searchAgents(
+    criteria,
+    ["codex", "claude"],
+    async (provider, input) => {
+      if (!input.targets) return batch(hit, second);
+      if (provider === "codex")
+        return batch(
+          { url, content: "Title: Developer\nPosted: 2026-12-24" },
+          { url: second.url, content: "Title: Developer\n" + "a".repeat(3900) },
+        );
+      assert.deepEqual(
+        input.targets.map((t) => t.id),
+        ["1234"],
+      );
+      return batch({
+        url: second.url,
+        content: "Title: Developer\nDate Posted: Dec 24, 2026",
+      });
+    },
+    new AbortController().signal,
+  );
+  assert.equal(result.listings.length, 2);
+  assert.match(
+    result.listings.find((row) => row.url === second.url).content,
+    /Date Posted: Dec 24, 2026/,
+  );
+});
+
+test("keep age and snapshot together, separate from update dates", () => {
+  const result = searchListings(
+    JSON.stringify({ type: "item.completed", item: { type: "web_search" } }),
+    {
+      listings: [
+        {
+          url,
+          title: "Developer",
+          snippet: "React",
+          posted: "",
+          updated: "2026-12-24",
+          age: "45 minuto nakalipas",
+          capturedAt: "2026-12-24T10:00:00+08:00",
+        },
+      ],
+    },
+  );
+  const { content } = result.results[0];
+  assert.match(
+    content,
+    /Posting age: 45 minuto nakalipas \| Snapshot: 2026-12-24T10:00:00\+08:00/,
+  );
+  assert.doesNotMatch(content, /^Posted:/m);
+});
