@@ -11,7 +11,6 @@ from app.modules.jobs_scraper.schemas import (
     JobScraperConfig,
     JobSource,
     PotentialJob,
-    WorkMode,
 )
 
 MANILA = timezone(timedelta(hours=8), "Asia/Manila")
@@ -41,15 +40,6 @@ def get_job_rejection_reasons(
     now: datetime,
     description: str = "",
 ) -> list[str]:
-    is_lenient = isinstance(job, PotentialJob)
-    searchable_text = " ".join(
-        [job.title, job.summary, description, *job.matched_skills]
-    )
-    level_text = f"{job.title} {job.level}"
-    excluded_level = find_matching_criterion(level_text, config.excluded_levels)
-    excluded_tech = find_matching_criterion(
-        searchable_text, config.excluded_technologies
-    )
     reasons: list[str] = []
 
     if get_job_source_from_url(job.url) != job.source or not job.url.startswith(
@@ -63,52 +53,39 @@ def get_job_rejection_reasons(
     if not posted_today(job.posted_date, job.posted_at, now):
         reasons.append("The listing does not have a confirmed posting date today.")
 
-    if job.work_mode == "Unclear":
-        if not is_lenient:
-            reasons.append("The work mode could not be established.")
-    elif not (
-        is_lenient
-        and job.country == "Unknown"
-        and job.work_mode in config.philippines_work_modes
-    ) and not is_location_allowed(job.country, job.work_mode, config):
-        reasons.append(
-            f"{job.work_mode} work in {job.country} is not an allowed location and work mode."
-        )
-
-    if not any(matches_role(job.title, role) for role in config.roles):
-        reasons.append(f'"{job.title}" does not match a configured role.')
-
-    if not (is_lenient and job.level == "Unknown") and not matches_any_criterion(
-        job.level, config.included_levels
-    ):
-        reasons.append(f'Level "{job.level}" is not an included level.')
-
-    if excluded_level and not matches_any_criterion(level_text, config.included_levels):
-        reasons.append(
-            f'The title or level matches the excluded level "{excluded_level}".'
-        )
-
-    if (
-        not is_lenient
-        and config.required_technologies
-        and not matches_any_criterion(searchable_text, config.required_technologies)
-    ):
-        reasons.append("None of your required technologies were mentioned.")
-
-    if excluded_tech:
-        reasons.append(f'It mentions the excluded technology "{excluded_tech}".')
+    if not is_developer_job(job.title, f"{job.summary} {description}"):
+        reasons.append("The listing does not describe a coding role.")
 
     return reasons
 
 
-def matches_role(title: str, role: str) -> bool:
-    # Indexed titles alternate between Full Stack, Full-Stack and Fullstack.
-    def normalize(value: str) -> str:
-        return re.sub(
-            r"\bfull[\s‐‑–-]*stack\b", "full stack", value, flags=re.IGNORECASE
-        )
+_CODING_ROLE = re.compile(
+    r"(?<!\w)(?:developer|programmer|coder|SWE|SDET|DevOps|SRE|programming|"
+    r"front[\s-]*end|back[\s-]*end|full[\s-]*stack|forward[\s-]+deployed|"
+    r"(?:software|applications?|web|mobile|iOS|Android|AI|ML|machine learning|"
+    r"artificial intelligence|LLM|data|platform|cloud|site reliability|"
+    r"QA automation|test automation|automation|embedded|firmware|game|"
+    r"Python|Java|JavaScript|TypeScript|Golang|Rust|React|PHP|Ruby|Node\.?js|"
+    r"C\+\+|C#|\.NET)\s+(?:development\s+)?(?:engineer|architect|lead|intern|manager|specialist))\b",
+    re.IGNORECASE,
+)
+_CODING_WORK = re.compile(
+    r"\b(?:write|writing|develop|build|implement|maintain|debug|deploy|design)(?:s|ing)?\s+"
+    r"(?:[\w-]+\s+){0,4}(?:code|software|APIs?|applications?|microservices|"
+    r"websites?|scripts?|automated tests|data pipelines|mobile apps?)\b",
+    re.IGNORECASE,
+)
 
-    return text_matches_criterion(normalize(title), normalize(role))
+
+def is_developer_job(title: str, description: str = "") -> bool:
+    title = re.sub(r"[‐‑–]", "-", title)
+    if re.search(
+        r"\b(?:recruiter|sales|business developer|full[\s-]*stack designer|front[\s-]*end designer|real estate|property developer|medical coder|account executive|talent acquisition)\b",
+        title,
+        re.IGNORECASE,
+    ):
+        return False
+    return bool(_CODING_ROLE.search(title) or _CODING_WORK.search(description))
 
 
 def find_matching_criterion(text: str, criteria: Sequence[str]) -> str | None:
@@ -122,10 +99,6 @@ def find_matching_criterion(text: str, criteria: Sequence[str]) -> str | None:
     )
 
 
-def matches_any_criterion(text: str, criteria: Sequence[str]) -> bool:
-    return any(text_matches_criterion(text, criterion) for criterion in criteria)
-
-
 def text_matches_criterion(text: str, criterion: str) -> bool:
     trimmed = criterion.strip()
 
@@ -137,14 +110,6 @@ def text_matches_criterion(text: str, criterion: str) -> bool:
     suffix = r"\b" if re.match(r"[A-Za-z0-9_]", trimmed[-1]) else ""
 
     return re.search(prefix + escaped + suffix, text, re.IGNORECASE) is not None
-
-
-def is_location_allowed(
-    country: str, work_mode: WorkMode, config: JobScraperConfig
-) -> bool:
-    return work_mode in config.worldwide_work_modes or (
-        _is_philippines(country) and work_mode in config.philippines_work_modes
-    )
 
 
 def posted_today(posted_date: str | None, posted_at: str | None, now: datetime) -> bool:
@@ -187,5 +152,38 @@ def get_source_job_id(url: str, source: JobSource) -> str:
     return match.group(1) if match else pathname.lower()
 
 
-def _is_philippines(country: str) -> bool:
-    return re.fullmatch(r"philippines|ph", country.strip(), re.IGNORECASE) is not None
+_PH_LOCATION = re.compile(
+    r"\b(?:Philippines|Manila|Makati|Taguig|Pasig|Quezon City|Mandaluyong|"
+    r"Pasay|Parañaque|Muntinlupa|Alabang|Cebu|Davao|Iloilo|Bacolod|Baguio|"
+    r"Angeles City|Cagayan de Oro|Pampanga|Cavite|Rizal|Batangas|Bulacan|"
+    r"Calabarzon|Luzon|Visayas|Mindanao|Bonifacio Global City|BGC)\b",
+    re.IGNORECASE,
+)
+
+
+def philippine_location(country: str, location: str, text: str) -> bool:
+    """Only accept job or applicant geography. Board domains alone are insufficient."""
+    if country.strip().casefold() not in ("", "unknown"):
+        return country.strip().casefold() in (
+            "philippines",
+            "ph",
+            "phl",
+            "the philippines",
+        )
+    if _PH_LOCATION.search(location) or re.search(r"\b(?:PH|PHL)\b", location):
+        return True
+    if location and not re.fullmatch(
+        r"(?:remote|unknown|wfh|work from home)", location, re.IGNORECASE
+    ):
+        return False
+    return bool(
+        re.search(
+            r"\b(?:work(?:ing)? (?:in|from)|candidates? (?:in|from)|applicants? (?:in|from)|"
+            r"based in|open to|remote[ ,–-]+|location:)\s*(?:the )?Philippines\b|"
+            r"\bPhilippines(?:[- ]based|[ ,()–-]+(?:remote|hybrid|onsite))\b|"
+            r"^Title: .+?\s+in (?:the )?Philippines\b|"
+            r"^\s*(?:[\w .-]+,\s*)?Philippines\s*$",
+            text,
+            re.IGNORECASE | re.MULTILINE,
+        )
+    )

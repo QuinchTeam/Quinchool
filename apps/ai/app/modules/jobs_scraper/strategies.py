@@ -14,13 +14,13 @@ from app.core.telemetry import domain_operation
 from app.lib.jobs_scraper.dates import absolute_date, posting_evidence
 from app.lib.jobs_scraper.rules import (
     find_matching_criterion,
-    matches_role,
-    text_matches_criterion,
+    is_developer_job,
+    philippine_location,
 )
+from app.lib.jobs_scraper.technologies import extract_skills
 from app.lib.llm.errors import ProviderHttpError
 from app.lib.llm.providers import extract_cloudflare_json
 from app.modules.jobs_scraper.schemas import (
-    REQUIRED_TECH,
     DiscoveredJob,
     JobDocument,
     JobExtraction,
@@ -49,17 +49,13 @@ def _field(text: str, name: str) -> str:
     return match[1].strip() if match else ""
 
 
-def parse_listing(document: JobDocument, config: JobScraperConfig) -> ListingFacts:
+def parse_listing(document: JobDocument) -> ListingFacts:
     text = document.content
     lines = [
         line.strip(" #*\t") for line in text.splitlines() if line.strip(" #*\t")
     ] or ["Unknown"]
     title = _field(text, "title|job title") or next(
-        (
-            line
-            for line in lines
-            if any(matches_role(line, role) for role in config.roles)
-        ),
+        (line for line in lines if is_developer_job(line)),
         lines[0],
     )
     title = re.sub(
@@ -83,12 +79,27 @@ def parse_listing(document: JobDocument, config: JobScraperConfig) -> ListingFac
         title=title[:300],
         company=company,
         location=location,
-        country=_field(text, "country")
-        or find_matching_criterion(text, ["Philippines"])
-        or "",
+        country=_field(text, "country"),
         level=_field(text, "level|seniority")
         or find_matching_criterion(
-            title, [*config.excluded_levels, *config.included_levels]
+            title,
+            [
+                "Principal",
+                "Staff",
+                "Lead",
+                "Senior",
+                "Sr",
+                "Mid",
+                "Junior",
+                "Jr",
+                "Entry",
+                "Intern",
+                "Associate",
+                "Manager",
+                "Director",
+                "Head",
+                "CTO",
+            ],
         )
         or "",
         work_mode=_field(text, "work mode")
@@ -121,7 +132,7 @@ def _candidate(
 ) -> DiscoveredJob | PotentialJob:
     text = document.content
     # Keep explicitly labeled evidence even when a model omitted a field.
-    parsed = parse_listing(document, config)
+    parsed = parse_listing(document)
     facts = facts.model_copy(
         update={
             name: value
@@ -158,31 +169,14 @@ def _candidate(
         )
     ):
         employment = match[0]
-    required = [
-        skill
-        for skill in config.required_technologies
-        if text_matches_criterion(text, skill)
-    ]
-    known = [
-        *REQUIRED_TECH,
-        "Python",
-        "Django",
-        "Flask",
-        "Vue.js",
-        "AWS",
-        "Docker",
-        "JavaScript",
-        "Git",
-        "CI/CD",
-        "Angular",
-        "Laravel",
-        "PHP",
-        "Kubernetes",
-    ]
-    skills = {skill.casefold(): skill for skill in required}
-    for skill in known:
-        if text_matches_criterion(text, skill):
-            skills.setdefault(skill.casefold(), skill)
+    skills = extract_skills(
+        text, [*config.required_technologies, *config.excluded_technologies]
+    )
+    country = (
+        "Philippines"
+        if philippine_location(facts.country, facts.location, text)
+        else facts.country.strip()
+    )
 
     reasons = ["Check the original listing before applying."] if search_results else []
     missing = []
@@ -194,12 +188,10 @@ def _candidate(
         missing.append("posting time")
     if mode == "Unclear":
         missing.append("work arrangement")
-    if not facts.country.strip() and mode not in config.worldwide_work_modes:
+    if not country:
         missing.append("country")
     if missing:
         reasons.append("Still unconfirmed — " + ", ".join(missing) + ".")
-    if config.required_technologies and not required:
-        reasons.append("No required technology was confirmed.")
     fields = {
         "source": document.source,
         "employment_type": employment[:80] or None,
@@ -208,13 +200,13 @@ def _candidate(
         "title": facts.title.strip()[:300] or "Unknown",
         "level": facts.level.strip()[:120] or "Unknown",
         "company": facts.company.strip()[:300] or "Unknown",
-        "country": facts.country.strip()[:120] or "Unknown",
+        "country": country[:120] or "Unknown",
         "location": facts.location.strip()[:300] or "Unknown",
         "work_mode": mode,
         "posted_text": posted_label.strip()[:240] or None,
         "posted_at": stamp,
         "posted_date": date,
-        "matched_skills": list(skills.values())[:18],
+        "matched_skills": skills,
         "summary": " ".join(
             line.strip()
             for line in text.splitlines()
@@ -245,7 +237,7 @@ async def extract_jobs(
     for index, document in enumerate(prepared.documents):
         try:
             if request.mode == "rule-based":
-                facts = parse_listing(document, request.config)
+                facts = parse_listing(document)
             elif request.mode == "agentic":
                 if evidence is None or index >= len(evidence):
                     raise ValueError("No evidence")
@@ -287,7 +279,7 @@ async def extract_jobs(
                 prepared.source_issues.append(issue)
             if not fallback:
                 continue
-            facts = parse_listing(document, request.config)
+            facts = parse_listing(document)
         candidate = _candidate(
             facts, document, request.config, now, request.search_results
         )

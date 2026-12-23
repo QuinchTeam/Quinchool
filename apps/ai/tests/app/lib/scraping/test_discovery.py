@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
-from app.lib.jobs_scraper.rules import matches_role
+from app.lib.jobs_scraper.rules import is_developer_job
 from app.lib.scraping.discovery import normalize_job_url, prepare_documents
 from app.modules.jobs_scraper.schemas import (
     DEFAULT_JOB_SCRAPER_CONFIG,
@@ -14,11 +14,19 @@ from app.modules.jobs_scraper.service import scan_jobs
 
 class DiscoveryTest(IsolatedAsyncioTestCase):
     def test_common_role_spellings_and_partial_search_errors(self):
-        self.assertTrue(
-            matches_role("Mid Full-Stack Developer", "Full Stack Developer")
-        )
-        self.assertTrue(matches_role("Fullstack Engineer", "Full Stack Engineer"))
-        self.assertFalse(matches_role("Full Stack Designer", "Full Stack Engineer"))
+        for title in (
+            "Mid Full-Stack Developer",
+            "Fullstack Engineer",
+            "Senior AI Engineer",
+            "Forward Deployed Engineer",
+            "Frontend Engineer",
+            "Backend Engineer",
+            "Programmer",
+        ):
+            self.assertTrue(is_developer_job(title))
+        self.assertFalse(is_developer_job("Business Developer"))
+        self.assertFalse(is_developer_job("Technical Recruiter"))
+        self.assertTrue(is_developer_job("Product Engineer", "Build web applications"))
         prepared = prepare_documents(
             ScanRequest(
                 config=DEFAULT_JOB_SCRAPER_CONFIG,
@@ -125,7 +133,7 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         now = datetime(2026, 12, 23, 8, tzinfo=UTC)
         listing = {
             "url": "https://www.onlinejobs.ph/jobseekers/job/test-123",
-            "content": "Title: Full Stack Developer\nEmployment type: Full Time\nUpdated: Dec 3, 2026\nRemote-friendly setup. Build with React, Vue.js, Flask and AWS.",
+            "content": "Title: Full Stack Developer\nLocation: Cebu\nEmployment type: Full Time\nUpdated: Dec 3, 2026\nRemote-friendly setup. Build with React, Vue.js, Flask and AWS.",
         }
         for mode in ("rule-based", "agentic"):
             request = ScanRequest(
@@ -158,6 +166,57 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             self.assertTrue(
                 {"React", "Vue.js", "Flask", "AWS"}.issubset(job.matched_skills)
             )
+
+    async def test_only_confirmed_philippine_jobs_survive_and_skills_ignore_preferences(
+        self,
+    ):
+        config = DEFAULT_JOB_SCRAPER_CONFIG.model_copy(
+            update={
+                "required_technologies": ["CustomDB"],
+                "excluded_technologies": ["Java"],
+            }
+        )
+        request = ScanRequest(
+            config=config,
+            discovery="automatic",
+            listings=[
+                Listing(
+                    url=f"https://ph.jobstreet.com/job/{i}",
+                    content=f"Title: Senior AI Engineer\nPosted: 2026-12-24\n{location}\nOnsite. Next JS, ReactJS, Node.js, CustomDB, Java, C++, NoSQL",
+                )
+                for i, location in enumerate(
+                    [
+                        "Location: Taguig",
+                        "Country: Canada",
+                        "Remote",
+                        "Open to applicants in the Philippines",
+                        "Company: Philippines Corp",
+                    ]
+                )
+            ],
+        )
+        result = await scan_jobs(
+            request, datetime.fromisoformat("2026-12-24T10:30:00+08:00")
+        )
+        self.assertEqual({j.source_job_id for j in result.jobs}, {"0", "3"})
+        for job in result.jobs:
+            self.assertEqual(job.country, "Philippines")
+            self.assertEqual(job.level, "Senior")
+            self.assertEqual(job.work_mode, "Onsite")
+            self.assertEqual(job.classification, "POTENTIAL")
+            self.assertTrue(
+                {
+                    "React",
+                    "Node.js",
+                    "Next.js",
+                    "CustomDB",
+                    "Java",
+                    "C++",
+                    "NoSQL",
+                }.issubset(job.matched_skills)
+            )
+            self.assertNotIn("SQL", job.matched_skills)
+            self.assertNotIn("JavaScript", job.matched_skills)
 
     async def test_linkedin_headline_and_explicit_posting_date(self):
         listing = {
@@ -194,7 +253,7 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             listings=[
                 Listing(
                     url=f"https://ph.jobstreet.com/job/{i}",
-                    content=f"Title: Software Engineer\n{label}",
+                    content=f"Title: Software Engineer\nLocation: Manila\n{label}",
                 )
                 for i, label in enumerate(labels)
             ],
@@ -211,8 +270,8 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             failed_sources=["LinkedIn"],
             alert_html=[
                 """
-            <script type="application/ld+json">{"@type":"JobPosting","url":"https://ph.jobstreet.com/job/23","title":"Software Engineer","datePosted":"2026-12-24"}</script>
-            <article><a href="https://www.linkedin.com/jobs/view/42">Software Engineer</a><time itemprop="datePosted" datetime="2026-12-24">Today</time></article>
+            <script type="application/ld+json">{"@type":"JobPosting","url":"https://ph.jobstreet.com/job/23","title":"Software Engineer","datePosted":"2026-12-24","jobLocation":{"address":{"addressCountry":"PH"}}}</script>
+            <article><a href="https://www.linkedin.com/jobs/view/42">Software Engineer</a><span class="location">Pasig</span><time itemprop="datePosted" datetime="2026-12-24">Today</time></article>
             <article><a href="https://ph.jobstreet.com/job/44">Software Engineer</a><time datetime="2026-12-24">Updated</time></article>
             """
             ],
@@ -252,7 +311,7 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             listings=[
                 Listing(
                     url=f"https://ph.linkedin.com/jobs/view/developer-{i}",
-                    content=f"Title: Developer\n{label}",
+                    content=f"Title: Developer\nCountry: PH\n{label}",
                 )
                 for i, label in enumerate(labels)
             ],
@@ -297,7 +356,7 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             config=DEFAULT_JOB_SCRAPER_CONFIG,
             discovery="automatic",
             alert_html=[
-                f'<link rel="canonical" href="{link}"><h1>Developer</h1>{body}'
+                f'<link rel="canonical" href="{link}"><h1>Developer</h1><span itemprop="jobLocation">Cebu</span>{body}'
                 for link, body in pages
             ],
         )
@@ -317,7 +376,7 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         listings.append(
             Listing(
                 url="https://ph.jobstreet.com/job/999",
-                content="Title: Developer\nListed on 24 December 2026",
+                content="Title: Developer\nLocation: Makati\nListed on 24 December 2026",
             )
         )
         result = await scan_jobs(

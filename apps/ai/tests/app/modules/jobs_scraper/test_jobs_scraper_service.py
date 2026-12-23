@@ -44,14 +44,20 @@ class JobsScraperTest(IsolatedAsyncioTestCase):
     def test_grades_and_normalizes_jobs(self) -> None:
         self.assertEqual(get_job_rejection_reasons(self.job, self.config, self.now), [])
         java_job = self.job.model_copy(
-            update={"summary": f"{self.job.summary} Requires Java."}
+            update={
+                "title": "Senior Backend Engineer",
+                "work_mode": "Onsite",
+                "level": "Senior",
+                "summary": "Requires Java.",
+            }
         )
-        self.assertTrue(
-            any(
-                'excluded technology "Java"' in reason
-                for reason in get_job_rejection_reasons(java_job, self.config, self.now)
-            )
+        config = self.config.model_copy(
+            update={
+                "excluded_technologies": ["Java"],
+                "required_technologies": ["React"],
+            }
         )
+        self.assertEqual(get_job_rejection_reasons(java_job, config, self.now), [])
         classified = classify_scanned_jobs(
             JobExtraction(jobs=[self.job], potential_jobs=[], rejected_jobs=[]),
             self.config,

@@ -86,7 +86,12 @@ async def scan_jobs(
         ):
             job = entry[1]
             if posted_today(job.posted_date, job.posted_at, scanned_at):
-                classified.append(_to_scanned_job(entry, descriptions))
+                if job.country == "Philippines":
+                    classified.append(_to_scanned_job(entry, descriptions))
+                else:
+                    skipped.setdefault(job.source, Counter())[
+                        "without a confirmed Philippine location"
+                    ] += 1
                 continue
             if job.posted_date:
                 reason = "outside today's Manila window"
@@ -121,7 +126,7 @@ def classify_scanned_jobs(
     scanned_at: datetime,
     descriptions: dict[str, str] | None = None,
 ) -> list[tuple[JobClassification, DiscoveredJob | PotentialJob, list[str]]]:
-    # Deterministic criteria can demote model matches into rejected jobs.
+    # Source and coding checks apply independently of personal preferences.
     # Keep rejection reasons with each listing so the scan stays reviewable.
     candidates: list[tuple[DiscoveredJob | PotentialJob, JobClassification]] = [
         *((job, "MATCH") for job in result.jobs),

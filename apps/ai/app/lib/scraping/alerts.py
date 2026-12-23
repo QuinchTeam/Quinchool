@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 
 from bs4 import BeautifulSoup
 
-from app.lib.jobs_scraper.rules import get_job_source_from_url
+from app.lib.jobs_scraper.rules import get_job_source_from_url, philippine_location
 from app.modules.jobs_scraper.schemas import Listing
 
 
@@ -25,6 +26,26 @@ def _listing(link: object, title: object, posted: object, text: str) -> Listing 
         url=link,
         content=f"Title: {title.strip()[:300]}\nPosted: {posted.strip()[:80]}\n{text[:3500]}",
     )
+
+
+def _job_location(job: dict[str, object]) -> str:
+    for key in ("jobLocation", "applicantLocationRequirements"):
+        places = job.get(key, [])
+        for place in places if isinstance(places, list) else [places]:
+            if not isinstance(place, dict):
+                continue
+            address = place.get("address", place)
+            if not isinstance(address, dict):
+                continue
+            country = address.get("addressCountry")
+            if isinstance(country, dict):
+                country = country.get("name")
+            if place.get("@type") == "Country":
+                country = place.get("name")
+            city = str(address.get("addressLocality") or place.get("name") or "")
+            if philippine_location(str(country or ""), city, ""):
+                return f"Country: Philippines\nLocation: {city or 'Philippines'}"
+    return ""
 
 
 def _structured(soup: BeautifulSoup) -> Iterator[Listing]:
@@ -45,7 +66,7 @@ def _structured(soup: BeautifulSoup) -> Iterator[Listing]:
             if not url and canonical and len(jobs) == 1:
                 url = canonical.get("href")
             company = job.get("hiringOrganization")
-            details = []
+            details = [_job_location(job)]
             if isinstance(company, dict) and company.get("name"):
                 details.append(f"Company: {company['name']}")
             if isinstance(job.get("employmentType"), str):
@@ -104,11 +125,19 @@ def _page(soup: BeautifulSoup) -> Listing | None:
     description = soup.select_one(
         '[itemprop="description"], .show-more-less-html__markup, [data-automation="jobAdDetails"]'
     )
+    location = soup.select_one(
+        '[itemprop="jobLocation"], .topcard__flavor--bullet, [data-automation="job-detail-location"]'
+    )
+    details = []
+    if location:
+        details.append("Location: " + location.get_text(" ", strip=True))
+    if description:
+        details.append(description.get_text(" ", strip=True))
     return _listing(
         url,
         title.get_text(" ", strip=True),
         posted,
-        description.get_text(" ", strip=True) if description else "",
+        "\n".join(details),
     )
 
 
@@ -154,6 +183,11 @@ def alert_listings(html: str) -> Iterator[Listing]:
                     "type": "text",
                 },
                 {
+                    "name": "location",
+                    "selector": "[itemprop=jobLocation], .location, .job-search-card__location, [data-automation=jobLocation]",
+                    "type": "text",
+                },
+                {
                     "name": "description",
                     "selector": "[itemprop=description], .description, p",
                     "type": "text",
@@ -172,7 +206,16 @@ def alert_listings(html: str) -> Iterator[Listing]:
             continue
         row = rows[0]
         posted = row.get("timestamp") or row.get("posted") or row.get("label")
-        if listing := _listing(
-            row.get("url"), row.get("title"), posted, row.get("description") or ""
+        if not posted and (
+            label := re.search(
+                r"\bPosted on\s+(\d{4}-\d\d-\d\d(?: \d\d:\d\d:\d\d)?)\b",
+                card.get_text(" ", strip=True),
+                re.IGNORECASE,
+            )
         ):
+            posted = label[1]
+        details = row.get("description") or ""
+        if row.get("location"):
+            details = "Location: " + row["location"] + "\n" + details
+        if listing := _listing(row.get("url"), row.get("title"), posted, details):
             yield listing

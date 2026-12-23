@@ -12,7 +12,6 @@ from pydantic import (
     Field,
     StringConstraints,
     field_validator,
-    model_validator,
 )
 from pydantic.alias_generators import to_camel
 
@@ -24,59 +23,6 @@ OnScanStep = Callable[[ScanStep, int | None], Awaitable[None]]
 async def ignore_scan_step(_step: ScanStep, _count: int | None) -> None:
     return None
 
-
-JOB_ROLES = (
-    "Software Developer",
-    "Full Stack Developer",
-    "Software Engineer",
-    "Full Stack Engineer",
-)
-
-REQUIRED_TECH = (
-    "React",
-    "Next.js",
-    "TypeScript",
-    "Node.js",
-    "Express",
-    "NestJS",
-    "FastAPI",
-    "AI",
-    "LLM",
-    "PostgreSQL",
-    "MySQL",
-    "SQL",
-)
-
-EXCLUDED_TECH = (
-    "C#",
-    ".NET",
-    "dotnet",
-    "Java",
-    "OOP",
-    "object-oriented programming",
-    "NoSQL",
-    "MongoDB",
-    "DynamoDB",
-    "Cassandra",
-    "Firestore",
-    "Cosmos DB",
-    "Neo4j",
-    "Redis",
-)
-
-JOB_LEVELS = ("Entry", "Junior", "Mid")
-
-EXCLUDED_JOB_LEVELS = (
-    "Senior",
-    "Sr",
-    "Lead",
-    "Manager",
-    "Staff",
-    "Principal",
-    "Director",
-    "Head",
-    "CTO",
-)
 
 JOB_SOURCES = ("LinkedIn", "JobStreet", "OnlineJobs.ph")
 JOB_WORK_MODES = ("Remote", "Hybrid", "Onsite")
@@ -123,48 +69,23 @@ def unique_strings(values: Iterable[str]) -> list[str]:
 
 
 class JobScraperConfig(CamelModel):
-    roles: Annotated[list[Criterion], Field(min_length=1, max_length=30)]
-    included_levels: Annotated[list[Criterion], Field(min_length=1, max_length=30)]
+    # Custom tags extend the extractor vocabulary. They never control eligibility.
     required_technologies: Annotated[list[Criterion], Field(max_length=30)] = []
-    excluded_levels: Annotated[list[Criterion], Field(max_length=30)] = []
     excluded_technologies: Annotated[list[Criterion], Field(max_length=30)] = []
     sources: Annotated[list[JobSource], Field(min_length=1)]
-    worldwide_work_modes: list[WorkMode] = []
-    philippines_work_modes: list[WorkMode] = []
 
     @field_validator(
-        "roles",
-        "included_levels",
         "required_technologies",
-        "excluded_levels",
         "excluded_technologies",
         "sources",
-        "worldwide_work_modes",
-        "philippines_work_modes",
         mode="after",
     )
     @classmethod
     def _dedupe(cls, value: list[str]) -> list[str]:
         return unique_strings(value)
 
-    @model_validator(mode="after")
-    def _check_location(self) -> JobScraperConfig:
-        if not self.worldwide_work_modes and not self.philippines_work_modes:
-            raise ValueError("Select at least one location and work mode.")
 
-        return self
-
-
-DEFAULT_JOB_SCRAPER_CONFIG = JobScraperConfig(
-    roles=list(JOB_ROLES),
-    included_levels=list(JOB_LEVELS),
-    required_technologies=list(REQUIRED_TECH),
-    excluded_levels=list(EXCLUDED_JOB_LEVELS),
-    excluded_technologies=list(EXCLUDED_TECH),
-    sources=list(JOB_SOURCES),
-    worldwide_work_modes=["Remote"],
-    philippines_work_modes=["Remote", "Hybrid"],
-)
+DEFAULT_JOB_SCRAPER_CONFIG = JobScraperConfig(sources=list(JOB_SOURCES))
 
 
 class JobBase(CamelModel):
