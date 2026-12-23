@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from typing import Literal
 
 from opentelemetry import trace
-from opentelemetry._logs import SeverityNumber
+from opentelemetry.logs import SeverityNumber
 
 from app.core.contract import CONTRACT, domain_name
 

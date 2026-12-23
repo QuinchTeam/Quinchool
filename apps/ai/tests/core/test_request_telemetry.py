@@ -51,7 +51,10 @@ def test_every_domain_has_spans_and_outcome_logs(domain, status):
         provider.shutdown()
 
 
-def test_streamed_failure_after_http_success_is_reported_once():
+@pytest.mark.parametrize("stream", [False, True])
+def test_failure_despite_http_success_is_reported_once(stream):
+    from fastapi.responses import StreamingResponse
+
     from app.core.request_telemetry import record_failure
 
     app = FastAPI()
@@ -59,6 +62,14 @@ def test_streamed_failure_after_http_success_is_reported_once():
 
     @app.post("/jobs-scraper/scan")
     def scan():
+        if stream:
+
+            async def body():
+                yield b"started"
+                record_failure(RuntimeError("private resume"), 503)
+                yield b"failed"
+
+            return StreamingResponse(body())
         record_failure(RuntimeError("private resume"), 503)
         return {"status": "in-band failure"}
 

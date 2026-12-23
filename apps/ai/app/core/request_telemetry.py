@@ -102,7 +102,7 @@ class RequestTelemetry:
             token = _current.set(state)
 
             async def observed_send(message):
-                if message["type"] == "http.response.start":
+                if message["type"] == "http.response.start" and state.error is None:
                     state.status = message["status"]
                 await send(message)
 
