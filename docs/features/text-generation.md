@@ -1,7 +1,7 @@
 # Text generation
 
 Web sends prompts and model choices to the authenticated Nest API. FastAPI
-owns provider calls, fallback and Langfuse observations. The same provider
+owns provider calls, fallback and OpenTelemetry provider spans. The same provider
 catalog serves generation, prompt enhancement, chat, summaries and résumé
 tailoring. Scraper extraction has a separate [bounded JSON workflow](jobs-scraper.md).
 

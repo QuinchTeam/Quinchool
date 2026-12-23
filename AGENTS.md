@@ -24,4 +24,4 @@ Each app has its own `AGENTS.md` which contains all info you need when working i
 - Use GitHub Actions secrets for delivery, Worker secrets for the API, and Modal secrets for AI. Local `.env` files are for development only. Provider CLI sign-ins remain on the paired computer.
 - Production uses Neon Postgres and the private `quinchool-uploads` R2 bucket. Serve uploads through the API only. The API owns scan state, queue processing, runner pairing and leases. AI owns every extraction strategy and validation.
 - Run apps with `pnpm dev`. Docker Compose starts PostgreSQL with pgvector, Garage and the local OpenTelemetry Collector via `pnpm infra`. Chromium runs inside AI.
-- See [observability](docs/architecture/observability.md) for Worker and Modal logs, Sentry, Langfuse and local telemetry.
+- See [observability](docs/architecture/observability.md) for the shared OpenTelemetry contract, Grafana exports and Sentry errors.

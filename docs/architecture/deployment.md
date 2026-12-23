@@ -24,15 +24,16 @@ from the same schema, then compiles the API before Wrangler bundles it.
 
 ## Credentials
 
-| Location                                 | Names and scope                                                                                                                                                         |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Actions secrets                          | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` for deployment and `CLOUDFLARE_DEPLOY_TOKEN` for Worker releases, routes and bindings                                            |
-| Actions secrets copied to the API Worker | `DATABASE_URL` (pooled Neon), the existing `BETTER_AUTH_SECRET`, `MODAL_PROXY_TOKEN` (the combined Modal proxy bearer value)                                            |
-| Actions migration step only              | `DIRECT_DATABASE_URL` for the same Neon database                                                                                                                        |
-| Modal secret named `quinchool-ai`        | [AI provider keys, permitted sources and Langfuse credentials](../../apps/ai/README.md). Use a separate inference token with no deployment access.                      |
-| Terraform environment                    | `CLOUDFLARE_API_TOKEN`, `GITHUB_TOKEN`, and dedicated state credentials `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`. Keep prior Google admin access during transition. |
+| Location                                 | Names and scope                                                                                                                                                            |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Actions secrets                          | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` for deployment and `CLOUDFLARE_DEPLOY_TOKEN` for Worker releases, routes and bindings                                               |
+| Actions secrets copied to the API Worker | `DATABASE_URL` (pooled Neon), the existing `BETTER_AUTH_SECRET`, `MODAL_PROXY_TOKEN` (the combined Modal proxy bearer value)                                               |
+| Actions secrets for all servers          | `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` from the [Grafana Cloud OTLP setup](observability.md). Only the public Sentry DSN goes into browser assets. |
+| Actions migration step only              | `DIRECT_DATABASE_URL` for the same Neon database                                                                                                                           |
+| Modal secret named `quinchool-ai`        | [AI provider keys and permitted sources](../../apps/ai/README.md). Use a separate inference token with no deployment access.                                               |
+| Terraform environment                    | `CLOUDFLARE_API_TOKEN`, `GITHUB_TOKEN`, and dedicated state credentials `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`. Keep prior Google admin access during transition.    |
 
-Use deployment-specific credentials. Never put provider tokens in Web,
+Use deployment-specific credentials. Never put provider tokens in browser code,
 Terraform variables, queue messages or the repo. Keep the current signing
 secret and cookie domain so existing sessions survive. The API uses the
 private R2 binding, so it needs no object-storage key in production.

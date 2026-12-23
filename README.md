@@ -49,7 +49,7 @@ Postgres, and Modal runs FastAPI with embedded Chromium. Only AI needs an
 application Dockerfile. GitHub Actions releases changes to `main` after CI
 passes. See [deployment and rollback](docs/architecture/deployment.md)
 for Terraform state, secrets and GitHub Actions, and
-[observability](docs/architecture/observability.md) for logs and traces.
+[observability](docs/architecture/observability.md) for Grafana logs, traces and metrics plus Sentry errors across all three apps.
 
 ### Web (`apps/web`)
 
@@ -85,6 +85,6 @@ for Terraform state, secrets and GitHub Actions, and
 | Framework   | **FastAPI** + Uvicorn         |
 | Config      | **pydantic-settings**         |
 | LLM         | Workers AI, Groq, OpenRouter  |
-| LLM tracing | **Langfuse**                  |
+| LLM tracing | **OpenTelemetry**             |
 | Scraping    | Crawl4AI SDK, Chromium, HTTPX |
 | Tests       | **pytest**                    |
