@@ -7,7 +7,6 @@ locals {
     WEB_URL               = "https://${local.web_domain}"
     API_URL               = "https://${local.api_domain}"
     COOKIE_DOMAIN         = ".${local.web_domain}"
-    LANGFUSE_HOST         = "https://jp.cloud.langfuse.com"
     # Sentry DSNs are public; the client one ships to every browser.
     SENTRY_DSN             = "https://11948d72a55bc4b9e9e7ba45537d9b45@o4509361321082880.ingest.us.sentry.io/4509361326063616"
     NEXT_PUBLIC_SENTRY_DSN = "https://11948d72a55bc4b9e9e7ba45537d9b45@o4509361321082880.ingest.us.sentry.io/4509361326063616"

@@ -23,6 +23,12 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Verify telemetry delivery credentials
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+        run: python3 scripts/check-otlp.py
       - name: Check Cloudflare access before changing production
         if: ${{ !inputs.ai_only }}
         env:
@@ -66,12 +72,14 @@ jobs:
         env:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
-          LANGFUSE_HOST: ${{ vars.LANGFUSE_HOST }}
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
         run: |
           python -m pip install modal
           modal image build -f apps/ai/Dockerfile -t "quinchool-ai:$GITHUB_SHA" .
           modal server deploy --yes --app-name quinchool-ai --image "quinchool-ai:$GITHUB_SHA" \
-            --port 8080 --secret quinchool-ai --env-var "LANGFUSE_HOST=$LANGFUSE_HOST" \
+            --port 8080 --secret quinchool-ai --secret-from-env OTEL_EXPORTER_OTLP_ENDPOINT,OTEL_EXPORTER_OTLP_HEADERS,SENTRY_DSN \
             --memory 3072 --min-containers 0 --max-containers 1 --max-concurrency 3
 
       - name: Verify private access and FastAPI readiness
@@ -98,6 +106,9 @@ jobs:
       - name: Publish API and bind its runtime secrets
         if: ${{ !inputs.ai_only }}
         env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -112,7 +123,7 @@ jobs:
           : "${DATABASE_URL:?}" "${BETTER_AUTH_SECRET:?}" "${MODAL_PROXY_TOKEN:?}" "${CLOUDFLARE_API_TOKEN:?}"
           file="$(mktemp --suffix=.json)"
           trap 'rm -f "$file"' EXIT
-          jq -n '{DATABASE_URL: env.DATABASE_URL, BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET, MODAL_PROXY_TOKEN: env.MODAL_PROXY_TOKEN}' > "$file"
+          jq -n '{DATABASE_URL: env.DATABASE_URL, BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET, MODAL_PROXY_TOKEN: env.MODAL_PROXY_TOKEN, OTEL_EXPORTER_OTLP_ENDPOINT: env.OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS: env.OTEL_EXPORTER_OTLP_HEADERS, SENTRY_DSN: env.SENTRY_DSN}' > "$file"
           pnpm --filter @quinchool/api deploy:worker --secrets-file "$file" \
             --var "AI_SERVICE_URL:$AI_SERVICE_URL" --var "BETTER_AUTH_URL:$API_URL" \
             --var "WEB_ORIGIN:$WEB_URL" --var "COOKIE_DOMAIN:$COOKIE_DOMAIN"
@@ -122,8 +133,13 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
           SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           WEB_URL: ${{ vars.WEB_URL }}
         run: |
-          pnpm --filter @quinchool/web deploy:worker --var "SENTRY_DSN:$SENTRY_DSN"
+          file="$(mktemp --suffix=.json)"
+          trap 'rm -f "$file"' EXIT
+          jq -n '{OTEL_EXPORTER_OTLP_ENDPOINT: env.OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS: env.OTEL_EXPORTER_OTLP_HEADERS, SENTRY_DSN: env.SENTRY_DSN}' > "$file"
+          pnpm --filter @quinchool/web deploy:worker --secrets-file "$file"
           bash scripts/check-worker.sh "$WEB_URL/auth/login" | grep -i 'Quinchool' > /dev/null
