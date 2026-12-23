@@ -32,7 +32,7 @@ for signal in ("logs", "traces", "metrics"):
             },
         )
         response = conn.getresponse()
-        if response.status != 200:
+        if not 200 <= response.status < 300:
             raise SystemExit(
                 f"Grafana rejected {signal} export (HTTP {response.status})."
             )
