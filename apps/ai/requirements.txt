@@ -2,7 +2,7 @@ fastapi
 uvicorn[standard]
 pydantic-settings
 httpx
-crawl4ai==0.8.0
+crawl4ai==0.9.6
 beautifulsoup4
 langfuse
 opentelemetry-sdk
