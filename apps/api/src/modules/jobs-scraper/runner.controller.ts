@@ -1,0 +1,91 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  Headers,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
+import { z } from "zod";
+import { SessionGuard, UserId } from "../../core/auth/session.guard";
+import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
+import { runnerProvider } from "./jobs-scraper.contract";
+import { RunnerService } from "./runner.service";
+
+const poll = z.object({ providers: z.array(runnerProvider).min(1).max(3) });
+const pairing = poll.extend({
+  code: z.string().regex(/^[0-9a-f]{32}$/),
+  name: z.string().trim().min(1).max(80),
+});
+const progress = z.object({
+  lease: z.uuid(),
+  completed: z.int().min(0).max(40),
+});
+const submission = z.object({
+  lease: z.uuid(),
+  evidence: z.array(z.record(z.string(), z.string().max(300))).max(40),
+});
+
+@Controller("jobs-scraper/runners")
+export class RunnerController {
+  constructor(private readonly runners: RunnerService) {}
+
+  @UseGuards(SessionGuard)
+  @Get()
+  @Header("Cache-Control", "no-store")
+  list(@UserId() userId: string) {
+    return this.runners.list(userId);
+  }
+
+  @UseGuards(SessionGuard)
+  @Header("Cache-Control", "no-store")
+  @Post("pairings")
+  pairing(@UserId() userId: string) {
+    return this.runners.pairing(userId);
+  }
+
+  @UseGuards(SessionGuard)
+  @Delete(":id")
+  @HttpCode(204)
+  revoke(@UserId() userId: string, @Param("id") id: string) {
+    return this.runners.revoke(userId, id);
+  }
+
+  @Post()
+  @Header("Cache-Control", "no-store")
+  pair(@Body(new ZodValidationPipe(pairing)) input: z.infer<typeof pairing>) {
+    return this.runners.pair(input.code, input.name, input.providers);
+  }
+
+  @Post("leases")
+  @HttpCode(200)
+  claim(
+    @Headers("authorization") header: string,
+    @Body(new ZodValidationPipe(poll)) input: z.infer<typeof poll>,
+  ) {
+    return this.runners.claim(header, input.providers);
+  }
+
+  @Patch("leases/:id")
+  renew(
+    @Headers("authorization") header: string,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(progress)) input: z.infer<typeof progress>,
+  ) {
+    return this.runners.renew(header, id, input.lease, input.completed);
+  }
+
+  @Post("leases/:id/results")
+  submit(
+    @Headers("authorization") header: string,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(submission)) input: z.infer<typeof submission>,
+  ) {
+    return this.runners.submit(header, id, input.lease, input.evidence);
+  }
+}

@@ -66,13 +66,36 @@ export const jobScraperConfigSchema = z
 
 export type JobScraperConfig = z.infer<typeof jobScraperConfigSchema>;
 
+export const runnerProvider = z.enum(["codex", "claude", "agy"]);
+
+const options = z.object({
+  mode: z.enum(["rule-based", "llm-based", "agentic"]).default("rule-based"),
+  fallback: z.boolean().default(false),
+  deviceId: z.uuid().optional(),
+  provider: runnerProvider.optional(),
+  listings: z
+    .array(
+      z.object({
+        url: z.url({ protocol: /^https$/ }).max(2048),
+        content: z.string().trim().min(1).max(30_000),
+      }),
+    )
+    .max(40)
+    .default([]),
+});
+
+export const scanOptionsSchema = options.prefault({});
+
+export type ScanOptions = z.output<typeof scanOptionsSchema>;
+
 export const scanRequestSchema = z.object({
+  ...options.shape,
   config: jobScraperConfigSchema,
   scanId: z.string().min(1).optional(),
   scannedAt: z.iso.datetime({ offset: true }).optional(),
 });
 
-export type ScanRequest = z.infer<typeof scanRequestSchema>;
+export type ScanRequest = z.input<typeof scanRequestSchema>;
 
 export interface ScannedJob {
   classification: (typeof JOB_CLASSIFICATIONS)[number];
@@ -198,6 +221,7 @@ export interface JobScraperState {
 }
 
 export interface ScanStatus {
+  id?: string | null;
   error: string | null;
   startedAt: string | null;
   status: "IDLE" | "RUNNING" | "FAILED";

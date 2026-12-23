@@ -108,11 +108,11 @@ test("scanId and scannedAt are optional", () => {
 
 test("forwards the AI service's own wording and retryable status", () => {
   const failure = mapScanFailure(503, {
-    error: "Crawl4AI is offline. Start the crawl4ai Docker service.",
+    error: "The embedded browser is unavailable.",
   });
 
   assert.equal(failure.status, 503);
-  assert.match(failure.message, /Crawl4AI is offline/);
+  assert.match(failure.message, /embedded browser is unavailable/);
 });
 
 test("falls back to 502 when the AI service answers with a non-HTTP status", () => {

@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 
 import { PrismaService } from "../../core/database/prisma/prisma.service";
-import type { Prisma } from "../../generated/prisma/client";
+import { Prisma } from "../../generated/prisma/client";
 import {
   DEFAULT_JOB_SCRAPER_CONFIG,
   getSourceJobId,
@@ -12,7 +12,31 @@ import {
   type SavedJob,
   type ScannedJob,
   type ScanStatus,
+  type ScanOptions,
+  scanRequestSchema,
 } from "./jobs-scraper.contract";
+
+export const clearScan = {
+  activeScanId: null,
+  scanDeviceId: null,
+  scanDeadline: null,
+  scanRequest: Prisma.DbNull,
+  scanPrepared: Prisma.DbNull,
+  scanLeaseId: null,
+  scanLeaseUntil: null,
+};
+
+export function activeLease(userId: string, scanId: string, lease: string) {
+  const now = new Date();
+  return {
+    userId,
+    activeScanId: scanId,
+    scanStatus: "RUNNING",
+    scanLeaseId: lease,
+    scanDeadline: { gt: now },
+    scanLeaseUntil: { gt: now },
+  };
+}
 
 const STALE_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
 // Longer than the 5-minute AI call, so only a scan killed mid-run (e.g. by a deploy) times out.
@@ -73,7 +97,26 @@ export class JobsScraperRepository {
   }
 
   async getState(userId: string): Promise<JobScraperState> {
-    const config = await this.upsertConfigRow(userId);
+    let config = await this.upsertConfigRow(userId);
+    if (
+      config.scanDeadline &&
+      config.scanDeadline <= new Date() &&
+      config.activeScanId
+    ) {
+      await this.prisma.jobScraperConfig.updateMany({
+        where: {
+          userId,
+          activeScanId: config.activeScanId,
+          scanDeadline: { lte: new Date() },
+        },
+        data: {
+          ...clearScan,
+          scanStatus: "FAILED",
+          scanError: "The scan timed out. Try again.",
+        },
+      });
+      config = await this.upsertConfigRow(userId);
+    }
     // Listings no scan has seen recently are most likely filled or taken down.
     const fresh = {
       userId,
@@ -89,6 +132,7 @@ export class JobsScraperRepository {
           { firstSeenAt: "desc" },
         ],
         take: 300,
+        omit: { description: true },
       }),
       this.prisma.scrapedJob.groupBy({
         by: ["classification"],
@@ -120,13 +164,25 @@ export class JobsScraperRepository {
         (total, count) => total + count,
         0,
       ),
-      scan: toScanStatus(config),
+      scan: { ...toScanStatus(config), id: config.activeScanId },
       sourceIssues: config.scanSourceIssues as unknown as JobSourceIssue[],
     };
   }
 
   // Claims the scan slot atomically; false means a fresh scan is already running.
-  async startScan(userId: string): Promise<boolean> {
+  async startScan(
+    userId: string,
+    scanId: string,
+    config: JobScraperConfig,
+    options: ScanOptions,
+  ): Promise<boolean> {
+    const started = new Date();
+    const request = {
+      ...options,
+      config,
+      scanId,
+      scannedAt: started.toISOString(),
+    };
     const { count } = await this.prisma.jobScraperConfig.updateMany({
       where: {
         userId,
@@ -137,8 +193,13 @@ export class JobsScraperRepository {
         ],
       },
       data: {
+        ...clearScan,
+        activeScanId: scanId,
+        scanDeadline: new Date(started.getTime() + SCAN_TIMEOUT_MS),
+        scanRequest: request,
+        scanDeviceId: options.mode === "agentic" ? options.deviceId : null,
         scanStatus: "RUNNING",
-        scanStartedAt: new Date(),
+        scanStartedAt: started,
         scanError: null,
         scanStep: null,
         scanStepCount: null,
@@ -148,21 +209,96 @@ export class JobsScraperRepository {
     return count > 0;
   }
 
-  async setScanStep(
+  async claimHosted(scanId: string, lease: string) {
+    const now = new Date();
+    const rows = await this.prisma.jobScraperConfig.updateManyAndReturn({
+      where: {
+        activeScanId: scanId,
+        scanStatus: "RUNNING",
+        scanDeadline: { gt: now },
+        scanLeaseId: null,
+        scanPrepared: { equals: Prisma.DbNull },
+      },
+      data: {
+        scanLeaseId: lease,
+        scanLeaseUntil: new Date(now.getTime() + 330_000),
+        scanStep: "SEARCHING",
+      },
+      select: { userId: true, scanRequest: true },
+    });
+    const row = rows[0];
+    if (!row) return null;
+    const request = scanRequestSchema.safeParse(row.scanRequest);
+    if (!request.success || request.data.scanId !== scanId) {
+      await this.failScan(
+        row.userId,
+        scanId,
+        "Invalid saved scan request.",
+        lease,
+      );
+      return null;
+    }
+    return { userId: row.userId, request: request.data };
+  }
+
+  async prepareRunner(
     userId: string,
-    step: string,
-    count: number | null,
-  ): Promise<void> {
-    await this.prisma.jobScraperConfig.update({
-      where: { userId },
-      data: { scanStep: step, scanStepCount: count },
+    scanId: string,
+    lease: string,
+    prepared: unknown,
+  ) {
+    await this.prisma.jobScraperConfig.updateMany({
+      where: activeLease(userId, scanId, lease),
+      data: {
+        scanPrepared: prepared as Prisma.InputJsonValue,
+        scanLeaseId: null,
+        scanLeaseUntil: null,
+        scanStep: "ANALYZING",
+      },
     });
   }
 
-  async failScan(userId: string, message: string): Promise<void> {
-    await this.prisma.jobScraperConfig.update({
-      where: { userId },
-      data: { scanStatus: "FAILED", scanError: message },
+  async setScanStep(
+    userId: string,
+    scanId: string,
+    lease: string,
+    step: string,
+    count: number | null,
+  ) {
+    const updated = await this.prisma.jobScraperConfig.updateMany({
+      where: activeLease(userId, scanId, lease),
+      data: { scanStep: step, scanStepCount: count },
+    });
+    if (!updated.count) throw new Error("Scan cancelled or expired");
+  }
+
+  async failScan(
+    userId: string,
+    scanId: string,
+    message: string,
+    lease?: string,
+  ) {
+    await this.prisma.jobScraperConfig.updateMany({
+      where: {
+        userId,
+        activeScanId: scanId,
+        scanStatus: "RUNNING",
+        scanLeaseId: lease ?? null,
+      },
+      data: { ...clearScan, scanStatus: "FAILED", scanError: message },
+    });
+  }
+
+  async cancel(userId: string, scanId: string) {
+    await this.prisma.jobScraperConfig.updateMany({
+      where: { userId, activeScanId: scanId, scanStatus: "RUNNING" },
+      data: {
+        ...clearScan,
+        scanStatus: null,
+        scanError: null,
+        scanStep: null,
+        scanStepCount: null,
+      },
     });
   }
 
@@ -186,85 +322,95 @@ export class JobsScraperRepository {
     scannedAt: Date,
     jobs: ScannedJob[],
     sourceIssues: JobSourceIssue[],
-  ): Promise<void> {
-    await this.prisma.$transaction(async (transaction) => {
-      for (const job of jobs) {
-        const sourceJobId = getSourceJobId(job.url, job.source);
-        const existing = await transaction.scrapedJob.findUnique({
+    lease: string,
+    deviceId?: string,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(
+      async (transaction) => {
+        // Acquire the slot before writing listings. A duplicate or expired delivery writes nothing.
+        const claimed = await transaction.jobScraperConfig.updateMany({
           where: {
-            userId_source_sourceJobId: {
+            ...activeLease(userId, scanId, lease),
+            ...(deviceId ? { scanDeviceId: deviceId } : {}),
+          },
+          data: { ...clearScan, scanStatus: null },
+        });
+        if (!claimed.count) return false;
+        for (const job of jobs) {
+          const sourceJobId = getSourceJobId(job.url, job.source);
+          const existing = await transaction.scrapedJob.findUnique({
+            where: {
+              userId_source_sourceJobId: {
+                userId,
+                source: job.source,
+                sourceJobId,
+              },
+            },
+            select: { isManualClassification: true },
+          });
+          const commonData = {
+            url: job.url,
+            title: job.title,
+            company: job.company,
+            location: job.location,
+            country: job.country,
+            workMode: job.workMode,
+            level: job.level,
+            postedDate: job.postedDate
+              ? new Date(`${job.postedDate}T00:00:00Z`)
+              : null,
+            // undefined keeps an earlier exact time once the label coarsens to "1d ago".
+            postedAt: job.postedAt ? new Date(job.postedAt) : undefined,
+            postedText: job.postedText,
+            summary: job.summary,
+            description: job.description,
+            matchedSkills: job.matchedSkills,
+            reviewReasons: job.reviewReasons,
+            lastSeenAt: scannedAt,
+            lastSeenScanId: scanId,
+          };
+
+          await transaction.scrapedJob.upsert({
+            where: {
+              userId_source_sourceJobId: {
+                userId,
+                source: job.source,
+                sourceJobId,
+              },
+            },
+            create: {
               userId,
               source: job.source,
               sourceJobId,
+              classification: job.classification,
+              ...commonData,
+              firstSeenAt: scannedAt,
+              firstSeenScanId: scanId,
             },
-          },
-          select: { isManualClassification: true },
-        });
-        const commonData = {
-          url: job.url,
-          title: job.title,
-          company: job.company,
-          location: job.location,
-          country: job.country,
-          workMode: job.workMode,
-          level: job.level,
-          postedDate: job.postedDate
-            ? new Date(`${job.postedDate}T00:00:00Z`)
-            : null,
-          // undefined keeps an earlier exact time once the label coarsens to "1d ago".
-          postedAt: job.postedAt ? new Date(job.postedAt) : undefined,
-          postedText: job.postedText,
-          summary: job.summary,
-          description: job.description,
-          matchedSkills: job.matchedSkills,
-          reviewReasons: job.reviewReasons,
-          lastSeenAt: scannedAt,
-          lastSeenScanId: scanId,
+            update: existing?.isManualClassification
+              ? commonData
+              : { ...commonData, classification: job.classification },
+          });
+        }
+
+        const scanData = {
+          lastScannedAt: scannedAt,
+          lastScanId: scanId,
+          scanStatus: null,
+          scanError: null,
+          scanStep: null,
+          scanStepCount: null,
+          scanSourceIssues: sourceIssues as unknown as Prisma.InputJsonValue,
         };
 
-        await transaction.scrapedJob.upsert({
-          where: {
-            userId_source_sourceJobId: {
-              userId,
-              source: job.source,
-              sourceJobId,
-            },
-          },
-          create: {
-            userId,
-            source: job.source,
-            sourceJobId,
-            classification: job.classification,
-            ...commonData,
-            firstSeenAt: scannedAt,
-            firstSeenScanId: scanId,
-          },
-          update: existing?.isManualClassification
-            ? commonData
-            : { ...commonData, classification: job.classification },
+        await transaction.jobScraperConfig.update({
+          where: { userId },
+          data: scanData,
         });
-      }
-
-      const scanData = {
-        lastScannedAt: scannedAt,
-        lastScanId: scanId,
-        scanStatus: null,
-        scanError: null,
-        scanStep: null,
-        scanStepCount: null,
-        scanSourceIssues: sourceIssues as unknown as Prisma.InputJsonValue,
-      };
-
-      await transaction.jobScraperConfig.upsert({
-        where: { userId },
-        create: {
-          userId,
-          ...toConfigData(DEFAULT_JOB_SCRAPER_CONFIG),
-          ...scanData,
-        },
-        update: scanData,
-      });
-    });
+        return true;
+      },
+      { timeout: 30_000 },
+    );
   }
 
   // Upsert on read so a new account has a config before its first save.

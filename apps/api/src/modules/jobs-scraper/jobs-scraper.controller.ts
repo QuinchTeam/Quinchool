@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   NotFoundException,
@@ -14,9 +15,12 @@ import {
 
 import { SessionGuard, UserId } from "../../core/auth/session.guard";
 import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
+import { RunnerService } from "./runner.service";
 import { JobsScraperService } from "./jobs-scraper.service";
 import { JobsScraperRepository } from "./jobs-scraper.repository";
 import {
+  type ScanOptions,
+  scanOptionsSchema,
   type ClassificationUpdate,
   classificationUpdateSchema,
   getUnsetScanCriteria,
@@ -31,6 +35,7 @@ import {
 @UseGuards(SessionGuard)
 export class JobsScraperController {
   constructor(
+    private readonly runners: RunnerService,
     private readonly jobsScraper: JobsScraperService,
     private readonly repository: JobsScraperRepository,
   ) {}
@@ -76,7 +81,10 @@ export class JobsScraperController {
   // 202: the scan keeps running after this returns; clients poll GET until scan.status leaves RUNNING.
   @Post("scans")
   @HttpCode(202)
-  async scan(@UserId() userId: string): Promise<JobScraperState> {
+  async scan(
+    @UserId() userId: string,
+    @Body(new ZodValidationPipe(scanOptionsSchema)) options: ScanOptions,
+  ): Promise<JobScraperState> {
     const config = await this.repository.getConfig(userId);
     const unset = getUnsetScanCriteria(config);
 
@@ -88,10 +96,17 @@ export class JobsScraperController {
     }
 
     // A second click while a scan runs just returns the running state.
-    if (await this.repository.startScan(userId)) {
-      void this.jobsScraper.runInBackground(userId, config);
+    if (options.mode === "agentic") {
+      await this.runners.requireOnline(userId, options);
     }
+    await this.jobsScraper.start(userId, config, options);
 
+    return this.repository.getState(userId);
+  }
+
+  @Delete("scans/:id")
+  async cancel(@UserId() userId: string, @Param("id") scanId: string) {
+    await this.repository.cancel(userId, scanId);
     return this.repository.getState(userId);
   }
 }

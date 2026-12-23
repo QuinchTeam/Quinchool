@@ -144,6 +144,7 @@ model User {
   accounts         Account[]
   careerProfile    CareerProfile?
   jobScraperConfig JobScraperConfig?
+  runnerDevices    RunnerDevice[]
   scrapedJobs      ScrapedJob[]
   financeWallets   FinanceWallet[]
   financeLabels    FinanceLabel[]
@@ -336,6 +337,21 @@ model Education {
   @@map("education")
 }
 
+model RunnerDevice {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pairingHash  String?   @unique
+  expiresAt    DateTime
+  tokenHash    String?   @unique
+  name         String?
+  providers    String[]
+  lastSeenAt   DateTime?
+
+  @@index([userId])
+  @@map("runner_device")
+}
+
 model JobScraperConfig {
   id                   String    @id @default(cuid())
   userId               String    @unique
@@ -355,6 +371,13 @@ model JobScraperConfig {
   lastScanId           String?
   // Scans run in the background; null status means idle.
   scanStatus           String?
+  activeScanId         String?   @unique
+  scanRequest          Json?
+  scanDeadline         DateTime?
+  scanDeviceId         String?
+  scanPrepared         Json?
+  scanLeaseId          String?
+  scanLeaseUntil       DateTime?
   scanStartedAt        DateTime?
   scanError            String?
   // Latest progress step reported while RUNNING, with its listing count.
