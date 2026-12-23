@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, UnprocessableEntityException } from "@nestjs/common";
 
 import { PrismaService } from "../../core/database/prisma/prisma.service";
 import { Prisma } from "../../generated/prisma/client";
@@ -180,9 +180,41 @@ export class JobsScraperRepository {
     options: ScanOptions,
   ): Promise<boolean> {
     const started = new Date();
+    const targets = options.refresh
+      ? (
+          await Promise.all(
+            config.sources.map((source) =>
+              this.prisma.scrapedJob.findMany({
+                where: {
+                  userId,
+                  source,
+                  isSearchResult: true,
+                  classification: { in: ["MATCH", "POTENTIAL"] },
+                  lastSeenAt: { gte: new Date(Date.now() - STALE_AFTER_MS) },
+                },
+                select: { url: true, title: true, source: true },
+                orderBy: [{ lastSeenAt: "asc" }, { id: "asc" }],
+                take: 8,
+              }),
+            ),
+          )
+        ).flat()
+      : undefined;
+    if (targets && !targets.length)
+      throw new UnprocessableEntityException(
+        "No saved search results on the selected boards to refresh.",
+      );
     const request = {
       ...options,
-      config,
+      ...(targets && { targets }),
+      config: targets
+        ? {
+            ...config,
+            sources: config.sources.filter((source) =>
+              targets.some((t) => t.source === source),
+            ),
+          }
+        : config,
       scanId,
       scannedAt: started.toISOString(),
     };
@@ -357,10 +389,26 @@ export class JobsScraperRepository {
                 sourceJobId,
               },
             },
-            select: { isManualClassification: true, isSearchResult: true },
+            select: {
+              isManualClassification: true,
+              isSearchResult: true,
+              company: true,
+              level: true,
+              country: true,
+              location: true,
+              workMode: true,
+              postedDate: true,
+              postedText: true,
+              matchedSkills: true,
+              description: true,
+            },
           });
           const commonData = {
             isSearchResult,
+            employmentType: job.employmentType ?? undefined,
+            listingUpdatedDate: job.listingUpdatedDate
+              ? new Date(job.listingUpdatedDate + "T00:00:00Z")
+              : undefined,
             url: job.url,
             title: job.title,
             company: job.company,
@@ -382,6 +430,27 @@ export class JobsScraperRepository {
             lastSeenScanId: scanId,
           };
 
+          // A later search can return only the headline for a previously rich result.
+          if (isSearchResult && existing?.isSearchResult) {
+            for (const key of [
+              "company",
+              "country",
+              "location",
+              "level",
+            ] as const) {
+              if (commonData[key] === "Unknown")
+                commonData[key] = existing[key];
+            }
+            if (commonData.workMode === "Unclear")
+              commonData.workMode = existing.workMode as ScannedJob["workMode"];
+            commonData.postedDate ??= existing.postedDate;
+            commonData.postedText ??= existing.postedText;
+            commonData.matchedSkills = [
+              ...new Set([...job.matchedSkills, ...existing.matchedSkills]),
+            ];
+            if (existing.description.length > commonData.description.length)
+              commonData.description = existing.description;
+          }
           await transaction.scrapedJob.upsert({
             where: {
               userId_source_sourceJobId: {
@@ -496,6 +565,9 @@ function toSavedJob(
     firstSeenScanId: string;
     id: string;
     isManualClassification: boolean;
+    isSearchResult: boolean;
+    employmentType: string | null;
+    listingUpdatedDate: Date | null;
     lastSeenAt: Date;
     level: string;
     location: string;
@@ -520,6 +592,10 @@ function toSavedJob(
     firstSeenAt: job.firstSeenAt.toISOString(),
     id: job.id,
     isManualClassification: job.isManualClassification,
+    isSearchResult: job.isSearchResult,
+    employmentType: job.employmentType,
+    listingUpdatedDate:
+      job.listingUpdatedDate?.toISOString().slice(0, 10) ?? null,
     isNew: job.firstSeenScanId === lastScanId,
     lastSeenAt: job.lastSeenAt.toISOString(),
     level: job.level,

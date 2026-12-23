@@ -74,6 +74,7 @@ export const runnerProvider = z.enum(["codex", "claude", "agy"]);
 const options = z.object({
   discovery: z.enum(["listing", "codex", "google"]).default("listing"),
   searchText: z.string().trim().max(60_000).optional(),
+  refresh: z.boolean().optional(),
   mode: z.enum(["rule-based", "llm-based", "agentic"]).default("rule-based"),
   fallback: z.boolean().default(false),
   deviceId: z.uuid().optional(),
@@ -90,6 +91,7 @@ const options = z.object({
 });
 
 export const scanOptionsSchema = options.prefault({}).refine((input) => {
+  if (input.refresh && input.discovery !== "codex") return false;
   if (input.discovery === "listing")
     return input.listings.length > 0 && !input.searchText;
   if (input.listings.length) return false;
@@ -104,11 +106,23 @@ export const boardSearchStats = z.object({
   returned: z.int().nonnegative(),
   accepted: z.int().min(0).max(10),
   failed: z.boolean(),
+  enriched: z.int().min(0).max(8).default(0),
+  enrichmentFailed: z.boolean().default(false),
 });
 
 export type BoardSearchStats = z.output<typeof boardSearchStats>;
 
 export const scanRequestSchema = z.object({
+  targets: z
+    .array(
+      z.object({
+        source: z.enum(JOB_SOURCES),
+        url: z.string(),
+        title: z.string(),
+      }),
+    )
+    .max(24)
+    .optional(),
   failedSources: z.array(z.enum(JOB_SOURCES)).max(3).optional(),
   ...options.shape,
   config: jobScraperConfigSchema,
@@ -123,6 +137,8 @@ export interface ScannedJob {
   company: string;
   country: string;
   description: string;
+  employmentType?: string | null;
+  listingUpdatedDate?: string | null;
   level: string;
   location: string;
   matchedSkills: string[];
@@ -223,6 +239,7 @@ export interface SavedJob extends Omit<ScannedJob, "description" | "source"> {
   firstSeenAt: string;
   id: string;
   isManualClassification: boolean;
+  isSearchResult: boolean;
   isNew: boolean;
   lastSeenAt: string;
 }

@@ -167,7 +167,12 @@ export class RunnerService {
         ...task,
         kind: "web-search",
         provider: "codex",
-        criteria: { roles, sources, philippinesWorkModes },
+        criteria: {
+          roles,
+          sources,
+          philippinesWorkModes,
+          targets: request.targets,
+        },
       };
     }
     return {
@@ -218,6 +223,29 @@ export class RunnerService {
     const request = scanRequestSchema.parse(row.scanRequest);
     if (request.discovery !== "codex")
       throw new ConflictException("Unexpected discovery result.");
+    if (listings && request.refresh) {
+      // A refresh cannot introduce new jobs or mix evidence across users.
+      const saved = await this.prisma.scrapedJob.findMany({
+        where: {
+          userId,
+          isSearchResult: true,
+          url: { in: request.targets?.map((target) => target.url) ?? [] },
+        },
+        select: { url: true, description: true },
+      });
+      const previous = new Map(saved.map((job) => [job.url, job.description]));
+      listings = listings
+        .filter((job) => previous.has(job.url))
+        .map((job) => {
+          const lines = new Set(
+            [job.content, previous.get(job.url) ?? ""].join("\n").split("\n"),
+          );
+          return {
+            url: job.url,
+            content: [...lines].join("\n").slice(0, 6000),
+          };
+        });
+    }
     // Release this lease before the queue claims the validated request.
     const updated = await this.prisma.jobScraperConfig.updateMany({
       where: { ...where, ...activeLease(userId, scanId, lease) },
@@ -245,9 +273,17 @@ export class RunnerService {
             },
     });
     if (!updated.count) throw new ConflictException("Inactive search lease.");
-    for (const { source, searches, returned, accepted, failed } of stats) {
+    for (const {
+      source,
+      searches,
+      returned,
+      accepted,
+      failed,
+      enriched,
+      enrichmentFailed,
+    } of stats) {
       domainLog(
-        failed || !accepted ? "warn" : "info",
+        failed || !accepted || enrichmentFailed ? "warn" : "info",
         "jobs-scraper.discovery." + source,
         {
           domain: "jobs-scraper",
@@ -255,6 +291,8 @@ export class RunnerService {
           searches,
           returned,
           accepted,
+          enriched,
+          enrichmentFailed: Number(enrichmentFailed),
           failed: Number(failed),
         },
       );

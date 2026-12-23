@@ -156,3 +156,20 @@ test("discovery inputs stay separate from pasted full listings", () => {
     true,
   );
 });
+
+test("refresh can only use server-selected job targets through Codex", () => {
+  const refresh = scanOptionsSchema.parse({
+    discovery: "codex",
+    refresh: true,
+    targets: [{ url: "https://example.org/" }],
+  });
+  assert.equal("targets" in refresh, false);
+  assert.equal(
+    scanOptionsSchema.safeParse({
+      discovery: "google",
+      searchText: "https://example.org/",
+      refresh: true,
+    }).success,
+    false,
+  );
+});
