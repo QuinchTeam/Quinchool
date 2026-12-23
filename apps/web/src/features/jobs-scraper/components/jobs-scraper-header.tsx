@@ -14,19 +14,17 @@ import {
   useJobsScraper,
   useScanStatus,
 } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
-import { getUnsetScanCriteria } from "@/features/jobs-scraper/lib/criteria";
 
 export function JobsScraperHeader() {
   const { cancel, state } = useJobsScraper();
   const { isScanning } = useScanStatus();
   const activeId = state?.scan.id;
-  const unsetCriteria = state ? getUnsetScanCriteria(state.config) : [];
 
   return (
     <AppHeader
       icon={BriefcaseIcon}
       title="Jobs Scraper"
-      description="Today's posts on LinkedIn, JobStreet and OnlineJobs.ph · Manila time"
+      description="Today’s developer jobs in the Philippines · LinkedIn, JobStreet and OnlineJobs.ph"
     >
       <Button
         variant="outline"
@@ -43,7 +41,7 @@ export function JobsScraperHeader() {
         render={<Link href="/jobs-scraper/settings" />}
       >
         <AppIcon icon={SlidersHorizontalIcon} />
-        Edit criteria
+        Edit preferences
       </Button>
       {isScanning && activeId ? (
         <Button
@@ -57,7 +55,7 @@ export function JobsScraperHeader() {
       <Button
         form="scan-options"
         type="submit"
-        disabled={!state || unsetCriteria.length > 0}
+        disabled={!state}
         loading={isScanning}
         loadingText="Scanning jobs..."
       >

@@ -1,13 +1,15 @@
 # Jobs scraper
 
-Use **Edit criteria** for roles, levels, technologies and work arrangements. **Scan jobs** checks LinkedIn, JobStreet and OnlineJobs.ph for posts dated today in Manila. At midnight UTC+8 the feed, counts and review list reset. Historical records stay in the database.
+**Scan jobs** checks LinkedIn, JobStreet and OnlineJobs.ph for developer jobs posted today in Manila. The feed includes jobs in the Philippines and remote roles explicitly open to applicants here. At midnight UTC+8 the feed, counts and review list reset. Historical records stay in the database.
+
+**Edit preferences** sets your roles, levels, technologies and work arrangements for scoring. Scans run even when preferences are empty. **List filters** starts clear. Select tags or use **Apply preferences** to narrow the list without rescanning. Any selected tag can match within a group. All active groups must match and exclusions take priority. **Clear filters** restores all saved jobs and leaves scores unchanged.
 
 ## One scan
 
 1. Choose agents on one paired computer. Codex starts selected when available. Select Claude or Antigravity to use those subscriptions too. Each CLI uses its own local sign-in and allowance. No search API key is needed.
-2. Each board runs independently. The runner searches the index with each selected agent, combines identical board IDs and requests details for up to eight leads per board. Each agent must report a completed search. An empty board gets one broader query. The runner asks subsequent selected agents for unresolved dates. With one agent, a separate date lookup retries missing posting dates. These additional searches consume subscription allowance.
+2. Each board runs independently. The runner searches across software, web, mobile, forward deployed, AI, platform, data, embedded and automation roles at every level with each selected agent. It combines identical board IDs and requests details for up to eight leads per board. Each agent must report a completed search. An empty board gets one broader query. The runner asks subsequent selected agents for unresolved dates. With one agent, a separate date lookup retries missing posting dates. These additional searches consume subscription allowance.
 3. FastAPI also reads optional HTML exports. It extracts structured JobPosting data and uses Crawl4AI for dated HTML cards. It normalizes URLs, combines duplicate IDs and considers up to 30 listings per board.
-4. Rules extract facts and compare them to your criteria. LinkedIn posting times, JobStreet listing dates and OnlineJobs.ph publication dates are checked separately from edits. A relative posting age needs an explicit timestamp with time zone from the same snapshot. The entire possible posting interval must fall within today in Manila. Only the date is shown for these estimates. Update dates, crawl dates alone, conflicting days and future timestamps never establish freshness. The API checks dates before saving and when reading jobs and counts.
+4. Rules check for coding work, extract technologies from listing text and use job or applicant location evidence. A board domain alone cannot establish eligibility. Unconfirmed locations are skipped. LinkedIn posting times, JobStreet listing dates and OnlineJobs.ph publication dates are checked separately from edits. A relative posting age needs an explicit timestamp with time zone from the same snapshot. The entire possible posting interval must fall within today in Manila. Only the date is shown for these estimates. Update dates, crawl dates alone, conflicting days and future timestamps never establish freshness. The API checks dates before saving and when reading jobs and counts.
 
 [LinkedIn](https://www.linkedin.com/legal/user-agreement), [JobStreet](https://ph.jobstreet.com/terms) and [OnlineJobs.ph](https://www.onlinejobs.ph/terms) restrict automated access. The runner searches indexes without directly crawling boards. Coverage depends on indexing and dates publishers expose. Some scans can return no verified postings.
 
@@ -19,11 +21,11 @@ The parser reads JobPosting JSON-LD or distinct cards with one direct HTTPS list
 
 ## Match percentage
 
-Tap the percentage on any saved or reviewed job to see how its details match your current criteria. Editing criteria updates the score immediately, including on older jobs. Each configured category carries equal weight.
+Tap the percentage on any saved or reviewed job to see how its details match your current preferences. Editing preferences updates the score immediately, including on older jobs. Each configured category carries equal weight.
 
 - A matching role, seniority and location with work mode each earn full credit for their category.
-- The stack earns the fraction of required technologies confirmed in the saved skills. Two of four earns half credit.
-- An excluded level or technology earns zero for that category. Unconfirmed details earn no points. With no criteria set the card shows 0% and prompts you to set criteria.
+- The stack earns the fraction of preferred technologies confirmed in the saved skills. Two of four earns half credit.
+- An excluded level or technology earns zero for that category. Unconfirmed details earn no points. With no preferences the card shows 0% and prompts you to set preferences.
 
 The percentage measures confirmed fit. Scan eligibility also considers the source and posting window. Manual decisions and scan verdicts stay independent of the score.
 
@@ -38,7 +40,7 @@ The runner launches fixed arguments in a temporary directory. Codex runs read-on
 
 ## Execution and recovery
 
-`POST /jobs-scraper/scans` persists one active scan, criteria and deadline
+`POST /jobs-scraper/scans` persists one active scan, preferences and deadline
 before returning 202. Automatic search first leases discovery to the selected computer. The API accepts the returned URLs and snippets only for that active lease, then releases it. Only the scan ID enters the queue. A consumer claims the
 scan once. Local Nest invokes the same consumer directly. Web polls the API
 every three seconds. Closing the browser does not cancel the job.

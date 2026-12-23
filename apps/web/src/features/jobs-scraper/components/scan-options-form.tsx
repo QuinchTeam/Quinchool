@@ -14,7 +14,6 @@ import {
   useScanStatus,
 } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
 import { useRunners } from "@/features/jobs-scraper/hooks/use-runners";
-import { getUnsetScanCriteria } from "@/features/jobs-scraper/lib/criteria";
 import {
   scanOptions,
   type ScanOptions,
@@ -71,11 +70,7 @@ export function ScanOptionsForm() {
               });
               return;
             }
-            if (
-              !isScanning &&
-              state &&
-              !getUnsetScanCriteria(state.config).length
-            )
+            if (!isScanning && state)
               scan.mutate({ ...options, provider: device.providers[0] });
           })}
         >

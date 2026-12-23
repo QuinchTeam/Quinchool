@@ -30,7 +30,7 @@ export function JobMatchBadge({
         <AppIcon icon={InfoIcon} />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72">
-        <PopoverTitle>{percent}% match with your criteria</PopoverTitle>
+        <PopoverTitle>{percent}% match with your preferences</PopoverTitle>
         {factors.length ? (
           <>
             <dl className="grid gap-2">
@@ -43,12 +43,12 @@ export function JobMatchBadge({
             </dl>
             <PopoverDescription>
               Each category counts equally. Unconfirmed details earn no points.
-              Board and posting date only affect scan eligibility.
+              List filters have no effect on scores.
             </PopoverDescription>
           </>
         ) : (
           <PopoverDescription>
-            Set your criteria to compare jobs.
+            Set your preferences to compare jobs.
           </PopoverDescription>
         )}
       </PopoverContent>

@@ -1,15 +1,11 @@
 "use client";
 
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlass";
-import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/ssr/SlidersHorizontal";
-import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
-import { Button } from "@/components/ui/button";
-import { AppIcon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { JobResults } from "@/features/jobs-scraper/components/job-results";
 import { ScanProgressCard } from "@/features/jobs-scraper/components/scan-progress-card";
@@ -18,9 +14,10 @@ import {
   useJobsScraper,
   useScanStatus,
 } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
-import { getUnsetScanCriteria } from "@/features/jobs-scraper/lib/criteria";
 
-export function JobsScraperResults() {
+import type { ListFilters } from "@/features/jobs-scraper/lib/criteria";
+
+export function JobsScraperResults(props: ListFilters) {
   const { error, isLoading, refetch, state } = useJobsScraper();
   const { error: scanError, isScanning } = useScanStatus();
   const status = state?.scan.status;
@@ -76,39 +73,18 @@ export function JobsScraperResults() {
     return (
       <div className="grid gap-6">
         {banner}
-        <JobResults state={state} />
+        <JobResults state={state} {...props} />
       </div>
     );
   }
-
-  const unsetCriteria = state ? getUnsetScanCriteria(state.config) : [];
 
   return (
     <div className="grid min-h-96 gap-6">
       {banner}
       <EmptyState
-        icon={
-          unsetCriteria.length > 0 ? SlidersHorizontalIcon : MagnifyingGlassIcon
-        }
-        title={unsetCriteria.length > 0 ? "Set Your Criteria" : "No Scan Yet"}
-        description={
-          unsetCriteria.length > 0
-            ? `Add ${unsetCriteria.join(", ")} to scan. Criteria are private to your account.`
-            : "Run a scan to save matching jobs to your account."
-        }
-        action={
-          unsetCriteria.length > 0 ? (
-            <Button
-              variant="outline"
-              size="sm"
-              nativeButton={false}
-              render={<Link href="/jobs-scraper/settings" />}
-            >
-              <AppIcon icon={SlidersHorizontalIcon} />
-              Edit criteria
-            </Button>
-          ) : undefined
-        }
+        icon={MagnifyingGlassIcon}
+        title="No Scan Yet"
+        description="Scan for developer jobs posted today in the Philippines."
       />
     </div>
   );

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { getJobMatch } from "../../../../../src/features/jobs-scraper/lib/job-match.ts";
+import { emptyFilters } from "../../../../../src/features/jobs-scraper/lib/criteria.ts";
+import {
+  getJobMatch,
+  matchesFilters,
+} from "../../../../../src/features/jobs-scraper/lib/job-match.ts";
 import type { JobScraperConfig } from "../../../../../src/features/jobs-scraper/validations/job-scraper-config.ts";
 
 const config: JobScraperConfig = {
@@ -9,7 +13,6 @@ const config: JobScraperConfig = {
   excludedLevels: ["Senior"],
   requiredTechnologies: ["React", "TypeScript"],
   excludedTechnologies: ["Java", "C++"],
-  worldwideWorkModes: ["Remote"],
   philippinesWorkModes: ["Hybrid"],
 };
 
@@ -33,7 +36,7 @@ function score(
 
 test("all four categories can match without matching every alternate role or level", () => {
   assert.equal(score().percent, 100);
-  assert.equal(score({ country: "Unknown", workMode: "Remote" }).percent, 100);
+  assert.equal(score({ country: "Unknown", workMode: "Remote" }).percent, 75);
   assert.equal(score({ country: "Canada" }).percent, 75);
   assert.equal(
     score({ country: "Unknown" }).factors.find(
@@ -85,10 +88,35 @@ test("empty settings give a finite score and no categories", () => {
         roles: [],
         includedLevels: [],
         requiredTechnologies: [],
-        worldwideWorkModes: [],
         philippinesWorkModes: [],
       },
     ),
     { percent: 0, factors: [] },
   );
+});
+
+test("filters are optional, combine groups and recognize equivalent titles and technologies", () => {
+  const senior = {
+    ...job,
+    title: "Sr. Front-End Engineer",
+    level: "Sr",
+    matchedSkills: ["Next.js", "ReactJS", "JavaScript"],
+  };
+  assert.ok(matchesFilters(senior, emptyFilters));
+  assert.ok(!matchesFilters(senior, config));
+  const filters: JobScraperConfig = {
+    ...emptyFilters,
+    roles: ["Backend", "Frontend"],
+    includedLevels: ["Senior"],
+    requiredTechnologies: ["Next JS", "Python"],
+    excludedTechnologies: ["Java"],
+  };
+  assert.ok(matchesFilters(senior, filters));
+  assert.ok(
+    !matchesFilters(senior, { ...filters, philippinesWorkModes: ["Remote"] }),
+  );
+  assert.ok(
+    !matchesFilters(senior, { ...filters, excludedTechnologies: ["React"] }),
+  );
+  assert.equal(getJobMatch(senior, filters).percent, 83);
 });

@@ -16,6 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { normalizeTerm } from "@/features/jobs-scraper/lib/job-match";
 import { JobMatchBadge } from "@/features/jobs-scraper/components/shared/job-match-badge";
 import { SourceLogo } from "@/features/jobs-scraper/components/shared/source-logo";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
@@ -58,12 +59,12 @@ export function JobCard({
         ? job.country
         : null;
   const requiredStack = new Set(
-    state?.config.requiredTechnologies.map((tech) => tech.toLowerCase()),
+    state?.config.requiredTechnologies.map(normalizeTerm),
   );
   // Matches first; toSorted is stable, so each group keeps the model's order.
   const stack = job.matchedSkills
     .map((skill) => ({
-      isMatch: requiredStack.has(skill.toLowerCase()),
+      isMatch: requiredStack.has(normalizeTerm(skill)),
       skill,
     }))
     .toSorted((a, b) => Number(b.isMatch) - Number(a.isMatch));
@@ -131,7 +132,7 @@ export function JobCard({
                   <AppIcon icon={InfoIcon} className="size-4" />
                 </TooltipTrigger>
                 <TooltipContent>
-                  Highlighted skills match your required stack.
+                  Highlighted skills match your preferred stack.
                 </TooltipContent>
               </Tooltip>
             </p>

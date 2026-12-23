@@ -21,7 +21,6 @@ import {
 } from "@/features/jobs-scraper/components/settings/criteria-sections";
 import { LocationsSection } from "@/features/jobs-scraper/components/settings/locations-section";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
-import { getUnsetScanCriteria } from "@/features/jobs-scraper/lib/criteria";
 import {
   type JobScraperConfig,
   jobScraperConfigSchema,
@@ -38,14 +37,8 @@ export function JobsScraperSettingsPage() {
 
   async function save(config: JobScraperConfig) {
     try {
-      const saved = await saveConfig.mutateAsync(config);
-      const unset = getUnsetScanCriteria(saved.config);
-      toast.success("Settings saved", {
-        description:
-          unset.length > 0
-            ? `Add ${unset.join(", ")} before a scan can run.`
-            : undefined,
-      });
+      await saveConfig.mutateAsync(config);
+      toast.success("Preferences saved");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Settings could not be saved.",
@@ -59,7 +52,7 @@ export function JobsScraperSettingsPage() {
         <AppHeader
           icon={SlidersHorizontalIcon}
           title="Scraper Settings"
-          description="Criteria are private to your account and apply to the next scan."
+          description="Preferences update match scores and optional list filters. Scans always cover all developer roles in the Philippines."
         >
           <Button
             variant="outline"

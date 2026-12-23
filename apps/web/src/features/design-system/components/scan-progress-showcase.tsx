@@ -29,7 +29,6 @@ function mockState(step: ScanStep): JobScraperState {
       requiredTechnologies: [],
       excludedLevels: [],
       excludedTechnologies: [],
-      worldwideWorkModes: [],
       philippinesWorkModes: [],
     },
     jobs: [],

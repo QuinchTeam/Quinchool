@@ -10,15 +10,47 @@ import { Button } from "@/components/ui/button";
 import { AppIcon } from "@/components/ui/icon";
 import { JobSection } from "@/features/jobs-scraper/components/job-section";
 import { SourceIssues } from "@/features/jobs-scraper/components/source-issues";
+import {
+  emptyFilters,
+  type ListFilters,
+} from "@/features/jobs-scraper/lib/criteria";
+import { matchesFilters } from "@/features/jobs-scraper/lib/job-match";
 import { formatDateTime } from "@/features/jobs-scraper/lib/date";
 import type { JobScraperState } from "@/features/jobs-scraper/lib/types";
 
-export function JobResults({ state }: { state: JobScraperState }) {
-  const matches = state.jobs.filter((job) => job.classification === "MATCH");
-  const potentialJobs = state.jobs.filter(
+export function JobResults({
+  state,
+  filters,
+  setFilters,
+}: ListFilters & { state: JobScraperState }) {
+  const all = state.jobs.filter((job) => job.classification !== "REJECTED");
+  const savedJobs = all.filter((job) => matchesFilters(job, filters));
+  const matches = savedJobs.filter((job) => job.classification === "MATCH");
+  const potentialJobs = savedJobs.filter(
     (job) => job.classification === "POTENTIAL",
   );
-  const savedJobs = [...matches, ...potentialJobs];
+  if (all.length && !savedJobs.length) {
+    return (
+      <div className="grid gap-4">
+        <SourceIssues
+          issues={state.sourceIssues}
+          scannedAt={state.lastScannedAt}
+        />
+        <EmptyState
+          icon={BriefcaseIcon}
+          title="No jobs match these filters"
+          description={
+            "Clear filters to see all " + all.length + " saved jobs."
+          }
+          action={
+            <Button size="sm" onClick={() => setFilters(emptyFilters)}>
+              Clear filters
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   if (savedJobs.length === 0) {
     return (
@@ -31,7 +63,7 @@ export function JobResults({ state }: { state: JobScraperState }) {
           <EmptyState
             icon={BriefcaseIcon}
             title="No Saved Jobs"
-            description={`The latest scan did not find a listing that passed your criteria.${
+            description={`No Philippine developer jobs with a confirmed posting date today were saved.${
               state.classificationCounts.REJECTED > 0
                 ? ` ${state.classificationCounts.REJECTED} listings were rejected — review them to check the verdicts.`
                 : ""
@@ -58,7 +90,10 @@ export function JobResults({ state }: { state: JobScraperState }) {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-lg font-semibold">
-            {savedJobs.length} saved {savedJobs.length === 1 ? "job" : "jobs"}
+            {savedJobs.length === all.length
+              ? all.length
+              : savedJobs.length + " of " + all.length}{" "}
+            saved {all.length === 1 ? "job" : "jobs"}
           </h2>
           <p className="text-sm text-muted-foreground">
             {savedJobs.filter((job) => job.isNew).length} new in the latest scan
@@ -77,11 +112,11 @@ export function JobResults({ state }: { state: JobScraperState }) {
       />
 
       {matches.length > 0 ? (
-        <JobSection title="Matches" jobs={matches} />
+        <JobSection title="Developer jobs" jobs={matches} />
       ) : null}
       {potentialJobs.length > 0 ? (
         <JobSection
-          title="Potential matches"
+          title="Needs review"
           description="Relevant listings with one or more details to review."
           jobs={potentialJobs}
         />

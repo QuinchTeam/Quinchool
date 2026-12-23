@@ -8,21 +8,14 @@ export function LocationsSection() {
   return (
     <SectionCard
       icon={MapPinIcon}
-      title="Locations and work modes"
-      description="Worldwide modes apply to every country. Philippines modes add local options."
+      title="Work arrangements"
+      description="Scans include every work arrangement in the Philippines."
     >
-      <div className="grid gap-6 sm:grid-cols-2">
-        <CheckboxGroupField
-          label="Worldwide"
-          name="worldwideWorkModes"
-          options={JOB_WORK_MODES}
-        />
-        <CheckboxGroupField
-          label="Philippines"
-          name="philippinesWorkModes"
-          options={JOB_WORK_MODES}
-        />
-      </div>
+      <CheckboxGroupField
+        label="Philippines"
+        name="philippinesWorkModes"
+        options={JOB_WORK_MODES}
+      />
     </SectionCard>
   );
 }

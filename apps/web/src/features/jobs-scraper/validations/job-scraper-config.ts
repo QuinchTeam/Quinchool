@@ -8,14 +8,12 @@ const criteriaSchema = z
   .max(30)
   .transform(uniqueStrings);
 
-// Empty criteria can be saved; scan readiness is checked separately.
 export const jobScraperConfigSchema = z.object({
   roles: criteriaSchema,
   includedLevels: criteriaSchema,
   requiredTechnologies: criteriaSchema,
   excludedLevels: criteriaSchema,
   excludedTechnologies: criteriaSchema,
-  worldwideWorkModes: z.array(z.enum(JOB_WORK_MODES)).transform(uniqueStrings),
   philippinesWorkModes: z
     .array(z.enum(JOB_WORK_MODES))
     .transform(uniqueStrings),

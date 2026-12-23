@@ -15,7 +15,7 @@ export function CheckboxGroupField({
   options,
 }: {
   label?: string;
-  name: "philippinesWorkModes" | "worldwideWorkModes";
+  name: "philippinesWorkModes";
   options: readonly string[];
 }) {
   const { control } = useFormContext<JobScraperConfig>();

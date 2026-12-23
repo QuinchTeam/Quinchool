@@ -8,19 +8,35 @@ type JobDetails = Pick<
 
 type MatchFactor = { label: string; detail: string; credit: number };
 
-function normalize(value: string) {
+export function normalizeTerm(value: string) {
   return value
     .trim()
     .toLowerCase()
     .replace(/\bfull[\s‐‑–-]*stack\b/g, "full stack")
+    .replace(/\b(front|back)[\s‐‑–-]*end\b/g, "$1end")
+    .replace(/\bforward[- ]deployed\b/g, "forward deployed")
+    .replace(/\b(next|node|nest|vue|express|react)[. -]?js\b/g, "$1js")
+    .replace(/\b(react|vue|express)js\b/g, "$1")
+    .replace(/\bpostgres(?:ql)?\b/g, "postgresql")
+    .replace(/\bdotnet\b/g, ".net")
+    .replace(/\btype\s*script\b|\bts\b/g, "typescript")
+    .replace(/\bjava\s*script\b|\bjs\b/g, "javascript")
+    .replace(/\bgolang\b/g, "go")
+    .replace(/\bllms?\b|\blarge language models?\b/g, "llm")
+    .replace(/\bartificial intelligence\b/g, "ai")
+    .replace(/\bobject[- ]oriented programming\b/g, "oop")
+    .replace(/\bamazon web services\b/g, "aws")
+    .replace(/\bgoogle cloud\b/g, "gcp")
+    .replace(/\bsr\b/g, "senior")
+    .replace(/\bjr\b/g, "junior")
     .replace(/\s+/g, " ");
 }
 
 // Match whole terms so Java doesn't match JavaScript and C++ stays literal.
 function findTerm(text: string, terms: string[]) {
-  const value = normalize(text);
+  const value = normalizeTerm(text);
   return terms.find((term) => {
-    const key = normalize(term);
+    const key = normalizeTerm(term);
     const start = /^\w/.test(key) ? "\\b" : "";
     const end = /\w$/.test(key) ? "\\b" : "";
     return (
@@ -74,21 +90,19 @@ export function getJobMatch(job: JobDetails, config: JobScraperConfig) {
     );
   }
 
-  if (config.worldwideWorkModes.length || config.philippinesWorkModes.length) {
+  if (config.philippinesWorkModes.length) {
     const mode = job.workMode;
-    const worldwide =
-      mode !== "Unclear" && config.worldwideWorkModes.includes(mode);
-    const local =
-      mode !== "Unclear" && config.philippinesWorkModes.includes(mode);
-    const unknown =
-      mode === "Unclear" || (!worldwide && local && job.country === "Unknown");
-    const allowed =
-      worldwide || (local && /^(ph|philippines)$/i.test(job.country.trim()));
-    check("Location & mode", unknown ? null : allowed);
+    check(
+      "Location & mode",
+      mode === "Unclear" || job.country === "Unknown"
+        ? null
+        : /^(ph|phl|philippines)$/i.test(job.country.trim()) &&
+            config.philippinesWorkModes.includes(mode),
+    );
   }
 
-  const required = config.requiredTechnologies;
-  const skills = new Set(job.matchedSkills.map(normalize));
+  const required = [...new Set(config.requiredTechnologies.map(normalizeTerm))];
+  const skills = new Set(job.matchedSkills.map(normalizeTerm));
   const excludedSkill = findTerm(
     [job.title, job.summary, ...job.matchedSkills].join("\n"),
     config.excludedTechnologies,
@@ -96,9 +110,7 @@ export function getJobMatch(job: JobDetails, config: JobScraperConfig) {
   if (excludedSkill) {
     exclude("Stack", excludedSkill);
   } else if (required.length) {
-    const count = required.filter((skill) =>
-      skills.has(normalize(skill)),
-    ).length;
+    const count = required.filter((skill) => skills.has(skill)).length;
     factors.push({
       label: "Stack",
       detail: count + " of " + required.length + " confirmed",
@@ -111,4 +123,8 @@ export function getJobMatch(job: JobDetails, config: JobScraperConfig) {
     percent: factors.length ? Math.round((100 * total) / factors.length) : 0,
     factors,
   };
+}
+
+export function matchesFilters(job: JobDetails, filters: JobScraperConfig) {
+  return getJobMatch(job, filters).factors.every((factor) => factor.credit > 0);
 }

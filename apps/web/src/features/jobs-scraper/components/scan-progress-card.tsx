@@ -112,13 +112,13 @@ function describe(step: ScanStep, count: number | null): string {
     count === null ? `${noun}s` : `${count} ${noun}${count === 1 ? "" : "s"}`;
   switch (step) {
     case "SEARCHING":
-      return "Looking for fresh job posts that fit your criteria…";
+      return "Looking for developer jobs in the Philippines…";
     case "READING":
       return `Opening ${jobs("job post")} to read the details…`;
     case "ANALYZING":
-      return `Quinchbot is checking ${jobs("job")} against your criteria…`;
+      return `Quinchbot is checking ${jobs("job")} for posting dates, location and skills…`;
     case "SAVING":
-      return "Almost done, saving your matches…";
+      return "Saving today’s developer jobs…";
   }
 }
 

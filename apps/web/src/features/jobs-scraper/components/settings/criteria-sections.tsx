@@ -20,7 +20,7 @@ export function RolesSection() {
     <SectionCard
       icon={BriefcaseIcon}
       title="Roles"
-      description="Job titles to look for."
+      description="Preferred titles or keywords, such as Frontend."
     >
       <CriteriaField
         name="roles"
@@ -36,7 +36,7 @@ export function LevelsSection() {
     <SectionCard
       icon={ChartLineUpIcon}
       title="Levels"
-      description="Seniority to keep or skip."
+      description="Choose preferred and excluded levels for scoring and filtering."
     >
       <CriteriaField
         name="includedLevels"
@@ -57,11 +57,11 @@ export function TechnologiesSection() {
     <SectionCard
       icon={CodeIcon}
       title="Technologies"
-      description="Stack a listing must mention, or must not."
+      description="Compare the technologies in each listing with your tags."
     >
       <CriteriaField
         name="requiredTechnologies"
-        label="Required"
+        label="Preferred"
         placeholder="React, TypeScript"
       />
       <CriteriaField
