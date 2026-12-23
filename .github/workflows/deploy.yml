@@ -143,3 +143,9 @@ jobs:
           jq -n '{OTEL_EXPORTER_OTLP_ENDPOINT: env.OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS: env.OTEL_EXPORTER_OTLP_HEADERS, SENTRY_DSN: env.SENTRY_DSN}' > "$file"
           pnpm --filter @quinchool/web deploy:worker --secrets-file "$file"
           bash scripts/check-worker.sh "$WEB_URL/auth/login" | grep -i 'Quinchool' > /dev/null
+      - name: Verify a login page trace through the production telemetry relay
+        if: ${{ !inputs.ai_only }}
+        env:
+          WEB_URL: ${{ vars.WEB_URL }}
+          API_URL: ${{ vars.API_URL }}
+        run: node scripts/check-telemetry.mjs
