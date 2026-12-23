@@ -285,6 +285,7 @@ class Listing(CamelModel):
 class ScanRequest(CamelModel):
     discovery: Literal["listing", "google", "codex"] = "listing"
     search_text: str = Field(default="", max_length=60_000)
+    failed_sources: list[JobSource] = Field(default_factory=list, max_length=3)
 
     @property
     def search_results(self) -> bool:

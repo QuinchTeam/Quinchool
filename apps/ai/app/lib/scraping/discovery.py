@@ -91,7 +91,11 @@ def prepare_documents(request: ScanRequest) -> PreparedScan:
     issues = [
         JobSourceIssue(
             source=source,
-            message="No indexed job links were found. Try a broader role or paste a listing.",
+            message=(
+                "Codex search failed on this board. Check CLI usage or import Google results."
+                if source in request.failed_sources
+                else "No individual job links returned. Try importing Google results for this board."
+            ),
         )
         for source in sources
         if request.discovery == "codex" and not counts[source]

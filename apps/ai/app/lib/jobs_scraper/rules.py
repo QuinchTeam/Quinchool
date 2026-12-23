@@ -85,7 +85,7 @@ def get_job_rejection_reasons(
             f"{job.work_mode} work in {job.country} is not an allowed location and work mode."
         )
 
-    if not matches_any_criterion(job.title, config.roles):
+    if not any(matches_role(job.title, role) for role in config.roles):
         reasons.append(f'"{job.title}" does not match a configured role.')
 
     if not (is_lenient and job.level == "Unknown") and not matches_any_criterion(
@@ -109,6 +109,16 @@ def get_job_rejection_reasons(
         reasons.append(f'It mentions the excluded technology "{excluded_tech}".')
 
     return reasons
+
+
+def matches_role(title: str, role: str) -> bool:
+    # Indexed titles alternate between Full Stack, Full-Stack and Fullstack.
+    def normalize(value: str) -> str:
+        return re.sub(
+            r"\bfull[\s‐‑–-]*stack\b", "full stack", value, flags=re.IGNORECASE
+        )
+
+    return text_matches_criterion(normalize(title), normalize(role))
 
 
 def find_matching_criterion(text: str, criteria: Sequence[str]) -> str | None:
