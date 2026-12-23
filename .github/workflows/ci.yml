@@ -24,8 +24,26 @@ jobs:
       - name: Check for Tailwind arbitrary values
         run: pnpm lint:tailwind
 
-  observability:
-    name: Application checks
+  ai:
+    name: FastAPI checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/ai/requirements.txt
+      - run: python -m pip install -r apps/ai/requirements.txt pytest
+      - run: python -m pytest tests -q
+        working-directory: apps/ai
+
+  application:
+    name: ${{ matrix.check }}
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [api, web, api-worker, web-worker]
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://test:test@localhost:5432/test
@@ -38,26 +56,28 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm db:generate
-      - run: pnpm --filter @quinchool/api test
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: apps/ai/requirements.txt
-      - run: python -m pip install -r apps/ai/requirements.txt pytest
-      - run: python -m pytest tests -q
-        working-directory: apps/ai
-      - run: pnpm --filter @quinchool/web exec next typegen
-      - run: pnpm --filter @quinchool/web check
-      - run: pnpm --filter @quinchool/web test
+      - name: API tests
+        if: matrix.check == 'api'
+        run: |
+          pnpm db:generate
+          pnpm --filter @quinchool/api test
+      - name: Web checks
+        if: matrix.check == 'web'
+        run: |
+          pnpm --filter @quinchool/web exec next typegen
+          pnpm --filter @quinchool/web check
+          pnpm --filter @quinchool/web test
       - name: Bundle API Worker with Nest metadata
+        if: matrix.check == 'api-worker'
         run: |
           node scripts/worker-prisma.mjs
           pnpm --filter @quinchool/api build:worker
           pnpm --filter @quinchool/api exec wrangler deploy --dry-run
       - name: Bundle Web Worker
+        if: matrix.check == 'web-worker'
         env:
           QUINCHOOL_WORKER: "1"
           NEXT_PUBLIC_API_URL: https://api.quinchool.quinchy.dev
-        run: pnpm --filter @quinchool/web build:worker
+        run: |
+          pnpm --filter @quinchool/web build:worker
+          pnpm --filter @quinchool/web exec wrangler deploy --dry-run
