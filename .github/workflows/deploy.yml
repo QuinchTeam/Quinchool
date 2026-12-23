@@ -70,6 +70,7 @@ jobs:
           python-version: "3.12"
       - name: Publish authenticated FastAPI server
         env:
+          AUTHORIZED_JOB_SOURCES: ${{ vars.AUTHORIZED_JOB_SOURCES }}
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
@@ -79,6 +80,7 @@ jobs:
           python -m pip install modal
           modal image build -f apps/ai/Dockerfile -t "quinchool-ai:$GITHUB_SHA" .
           modal server deploy --yes --app-name quinchool-ai --image "quinchool-ai:$GITHUB_SHA" \
+            --env-var "AUTHORIZED_JOB_SOURCES=$AUTHORIZED_JOB_SOURCES" \
             --port 8080 --secret quinchool-ai --secret-from-env OTEL_EXPORTER_OTLP_ENDPOINT,OTEL_EXPORTER_OTLP_HEADERS,SENTRY_DSN \
             --memory 3072 --min-containers 0 --max-containers 1 --max-concurrency 3
 

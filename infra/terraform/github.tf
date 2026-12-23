@@ -1,3 +1,14 @@
+variable "authorized_job_sources" {
+  description = "Boards that have granted automated access to the production scraper."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition     = length(setsubtract(var.authorized_job_sources, ["LinkedIn", "JobStreet", "OnlineJobs.ph", "Indeed"])) == 0
+    error_message = "Use exact board names: LinkedIn, JobStreet, OnlineJobs.ph or Indeed."
+  }
+}
+
 # Repository variables read by .github/workflows/deploy.yml. Nothing here is secret.
 locals {
   github_variables = {
@@ -61,7 +72,10 @@ resource "github_repository_ruleset" "protect_main" {
 }
 
 resource "github_actions_variable" "deploy" {
-  for_each      = local.github_variables
+  for_each = merge(local.github_variables, length(var.authorized_job_sources) > 0 ? {
+    AUTHORIZED_JOB_SOURCES = join(",", sort(tolist(var.authorized_job_sources)))
+  } : {})
+
   repository    = github_repository.quinchool.name
   variable_name = each.key
   value         = each.value

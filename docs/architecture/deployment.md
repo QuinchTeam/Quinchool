@@ -30,7 +30,7 @@ from the same schema, then compiles the API before Wrangler bundles it.
 | Actions secrets copied to the API Worker | `DATABASE_URL` (pooled Neon), the existing `BETTER_AUTH_SECRET`, `MODAL_PROXY_TOKEN` (the combined Modal proxy bearer value)                                               |
 | Actions secrets for all servers          | `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` from the [Grafana Cloud OTLP setup](observability.md). Only the public Sentry DSN goes into browser assets. |
 | Actions migration step only              | `DIRECT_DATABASE_URL` for the same Neon database                                                                                                                           |
-| Modal secret named `quinchool-ai`        | [AI provider keys and permitted sources](../../apps/ai/README.md). Use a separate inference token with no deployment access.                                               |
+| Modal secret named `quinchool-ai`        | [AI provider keys](../../apps/ai/README.md). Use a separate inference token with no deployment access.                                                                     |
 | Terraform environment                    | `CLOUDFLARE_API_TOKEN`, `GITHUB_TOKEN`, and dedicated state credentials `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`. Keep prior Google admin access during transition.    |
 
 Use deployment-specific credentials. Never put provider tokens in browser code,
@@ -56,7 +56,9 @@ AWS credentials profile with `AWS_PROFILE=quinchool-state`.
 
 The authoritative state is `terraform/production.tfstate` in the private
 `quinchool-state` bucket. Use the production root in `infra/terraform` and
-set `TF_VAR_ai_service_url` from the Modal Server origin. The GCS snapshot
+set `TF_VAR_ai_service_url` from the Modal Server origin. Keep any approved
+[job boards](../features/jobs-scraper.md#source-access) in `authorized_job_sources`
+across applies. The GCS snapshot
 is a backup. Applying it would omit post-migration changes.
 
 ### Completed migration

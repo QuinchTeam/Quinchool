@@ -18,7 +18,7 @@ On Windows activate with `.venv\Scripts\Activate.ps1`. Run `pnpm dev:ai`
 from the repository root. The [production image](Dockerfile) installs the same
 browser. No separate crawler or model key is needed to grade pasted jobs with rules.
 
-Set local values in `apps/ai/.env`. Production reads the `quinchool-ai` Modal secret and the [telemetry settings](../../docs/architecture/observability.md) injected during deployment.
+Set local values in `apps/ai/.env`. Production reads provider keys from the `quinchool-ai` Modal secret. Deployment injects the [board list](../../docs/features/jobs-scraper.md#source-access) and [telemetry settings](../../docs/architecture/observability.md).
 
 | Setting                                         | Purpose                                                                                                    |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |

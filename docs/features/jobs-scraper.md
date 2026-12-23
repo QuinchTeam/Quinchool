@@ -24,6 +24,14 @@ the operator has permission to automate access. Exact names are `LinkedIn`,
 `JobStreet`, `OnlineJobs.ph` and `Indeed`. The selected subset is applied
 before any requests. Access restrictions are reported without escalation.
 
+For production, set Terraform's `authorized_job_sources` to the approved
+board names and apply the production configuration. Run the **Deploy**
+workflow on `main` with **AI only** selected. GitHub Actions passes the list
+to Modal as `AUTHORIZED_JOB_SOURCES`. An empty set disables direct searches
+on the next AI deploy. Keep the list separate from the provider secret.
+In **Edit criteria**, choose the boards to search. Leave the listing fields
+blank and click **Scan jobs** to start collection. This runs on demand.
+
 Review the terms for [LinkedIn Jobs](https://www.linkedin.com/help/linkedin/answer/a1341387/prohibited-software-and-extensions),
 [JobStreet Philippines](https://ph.jobstreet.com/terms),
 [OnlineJobs.ph](https://www.onlinejobs.ph/terms) and
