@@ -1,7 +1,8 @@
 # Deployment and rollback
 
-**Cutover pending.** The application code targets Workers and Modal. Production
-remains on Cloud Run until the replacement is verified and traffic changes.
+**Cutover pending.** The private Modal server is deployed. GitHub Actions
+verified its proxy token and rejection of anonymous requests. Both Workers
+passed startup checks in CI. The public domains still route to Cloud Run.
 The GitHub Actions workflow skips automatic deployments while
 `ENABLE_DEPLOYMENTS` is unset or false. No staging environment is assumed.
 
@@ -35,6 +36,19 @@ Use deployment-specific credentials. Never put provider tokens in Web,
 Terraform variables, queue messages or the repo. Keep the current signing
 secret and cookie domain so existing sessions survive. The API uses the
 private R2 binding, so it needs no object-storage key in production.
+
+Use a [Modal service user](https://modal.com/docs/guide/service-users) with
+Contributor access to the `main` environment. Grant the
+[proxy token](https://modal.com/docs/guide/webhook-proxy-auth) access to the
+same environment. The deployment checks both anonymous and authenticated
+requests against the origin reported by Modal.
+
+For [Cloudflare delivery](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/),
+scope the **Edit Cloudflare Workers** template to the account and
+`quinchy.dev`. Include Queues Edit, Zone Read and R2 Storage Read.
+Use a [separate R2 key pair](https://developers.cloudflare.com/r2/api/s3/tokens/)
+with Object Read & Write on `quinchool-state` for Terraform. Select its local
+AWS credentials profile with `AWS_PROFILE=quinchool-state`.
 
 ## State migration
 
@@ -95,7 +109,8 @@ private R2 binding, so it needs no object-storage key in production.
    Set `enable_deployments = true` through Terraform only when ready. Run
    **Deploy** with **ai_only** cleared. The workflow builds both bundles,
    deploys AI, checks readiness, runs `prisma migrate deploy`, then publishes
-   API followed by Web. Later pushes to main use this path.
+   API followed by Web. Each origin must return a Cloudflare response before
+   the workflow proceeds. Later pushes to main release only after CI passes.
 5. Verify TLS, sessions, uploads and complete scans on the original domains.
    Confirm a subsequent deployment uses no Google credentials and old
    services no longer receive traffic.
