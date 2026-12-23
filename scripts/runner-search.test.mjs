@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   discoverBoards,
+  searchAgents,
   searchListings,
   searchPrompt,
 } from "./runner-search.mjs";
@@ -143,4 +144,81 @@ test("refresh looks up saved IDs without broad discovery", async () => {
   );
   assert.deepEqual(result.listings, [hit]);
   assert.equal(result.stats[0].searches, 1);
+});
+
+test("Manila midnight advances the query and date instructions", () => {
+  const prompt = searchPrompt({
+    ...criteria,
+    scannedAt: "2026-12-23T16:00:00Z",
+  });
+  assert.match(prompt, /posted on 2026-12-24/);
+  assert.match(prompt, /after:2026-12-23/);
+  assert.doesNotMatch(prompt, /Include older/);
+});
+
+test("Claude and Antigravity require search activity and a final result", () => {
+  const structured_output = {
+    listings: [{ url, title: "Developer", snippet: "Posted: 2026-12-24" }],
+  };
+  for (const [provider, events] of [
+    [
+      "claude",
+      [
+        {
+          type: "assistant",
+          message: {
+            content: [{ type: "tool_use", name: "WebSearch", id: "x" }],
+          },
+        },
+        {
+          type: "user",
+          message: { content: [{ type: "tool_result", tool_use_id: "x" }] },
+        },
+        { type: "result", structured_output },
+      ],
+    ],
+    [
+      "agy",
+      [
+        {
+          event: "step_update",
+          step_update: {
+            state: "DONE",
+            step_type: "tool",
+            tool_name: "search_web",
+          },
+        },
+        { event: "result", result: { status: "SUCCESS", structured_output } },
+      ],
+    ],
+  ]) {
+    const log = events.map((e) => JSON.stringify(e)).join("\n");
+    assert.equal(searchListings(log, undefined, provider).results[0].url, url);
+    assert.throws(() =>
+      searchListings(JSON.stringify(events.at(-1)), undefined, provider),
+    );
+  }
+});
+
+test("combine duplicate IDs across agents and isolate one agent failing", async () => {
+  const result = await searchAgents(
+    criteria,
+    ["codex", "claude", "agy"],
+    async (provider, input) => {
+      if (provider === "codex") throw new Error("offline");
+      if (input.targets) return batch();
+      return batch(
+        provider === "agy"
+          ? {
+              url: url + "?source=other",
+              content: "Title: Developer\nPosted: 2026-12-24",
+            }
+          : { ...hit },
+      );
+    },
+    new AbortController().signal,
+  );
+  assert.equal(result.listings.length, 1);
+  assert.match(result.listings[0].content, /Posted: 2026-12-24/);
+  assert.deepEqual(result.stats[0].failedProviders, ["codex"]);
 });

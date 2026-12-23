@@ -6,6 +6,9 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
+  lstat,
+  open,
   rename,
   rm,
   writeFile,
@@ -14,7 +17,7 @@ import { constants } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import {
-  discoverBoards,
+  searchAgents,
   searchListings,
   searchPrompt,
   searchSchema,
@@ -57,33 +60,6 @@ const schema = JSON.stringify({
 async function executables() {
   const tools = new Map();
   for (const name of names) {
-    // Antigravity inherits permissions from its user profile even in a blank directory.
-    if (name === "agy") {
-      const file = join(
-        homedir(),
-        ".gemini",
-        "antigravity-cli",
-        "settings.json",
-      );
-      const settings = await readFile(file, "utf8")
-        .then(JSON.parse)
-        .catch(() => ({}));
-      const deny = settings.permissions?.deny;
-      if (
-        !Array.isArray(deny) ||
-        ![
-          "command",
-          "unsandboxed",
-          "read_file",
-          "write_file",
-          "read_url",
-          "execute_url",
-          "mcp",
-        ].every((action) => deny.includes(action + "(*)"))
-      ) {
-        continue;
-      }
-    }
     for (const folder of (process.env.PATH ?? "")
       .split(delimiter)
       .filter(Boolean)) {
@@ -179,23 +155,45 @@ async function invoke(
       ],
       claude: [
         "-p",
+        "--safe-mode",
+        "--permission-mode",
+        "dontAsk",
         "--tools",
-        "",
+        search ? "WebSearch" : "",
+        ...(search ? ["--allowedTools", "WebSearch", "--verbose"] : []),
         "--strict-mcp-config",
         "--no-session-persistence",
         "--output-format",
-        "json",
+        search ? "stream-json" : "json",
         "--json-schema",
-        schema,
+        search ? searchSchema : schema,
       ],
       agy: [
         "--mode",
-        "default",
+        "plan",
         "--sandbox",
+        "--disable-slash-commands",
+        "--settings",
+        JSON.stringify({
+          permissions: {
+            allow: [],
+            ask: [],
+            deny: [
+              "command(*)",
+              "unsandboxed(*)",
+              "read_file(*)",
+              "write_file(*)",
+              "read_url(*)",
+              "execute_url(*)",
+              "download_url(*)",
+              "mcp(*)",
+            ],
+          },
+        }),
         "--output-format",
-        "json",
+        search ? "stream-json" : "json",
         "--json-schema",
-        schema,
+        search ? searchSchema : schema,
         "-p",
         prompt,
       ],
@@ -226,8 +224,8 @@ async function invoke(
           cwd,
           signal,
           env,
-          timeout: search ? 150_000 : cliTimeout,
-          maxBuffer: 256_000,
+          timeout: search ? 85_000 : cliTimeout,
+          maxBuffer: search ? 2_000_000 : 256_000,
         },
         (error, result) =>
           error ? reject(new Error("CLI extraction failed")) : resolve(result),
@@ -236,12 +234,55 @@ async function invoke(
       child.stdin.end(provider === "agy" ? undefined : prompt);
     });
     if (search)
-      return searchListings(stdout, JSON.parse(await readFile(answer, "utf8")));
+      return searchListings(
+        stdout,
+        provider === "codex"
+          ? JSON.parse(await readFile(answer, "utf8"))
+          : undefined,
+        provider,
+      );
     const result = JSON.parse(stdout);
     return provider === "codex" ? result : result.structured_output;
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
+}
+
+// Opt-in exports only. The server never supplies a file name or directory.
+async function readAlerts() {
+  const folder = join(directory, "job-alerts");
+  const dir = await lstat(folder).catch(() => null);
+  if (!dir?.isDirectory()) return [];
+  const entries = await readdir(folder, { withFileTypes: true }).catch(
+    () => [],
+  );
+  const alerts = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !/\.html?$/i.test(entry.name)) continue;
+    const file = await open(
+      join(folder, entry.name),
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    ).catch(() => null);
+    if (!file) continue;
+    try {
+      const info = await file.stat();
+      if (
+        !info.isFile() ||
+        info.nlink !== 1 ||
+        info.size > 180_000 ||
+        info.mtimeMs < Date.now() - 86400000
+      )
+        continue;
+      const html = await file.readFile("utf8");
+      if (html.trim() && html.length <= 180_000) alerts.push(html);
+      if (alerts.length === 5) break;
+    } catch {
+      // An export being replaced must not discard completed agent searches.
+    } finally {
+      await file.close();
+    }
+  }
+  return alerts;
 }
 
 async function run(task, token, tools) {
@@ -250,7 +291,7 @@ async function run(task, token, tools) {
   if (
     !tools.has(provider) ||
     (task.kind === "web-search"
-      ? provider !== "codex"
+      ? !names.includes(provider)
       : task.kind !== "listing-facts" ||
         !Array.isArray(documents) ||
         documents.length > 40) ||
@@ -279,19 +320,27 @@ async function run(task, token, tools) {
   }, 15_000);
   try {
     if (task.kind === "web-search") {
-      const result = await discoverBoards(
-        task.criteria,
-        (criteria) =>
-          invoke(
-            provider,
-            tools.get(provider),
-            criteria,
-            false,
-            controller.signal,
-            true,
-          ),
-        controller.signal,
+      const selected = [...new Set(task.providers ?? [provider])].filter(
+        (name) => tools.has(name),
       );
+      const result = selected.length
+        ? await searchAgents(
+            task.criteria,
+            selected,
+            (name, criteria) =>
+              invoke(
+                name,
+                tools.get(name),
+                criteria,
+                false,
+                controller.signal,
+                true,
+              ),
+            controller.signal,
+          )
+        : { listings: null, stats: [] };
+      if (task.providers) result.alertHtml = await readAlerts();
+      controller.signal.throwIfAborted();
       clearInterval(heartbeat);
       await request(path + "/discovery", { lease, ...result }, token);
       return;
@@ -369,7 +418,7 @@ async function poll(token) {
     try {
       const task = await request(
         "/leases",
-        { providers, webSearch: tools.has("codex") },
+        { providers, webSearch: true },
         token,
       );
       if (task) await run(task, token, tools);
