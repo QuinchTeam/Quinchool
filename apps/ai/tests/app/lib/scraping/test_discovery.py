@@ -2,12 +2,30 @@ from datetime import UTC, datetime
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
+from app.lib.jobs_scraper.rules import matches_role
 from app.lib.scraping.discovery import normalize_job_url, prepare_documents
 from app.modules.jobs_scraper.schemas import DEFAULT_JOB_SCRAPER_CONFIG, ScanRequest
 from app.modules.jobs_scraper.service import scan_jobs
 
 
 class DiscoveryTest(IsolatedAsyncioTestCase):
+    def test_common_role_spellings_and_partial_search_errors(self):
+        self.assertTrue(
+            matches_role("Mid Full-Stack Developer", "Full Stack Developer")
+        )
+        self.assertTrue(matches_role("Fullstack Engineer", "Full Stack Engineer"))
+        self.assertFalse(matches_role("Full Stack Designer", "Full Stack Engineer"))
+        prepared = prepare_documents(
+            ScanRequest(
+                config=DEFAULT_JOB_SCRAPER_CONFIG,
+                discovery="codex",
+                failed_sources=["LinkedIn"],
+            )
+        )
+        messages = {i.source: i.message for i in prepared.source_issues}
+        self.assertIn("failed", messages["LinkedIn"])
+        self.assertIn("No individual", messages["JobStreet"])
+
     def test_only_individual_jobs_on_the_selected_board(self):
         for url in (
             "https://onlinejobs.ph.example.com/jobseekers/job/developer-123",
