@@ -259,6 +259,29 @@ export interface ScanStatus {
   stepCount: number | null;
 }
 
+// Search work consumes subscription allowance. An expired search belongs to
+// its original runner and must never be silently claimed a second time.
+export function scanExpiry(
+  scan: {
+    scanDeadline: Date | null;
+    scanLeaseUntil: Date | null;
+    scanStep: string | null;
+    scanLeaseId: string | null;
+  },
+  now: Date,
+) {
+  if (scan.scanDeadline && scan.scanDeadline <= now)
+    return "The scan reached its ten-minute limit. Try again.";
+  if (
+    scan.scanStep === "SEARCHING" &&
+    scan.scanLeaseId &&
+    scan.scanLeaseUntil &&
+    scan.scanLeaseUntil <= now
+  )
+    return "The paired computer did not renew the search in time. Check the runner and retry.";
+  return null;
+}
+
 // Use the source's job ID, falling back to the lowercase URL path.
 export function getSourceJobId(
   url: string,

@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   NotFoundException,
   Param,
@@ -41,6 +42,12 @@ export class JobsScraperController {
   @Get()
   getState(@UserId() userId: string): Promise<JobScraperState> {
     return this.repository.getState(userId);
+  }
+
+  @Get("status")
+  @Header("Cache-Control", "private, no-store")
+  getScanStatus(@UserId() userId: string) {
+    return this.repository.getScanStatus(userId);
   }
 
   @Put("config")

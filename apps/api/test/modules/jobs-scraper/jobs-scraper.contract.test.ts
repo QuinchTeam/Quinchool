@@ -9,6 +9,7 @@ import {
   jobScraperConfigSchema,
   mapScanFailure,
   scanRequestSchema,
+  scanExpiry,
   scanOptionsSchema,
 } from "../../../src/modules/jobs-scraper/jobs-scraper.contract";
 
@@ -167,5 +168,23 @@ test("refresh can only use server-selected job targets through Codex", () => {
       refresh: true,
     }).success,
     false,
+  );
+});
+
+test("lost search leases expire once and hosted work keeps its deadline", () => {
+  const now = new Date("2026-12-24T01:00:00Z");
+  const scan = {
+    scanStep: "SEARCHING",
+    scanLeaseId: "runner",
+    scanLeaseUntil: now,
+    scanDeadline: new Date(now.getTime() + 60000),
+  };
+  assert.match(scanExpiry(scan, now) ?? "", /paired computer/);
+  assert.equal(scanExpiry({ ...scan, scanLeaseUntil: null }, now), null);
+  assert.equal(scanExpiry({ ...scan, scanStep: "READING" }, now), null);
+  assert.equal(scanExpiry({ ...scan, scanStep: "ANALYZING" }, now), null);
+  assert.match(
+    scanExpiry({ ...scan, scanDeadline: now }, now) ?? "",
+    /ten-minute/,
   );
 });

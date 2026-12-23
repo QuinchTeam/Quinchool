@@ -1,5 +1,6 @@
 import { Injectable, UnprocessableEntityException } from "@nestjs/common";
 
+import { domainLog } from "@quinchool/observability/server";
 import { PrismaService } from "../../core/database/prisma/prisma.service";
 import { Prisma } from "../../generated/prisma/client";
 import {
@@ -18,6 +19,7 @@ import {
   type ScanStatus,
   type ScanOptions,
   scanRequestSchema,
+  scanExpiry,
 } from "./jobs-scraper.contract";
 
 export const clearScan = {
@@ -99,25 +101,58 @@ export class JobsScraperRepository {
     return toJobScraperConfig(saved);
   }
 
+  // Poll just the active scan. The browser reloads jobs and counts after it finishes.
+  async getScanStatus(userId: string): Promise<ScanStatus> {
+    const row = await this.prisma.jobScraperConfig.findUnique({
+      where: { userId },
+      select: {
+        activeScanId: true,
+        scanError: true,
+        scanStartedAt: true,
+        scanDeadline: true,
+        scanLeaseUntil: true,
+        scanLeaseId: true,
+        scanStatus: true,
+        scanStep: true,
+        scanStepCount: true,
+      },
+    });
+    if (!row || (row.activeScanId && scanExpiry(row, new Date())))
+      return (await this.getState(userId)).scan;
+    return { ...toScanStatus(row), id: row.activeScanId };
+  }
+
   async getState(userId: string): Promise<JobScraperState> {
     let config = await this.upsertConfigRow(userId);
-    if (
-      config.scanDeadline &&
-      config.scanDeadline <= new Date() &&
-      config.activeScanId
-    ) {
-      await this.prisma.jobScraperConfig.updateMany({
+    const now = new Date();
+    const expiry = scanExpiry(config, now);
+    if (expiry && config.activeScanId) {
+      const deadline = config.scanDeadline && config.scanDeadline <= now;
+      const expired = await this.prisma.jobScraperConfig.updateMany({
         where: {
           userId,
           activeScanId: config.activeScanId,
-          scanDeadline: { lte: new Date() },
+          scanStatus: "RUNNING",
+          ...(deadline
+            ? { scanDeadline: { lte: now } }
+            : {
+                scanStep: "SEARCHING",
+                scanLeaseId: config.scanLeaseId,
+                scanLeaseUntil: { lte: now },
+              }),
         },
         data: {
           ...clearScan,
           scanStatus: "FAILED",
-          scanError: "The scan timed out. Try again.",
+          scanError: expiry,
         },
       });
+      if (expired.count)
+        domainLog("warn", "jobs-scraper.expired", {
+          domain: "jobs-scraper",
+          scanId: config.activeScanId,
+          errorType: deadline ? "ScanDeadline" : "SearchLeaseExpired",
+        });
       config = await this.upsertConfigRow(userId);
     }
     const fresh = { userId, ...todaysJobs(new Date()) };
@@ -259,7 +294,7 @@ export class JobsScraperRepository {
       data: {
         scanLeaseId: lease,
         scanLeaseUntil: new Date(now.getTime() + 330_000),
-        scanStep: "SEARCHING",
+        scanStep: "READING",
       },
       select: { userId: true, scanRequest: true },
     });
@@ -304,7 +339,11 @@ export class JobsScraperRepository {
   ) {
     const updated = await this.prisma.jobScraperConfig.updateMany({
       where: activeLease(userId, scanId, lease),
-      data: { scanStep: step, scanStepCount: count },
+      // Discovery already finished when the hosted consumer starts reading inputs.
+      data: {
+        scanStep: step === "SEARCHING" ? "READING" : step,
+        scanStepCount: count,
+      },
     });
     if (!updated.count) throw new Error("Scan cancelled or expired");
   }

@@ -19,7 +19,7 @@ export async function bootstrap(local = false) {
   if (local) app.enableShutdownHooks();
 
   // Browser requests authenticate with cross-origin session cookies.
-  app.enableCors({ credentials: true, origin: env.WEB_ORIGIN });
+  app.enableCors({ credentials: true, origin: env.WEB_ORIGIN, maxAge: 600 });
 
   if (local) app.use(requestTelemetry);
   app.use("/api/auth", toNodeHandler(createAuth(app.get(PrismaService))));

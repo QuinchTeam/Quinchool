@@ -134,7 +134,10 @@ export class RunnerService {
         scanDeadline: { gt: now },
         scanPrepared: { not: Prisma.DbNull },
         ...(webSearch ? {} : { scanStep: "ANALYZING" }),
-        OR: [{ scanLeaseUntil: null }, { scanLeaseUntil: { lte: now } }],
+        OR: [
+          { scanLeaseUntil: null },
+          { scanStep: "ANALYZING", scanLeaseUntil: { lte: now } },
+        ],
         AND: [
           {
             OR: providers.map((provider) => ({
@@ -160,6 +163,11 @@ export class RunnerService {
       deadline: row.scanDeadline,
     };
     if (row.scanStep === "SEARCHING") {
+      domainLog("info", "jobs-scraper.search.claimed", {
+        domain: "jobs-scraper",
+        scanId: row.activeScanId ?? "unknown",
+        providerCount: request.providers?.length ?? 1,
+      });
       const { sources } = request.config;
       return {
         ...task,
