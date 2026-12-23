@@ -1,0 +1,43 @@
+{
+  "scope": "quinchool",
+  "services": {
+    "api": "quinchool-api",
+    "ai": "quinchool-ai",
+    "web": "quinchool-web",
+    "browser": "quinchool-web-browser"
+  },
+  "domains": [
+    "application",
+    "auth",
+    "profile",
+    "dashboard",
+    "career-profile",
+    "resume-builder",
+    "chatbot",
+    "finance-tracker",
+    "jobs-scraper",
+    "node-based-builder",
+    "text-generation",
+    "prompt-enhancer",
+    "tools",
+    "ai"
+  ],
+  "aliases": {
+    "resume": "resume-builder",
+    "resume-layout": "resume-builder",
+    "build-resume": "resume-builder",
+    "node-based-flow": "node-based-builder"
+  },
+  "events": {
+    "success": "request.completed",
+    "rejected": "request.rejected",
+    "cancelled": "request.cancelled",
+    "failure": "request.failed"
+  },
+  "metrics": {
+    "requests": "quinchool.requests",
+    "duration": "quinchool.request.duration",
+    "unit": "s",
+    "buckets": [0.05, 0.1, 0.25, 0.5, 1, 5, 15, 60, 300]
+  }
+}
