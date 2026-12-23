@@ -14,10 +14,14 @@ interface Device {
 
 const key = ["jobs-scraper", "runners"] as const;
 
-async function runners<T>(path: string, method: string) {
+async function runners<T>(path: string, method: string, body?: object) {
   const response = await apiFetch(apiUrl("/jobs-scraper/runners" + path), {
     ...withCredentials,
     method,
+    ...(body && {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
     cache: "no-store",
   });
   return readApiData<T>(response, "Could not reach the runner service.");
@@ -30,15 +34,19 @@ export function useRunners() {
     queryFn: () => runners<Device[]>("", "GET"),
     refetchInterval: 10_000,
   });
-  const pair = useMutation({
-    mutationFn: () =>
-      runners<{ code: string; expiresAt: string }>("/pairings", "POST"),
-    gcTime: 0,
-  });
   const revoke = useMutation({
     mutationFn: (id: string) =>
       runners<void>("/" + encodeURIComponent(id), "DELETE"),
     onSuccess: () => client.invalidateQueries({ queryKey: key }),
   });
-  return { devices, pair, revoke };
+  return { devices, revoke };
+}
+
+export function useApproveRunner() {
+  return useMutation({
+    mutationFn: (challenge: string) =>
+      runners<void>("/pairings", "POST", { challenge }),
+    retry: false,
+    gcTime: 0,
+  });
 }

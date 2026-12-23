@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlass";
+import { useEffect } from "react";
 import { useForm, useFormContext, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -152,8 +153,9 @@ export function ScanOptionsForm() {
 }
 
 function RunnerOptions() {
-  const { control } = useFormContext<ScanOptions>();
-  const { devices, pair, revoke } = useRunners();
+  const { control, setValue } = useFormContext<ScanOptions>();
+  const selected = useWatch({ control, name: "runner" });
+  const { devices, revoke } = useRunners();
   const options: Record<string, string> = Object.fromEntries(
     (devices.data ?? []).flatMap((device) =>
       device.online
@@ -167,7 +169,12 @@ function RunnerOptions() {
         : [],
     ),
   );
-  const error = devices.error ?? pair.error ?? revoke.error;
+  const available = Object.keys(options).length > 0;
+  const missing = Boolean(selected && !options[selected] && devices.isSuccess);
+  useEffect(() => {
+    if (missing) setValue("runner", "");
+  }, [missing, setValue]);
+  const error = devices.error ?? revoke.error;
   return (
     <>
       <FormField
@@ -177,13 +184,22 @@ function RunnerOptions() {
           <FormItem>
             <FormLabel>Device and provider</FormLabel>
             <Select
+              disabled={!available}
               items={options}
               value={options[field.value] ? field.value : null}
               onValueChange={(value) => field.onChange(value ?? "")}
             >
               <FormControl>
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Choose a runner" />
+                  <SelectValue
+                    placeholder={
+                      available
+                        ? "Choose a runner"
+                        : devices.isPending
+                          ? "Checking devices…"
+                          : "No runners online"
+                    }
+                  />
                 </SelectTrigger>
               </FormControl>
               <SelectContent>
@@ -199,8 +215,9 @@ function RunnerOptions() {
         )}
       />
       <p className="text-sm text-muted-foreground">
-        The selected CLI receives the listing text. Keep the runner open on your
-        computer.
+        {available
+          ? "The selected CLI receives the listing text. Keep your computer awake during scans."
+          : "Connect this computer to use a local CLI. The runner must be installed and running."}
       </p>
       {devices.data?.map((device) => (
         <div key={device.id} className="grid gap-2 text-sm">
@@ -210,7 +227,7 @@ function RunnerOptions() {
           <span>
             {device.lastSeenAt
               ? "Last seen " + new Date(device.lastSeenAt).toLocaleString()
-              : "Start pnpm runner on this device."}
+              : "Waiting for this device to come online."}
           </span>
           <Button
             type="button"
@@ -226,17 +243,17 @@ function RunnerOptions() {
         type="button"
         size="sm"
         variant="outline"
-        onClick={() => pair.mutate()}
+        nativeButton={false}
+        render={
+          <a
+            href="/jobs-scraper/connect#start"
+            target="_blank"
+            rel="noopener noreferrer"
+          />
+        }
       >
-        Create pairing code
+        Connect device
       </Button>
-      {pair.data ? (
-        <div className="grid gap-2 text-sm">
-          Run pnpm runner pair on your computer. Enter this code before{" "}
-          {new Date(pair.data.expiresAt).toLocaleTimeString()}.
-          <code className="break-all select-all">{pair.data.code}</code>
-        </div>
-      ) : null}
       {error ? <p role="alert">{error.message}</p> : null}
     </>
   );

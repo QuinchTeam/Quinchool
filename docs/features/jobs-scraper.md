@@ -53,19 +53,34 @@ sites are outside this release.
 1. Install and sign in to an official CLI on the computer that should receive
    the work. Use a personal account whose terms allow this workflow. The
    runner discovers `codex`, `claude` and `agy` on PATH at startup.
-2. On the scraper page select **Local agent** and **Create pairing code**.
-   From the repo root run `pnpm runner pair`. Paste the one-use code at the
-   prompt within five minutes. The code grants device access. Keep it private.
-3. Start `pnpm runner` and leave it running. Select the online device and CLI.
-   Select **Scan jobs**. The device needs outbound HTTPS only.
-4. **Cancel scan** invalidates the current lease. **Revoke device** invalidates
-   its token and active scan. Pair again to reconnect a revoked device.
+2. On Linux with systemd, run `pnpm runner:install` once from the repo
+   root. The user service starts now and at login. Rerun the installer to
+   update it after changing Node versions or runner code. Other systems
+   can run `pnpm runner` in the foreground.
+3. In **Jobs Scraper**, select **Local agent** and **Connect device** on
+   that computer. Check the account, computer name and CLI list in the new
+   tab and select **Approve connection** within five minutes.
+4. Return to the original tab. Select the online computer and provider
+   after the next refresh (up to ten seconds), then choose **Scan jobs**.
+   The provider uses its own local sign-in. Pairing grants no board access.
+5. **Cancel scan** ends the active lease. **Revoke device** disconnects the
+   device and cancels its active scan. The runner removes the credential
+   on the next rejected poll. To stop automatic startup on Linux, run
+   `systemctl --user disable --now quinchool-runner.service`.
 
-The default API is `https://api.quinchool.quinchy.dev`. For local development
-set `QUINCHOOL_API_URL=http://localhost:3001` for both commands. Pairing
-stores a device token bound to that origin in `~/.quinchool/device.json`.
-Pairing again replaces that file. Revoke the old device in the UI first.
-Only a token hash is stored server-side. CLI sign-in data stays local.
+The runner accepts browser navigation only on `127.0.0.1:43821`. A
+connection refusal there means the local service is unavailable. Check
+`systemctl --user status quinchool-runner.service`. Only the tab that
+started the connection can approve it. The runner keeps the random
+verifier in memory and sends it to the API after approval. The browser
+sees only a hash. The API stores a hash of the device token and the runner
+stores its credential in `~/.quinchool/device.json` with mode `0600`.
+
+The default API is `https://api.quinchool.quinchy.dev`. For foreground
+development, set `QUINCHOOL_API_URL=http://localhost:3001` and
+`QUINCHOOL_WEB_URL=http://localhost:3000`. Use a separate home directory
+for local credentials and stop the installed service before starting a
+foreground runner on the same port.
 
 The runner invokes fixed executable arguments in a temporary directory.
 Codex runs read-only with shell and search disabled. Claude runs with tools
