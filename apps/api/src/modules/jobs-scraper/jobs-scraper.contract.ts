@@ -72,6 +72,8 @@ export type JobScraperConfig = z.infer<typeof jobScraperConfigSchema>;
 export const runnerProvider = z.enum(["codex", "claude", "agy"]);
 
 const options = z.object({
+  discovery: z.enum(["listing", "codex", "google"]).default("listing"),
+  searchText: z.string().trim().max(60_000).optional(),
   mode: z.enum(["rule-based", "llm-based", "agentic"]).default("rule-based"),
   fallback: z.boolean().default(false),
   deviceId: z.uuid().optional(),
@@ -87,7 +89,12 @@ const options = z.object({
     .default([]),
 });
 
-export const scanOptionsSchema = options.prefault({});
+export const scanOptionsSchema = options.prefault({}).refine((input) => {
+  if (input.discovery === "listing")
+    return input.listings.length > 0 && !input.searchText;
+  if (input.listings.length) return false;
+  return input.discovery === "google" ? !!input.searchText : !input.searchText;
+}, "Choose a search method or paste a listing.");
 
 export type ScanOptions = z.output<typeof scanOptionsSchema>;
 
@@ -121,6 +128,7 @@ export interface ScannedJob {
 }
 
 export interface ScanResult {
+  searchResults?: boolean;
   documentCount: number;
   jobs: ScannedJob[];
   scanId: string;

@@ -200,11 +200,18 @@ export class JobsScraperRepository {
         activeScanId: scanId,
         scanDeadline: new Date(started.getTime() + SCAN_TIMEOUT_MS),
         scanRequest: request,
-        scanDeviceId: options.mode === "agentic" ? options.deviceId : null,
+        scanDeviceId:
+          options.mode === "agentic" || options.discovery === "codex"
+            ? options.deviceId
+            : null,
+        scanPrepared:
+          options.discovery === "codex"
+            ? { kind: "web-search" }
+            : Prisma.DbNull,
         scanStatus: "RUNNING",
         scanStartedAt: started,
         scanError: null,
-        scanStep: null,
+        scanStep: options.discovery === "codex" ? "SEARCHING" : null,
         scanStepCount: null,
       },
     });
@@ -327,6 +334,7 @@ export class JobsScraperRepository {
     sourceIssues: JobSourceIssue[],
     lease: string,
     deviceId?: string,
+    isSearchResult = false,
   ): Promise<boolean> {
     return this.prisma.$transaction(
       async (transaction) => {
@@ -349,9 +357,10 @@ export class JobsScraperRepository {
                 sourceJobId,
               },
             },
-            select: { isManualClassification: true },
+            select: { isManualClassification: true, isSearchResult: true },
           });
           const commonData = {
+            isSearchResult,
             url: job.url,
             title: job.title,
             company: job.company,
@@ -390,9 +399,13 @@ export class JobsScraperRepository {
               firstSeenAt: scannedAt,
               firstSeenScanId: scanId,
             },
-            update: existing?.isManualClassification
-              ? commonData
-              : { ...commonData, classification: job.classification },
+            // Only a full listing may replace a full listing.
+            update:
+              isSearchResult && existing && !existing.isSearchResult
+                ? { lastSeenAt: scannedAt, lastSeenScanId: scanId }
+                : existing?.isManualClassification
+                  ? commonData
+                  : { ...commonData, classification: job.classification },
           });
         }
 

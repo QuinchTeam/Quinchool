@@ -19,7 +19,22 @@ import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
 import { runnerProvider } from "./jobs-scraper.contract";
 import { RunnerService } from "./runner.service";
 
-const poll = z.object({ providers: z.array(runnerProvider).min(1).max(3) });
+const poll = z.object({
+  providers: z.array(runnerProvider).min(1).max(3),
+  webSearch: z.boolean().default(false),
+});
+const discovery = z.object({
+  lease: z.uuid(),
+  listings: z
+    .array(
+      z.object({
+        url: z.url({ protocol: /^https$/ }).max(2048),
+        content: z.string().trim().min(1).max(4000),
+      }),
+    )
+    .max(30)
+    .nullable(),
+});
 const proof = z.string().regex(/^[0-9a-f]{64}$/);
 const approval = z.object({ challenge: proof });
 const pairing = poll.extend({
@@ -79,7 +94,7 @@ export class RunnerController {
     @Headers("authorization") header: string,
     @Body(new ZodValidationPipe(poll)) input: z.infer<typeof poll>,
   ) {
-    return this.runners.claim(header, input.providers);
+    return this.runners.claim(header, input.providers, input.webSearch);
   }
 
   @Patch("leases/:id")
@@ -89,6 +104,16 @@ export class RunnerController {
     @Body(new ZodValidationPipe(progress)) input: z.infer<typeof progress>,
   ) {
     return this.runners.renew(header, id, input.lease, input.completed);
+  }
+
+  @Post("leases/:id/discovery")
+  @HttpCode(200)
+  discover(
+    @Headers("authorization") header: string,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(discovery)) input: z.infer<typeof discovery>,
+  ) {
+    return this.runners.discover(header, id, input.lease, input.listings);
   }
 
   @Post("leases/:id/results")

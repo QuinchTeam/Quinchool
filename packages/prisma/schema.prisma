@@ -405,6 +405,7 @@ model ScrapedJob {
   level                  String
   classification         String
   isManualClassification Boolean   @default(false)
+  isSearchResult         Boolean   @default(false)
   postedDate             DateTime? @db.Date
   postedAt               DateTime? @db.Timestamptz(3)
   postedText             String?

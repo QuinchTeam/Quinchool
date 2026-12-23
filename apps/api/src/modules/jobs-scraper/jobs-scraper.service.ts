@@ -38,6 +38,10 @@ export class JobsScraperService {
     const scanId = randomUUID();
     if (!(await this.repository.startScan(userId, scanId, config, options)))
       return;
+    if (options.discovery !== "codex") await this.enqueue(userId, scanId);
+  }
+
+  async enqueue(userId: string, scanId: string) {
     if (!queue) {
       if (process.env.QUINCHOOL_WORKER === "1") {
         recordFailure(new Error("Scan queue unavailable"));
@@ -135,6 +139,7 @@ export class JobsScraperService {
       result.sourceIssues ?? [],
       lease,
       deviceId,
+      result.searchResults,
     );
   }
 

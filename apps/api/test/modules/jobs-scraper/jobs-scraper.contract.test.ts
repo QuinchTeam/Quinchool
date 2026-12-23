@@ -8,6 +8,7 @@ import {
   jobScraperConfigSchema,
   mapScanFailure,
   scanRequestSchema,
+  scanOptionsSchema,
 } from "../../../src/modules/jobs-scraper/jobs-scraper.contract";
 
 const validConfig = {
@@ -122,4 +123,36 @@ test("falls back to 502 when the AI service answers with a non-HTTP status", () 
 
   assert.equal(failure.status, 502);
   assert.match(failure.message, /The AI service returned 0/);
+});
+
+test("discovery inputs stay separate from pasted full listings", () => {
+  const listings = [
+    { url: "https://ph.jobstreet.com/job/123", content: "Engineer" },
+  ];
+  assert.equal(scanOptionsSchema.safeParse({}).success, false);
+  assert.equal(scanOptionsSchema.safeParse({ listings }).success, true);
+  assert.equal(
+    scanOptionsSchema.safeParse({ discovery: "codex", listings }).success,
+    false,
+  );
+  assert.equal(
+    scanOptionsSchema.safeParse({ discovery: "google", searchText: "   " })
+      .success,
+    false,
+  );
+  assert.equal(
+    scanOptionsSchema.safeParse({
+      discovery: "google",
+      searchText: "https://ph.jobstreet.com/job/123 Engineer",
+    }).success,
+    true,
+  );
+  assert.equal(
+    scanRequestSchema.safeParse({
+      config: validConfig,
+      discovery: "codex",
+      listings,
+    }).success,
+    true,
+  );
 });

@@ -76,7 +76,12 @@ export class RunnerService {
           id: options.deviceId,
           lastSeenAt: { gt: onlineSince() },
           tokenHash: { not: null },
-          providers: { has: options.provider },
+          providers: {
+            hasEvery:
+              options.discovery === "codex"
+                ? ["codex", options.provider]
+                : [options.provider],
+          },
         },
       }))
     ) {
@@ -112,7 +117,7 @@ export class RunnerService {
     return device;
   }
 
-  async claim(header: string, providers: string[]) {
+  async claim(header: string, providers: string[], webSearch: boolean) {
     const { id, userId } = await this.authenticate(header, providers);
     const now = new Date();
     const lease = randomUUID();
@@ -123,6 +128,9 @@ export class RunnerService {
         scanStatus: "RUNNING",
         scanDeadline: { gt: now },
         scanPrepared: { not: Prisma.DbNull },
+        ...(webSearch && providers.includes("codex")
+          ? {}
+          : { scanStep: "ANALYZING" }),
         OR: [{ scanLeaseUntil: null }, { scanLeaseUntil: { lte: now } }],
         AND: [
           {
@@ -138,16 +146,45 @@ export class RunnerService {
         scanPrepared: true,
         scanDeadline: true,
         activeScanId: true,
+        scanStep: true,
       },
     });
     if (!row) return null;
     const request = scanRequestSchema.parse(row.scanRequest);
-    return {
-      kind: "listing-facts",
+    const task = {
       scanId: row.activeScanId,
       lease,
-      provider: request.provider,
       deadline: row.scanDeadline,
+    };
+    if (row.scanStep === "SEARCHING") {
+      const {
+        roles,
+        sources,
+        timeRange,
+        customStartDate,
+        customEndDate,
+        philippinesWorkModes,
+        worldwideWorkModes,
+      } = request.config;
+      return {
+        ...task,
+        kind: "web-search",
+        provider: "codex",
+        criteria: {
+          roles,
+          sources,
+          timeRange,
+          customStartDate,
+          customEndDate,
+          philippinesWorkModes,
+          worldwideWorkModes,
+        },
+      };
+    }
+    return {
+      ...task,
+      kind: "listing-facts",
+      provider: request.provider,
       documents: (row.scanPrepared as { documents: unknown[] }).documents,
     };
   }
@@ -170,6 +207,52 @@ export class RunnerService {
     return { active: true };
   }
 
+  async discover(
+    header: string,
+    scanId: string,
+    lease: string,
+    listings: { url: string; content: string }[] | null,
+  ) {
+    const { id, userId } = await this.authenticate(header);
+    const where = {
+      ...activeLease(userId, scanId, lease),
+      scanDeviceId: id,
+      scanStep: "SEARCHING",
+      scanPrepared: { path: ["kind"], equals: "web-search" },
+    };
+    const row = await this.prisma.jobScraperConfig.findFirst({
+      where,
+      select: { scanRequest: true },
+    });
+    if (!row) throw new ConflictException("Inactive search lease.");
+    const request = scanRequestSchema.parse(row.scanRequest);
+    if (request.discovery !== "codex")
+      throw new ConflictException("Unexpected discovery result.");
+    // Release this lease before the queue claims the validated request.
+    const updated = await this.prisma.jobScraperConfig.updateMany({
+      where: { ...where, ...activeLease(userId, scanId, lease) },
+      data:
+        listings === null
+          ? {
+              ...clearScan,
+              scanStatus: "FAILED",
+              scanError:
+                "Codex search failed. Check your CLI sign-in and usage limits, or import Google results.",
+            }
+          : {
+              scanRequest: { ...request, listings },
+              scanPrepared: Prisma.DbNull,
+              scanLeaseId: null,
+              scanLeaseUntil: null,
+              scanStep: "READING",
+              scanStepCount: listings.length,
+            },
+    });
+    if (!updated.count) throw new ConflictException("Inactive search lease.");
+    if (listings !== null) await this.scans.enqueue(userId, scanId);
+    return { accepted: true };
+  }
+
   async submit(
     header: string,
     scanId: string,
@@ -178,7 +261,12 @@ export class RunnerService {
   ) {
     const { id, userId } = await this.authenticate(header);
     const row = await this.prisma.jobScraperConfig.findFirst({
-      where: { ...activeLease(userId, scanId, lease), scanDeviceId: id },
+      where: {
+        ...activeLease(userId, scanId, lease),
+        scanDeviceId: id,
+        scanStep: "ANALYZING",
+        scanPrepared: { not: Prisma.DbNull },
+      },
       select: { scanRequest: true, scanPrepared: true },
     });
     if (!row) throw new ConflictException("Inactive scan or lease.");
