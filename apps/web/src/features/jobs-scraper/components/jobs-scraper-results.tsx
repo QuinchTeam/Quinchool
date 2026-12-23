@@ -18,7 +18,7 @@ import {
 import type { ListFilters } from "@/features/jobs-scraper/lib/criteria";
 
 export function JobsScraperResults(props: ListFilters) {
-  const { error, isLoading, refetch, state } = useJobsScraper();
+  const { error, isLoading, refetch, state, reconnecting } = useJobsScraper();
   const { error: scanError, isScanning } = useScanStatus();
   const status = state?.scan.status;
   const previousStatus = useRef(status);
@@ -54,10 +54,18 @@ export function JobsScraperResults(props: ListFilters) {
   // Earlier results stay visible while a rescan runs or after one fails.
   const banner =
     isScanning && state ? (
-      <ScanProgressCard state={state} />
+      <>
+        {reconnecting ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Reconnecting… Showing the last known scan progress.
+          </p>
+        ) : null}
+        <ScanProgressCard state={state} />
+      </>
     ) : scanError ? (
       <ErrorState
         error={scanError}
+        failureTitle={status === "FAILED" ? "Scan stopped" : undefined}
         retry={() =>
           document
             .querySelector<HTMLFormElement>("#scan-options")
@@ -66,7 +74,7 @@ export function JobsScraperResults(props: ListFilters) {
       />
     ) : null;
 
-  if (isScanning && !state?.lastScannedAt) {
+  if (banner && !state?.jobs.some((job) => job.classification !== "REJECTED")) {
     return banner;
   }
   if (state?.lastScannedAt) {

@@ -10,30 +10,27 @@ import type {
   JobScraperState,
   SavedJob,
 } from "@/features/jobs-scraper/lib/types";
-import { untilManilaMidnight } from "../lib/date";
+import { getTodayInManila, untilManilaMidnight } from "../lib/date";
 import type { ScanOptions } from "@/features/jobs-scraper/validations/scan-options";
 import type { JobScraperConfig } from "@/features/jobs-scraper/validations/job-scraper-config";
-import { apiUrl, readApiData, withCredentials } from "@/lib/api";
+import { ApiError, apiUrl, readApiData, withCredentials } from "@/lib/api";
 import { apiFetch, observeOperation } from "@/lib/observability/operation";
 
 const JOBS_SCRAPER_KEY = ["jobs-scraper"] as const;
 const SCAN_KEY = [...JOBS_SCRAPER_KEY, "scan"] as const;
 
-async function requestJobsScraper(
+async function requestJobsScraper<T = JobScraperState>(
   path = "",
   init?: RequestInit,
-): Promise<JobScraperState> {
+): Promise<T> {
   return observeOperation("jobs-scraper.request", async () => {
     const response = await apiFetch(apiUrl(`/jobs-scraper${path}`), {
       ...withCredentials,
-      headers: { "Content-Type": "application/json" },
+      ...(init?.body && { headers: { "Content-Type": "application/json" } }),
       ...init,
     });
 
-    return readApiData<JobScraperState>(
-      response,
-      "Jobs scraper request failed.",
-    );
+    return readApiData<T>(response, "Jobs scraper request failed.");
   });
 }
 
@@ -41,13 +38,41 @@ export function useJobsScraper() {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: JOBS_SCRAPER_KEY,
-    queryFn: () => requestJobsScraper(),
+    staleTime: 2500,
+    queryFn: async ({ signal }) => {
+      const cached =
+        queryClient.getQueryData<JobScraperState>(JOBS_SCRAPER_KEY);
+      const options = {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+      };
+      if (
+        cached?.scan.status === "RUNNING" &&
+        cached.scan.startedAt &&
+        getTodayInManila(new Date(cached.scan.startedAt)) === getTodayInManila()
+      ) {
+        const scan = await requestJobsScraper<JobScraperState["scan"]>(
+          "/status",
+          options,
+        );
+        if (scan.status === "RUNNING" && scan.id === cached.scan.id)
+          return { ...cached, scan };
+      }
+      return requestJobsScraper<JobScraperState>("", options);
+    },
     // Scans run in the background on the API; poll until it finishes.
     refetchInterval: (current) =>
       current.state.data?.scan.status === "RUNNING"
         ? 3000
         : untilManilaMidnight(),
   });
+  async function replaceState(state: JobScraperState) {
+    // A late status response must not undo a successful cancellation or scan start.
+    await queryClient.cancelQueries({
+      queryKey: JOBS_SCRAPER_KEY,
+      exact: true,
+    });
+    queryClient.setQueryData(JOBS_SCRAPER_KEY, state);
+  }
   const scan = useMutation({
     mutationKey: SCAN_KEY,
     mutationFn: (options: ScanOptions) => {
@@ -61,14 +86,20 @@ export function useJobsScraper() {
         }),
       });
     },
-    onSuccess: (state) => queryClient.setQueryData(JOBS_SCRAPER_KEY, state),
+    onSuccess: replaceState,
+    // A lost POST response can still mean the server started this scan.
+    onError: () =>
+      queryClient.invalidateQueries({
+        queryKey: JOBS_SCRAPER_KEY,
+        exact: true,
+      }),
   });
   const cancel = useMutation({
     mutationFn: (scanId: string) =>
       requestJobsScraper("/scans/" + encodeURIComponent(scanId), {
         method: "DELETE",
       }),
-    onSuccess: (state) => queryClient.setQueryData(JOBS_SCRAPER_KEY, state),
+    onSuccess: replaceState,
   });
   const saveConfig = useMutation({
     mutationFn: (config: JobScraperConfig) =>
@@ -76,7 +107,7 @@ export function useJobsScraper() {
         method: "PUT",
         body: JSON.stringify(config),
       }),
-    onSuccess: (state) => queryClient.setQueryData(JOBS_SCRAPER_KEY, state),
+    onSuccess: replaceState,
   });
 
   const updateClassification = useMutation({
@@ -91,11 +122,20 @@ export function useJobsScraper() {
         method: "PATCH",
         body: JSON.stringify({ classification }),
       }),
-    onSuccess: (state) => queryClient.setQueryData(JOBS_SCRAPER_KEY, state),
+    onSuccess: replaceState,
   });
 
+  const reconnecting =
+    query.data?.scan.status === "RUNNING" &&
+    (query.isPaused ||
+      (query.isRefetchError &&
+        (!(query.error instanceof ApiError) ||
+          query.error.status >= 500 ||
+          query.error.status === 429 ||
+          query.error.status === 408)));
   return {
-    error: query.error,
+    reconnecting,
+    error: reconnecting ? null : query.error,
     isLoading: query.isLoading,
     refetch: query.refetch,
     saveConfig,
@@ -114,15 +154,21 @@ export function useScanStatus() {
   });
   const failedStart = useMutationState({
     filters: { mutationKey: SCAN_KEY },
-    select: (mutation) => mutation.state.error,
+    select: (mutation) => ({
+      error: mutation.state.error,
+      submittedAt: mutation.state.submittedAt,
+    }),
   }).at(-1);
 
   return {
     error:
-      failedStart ??
-      (state?.scan.status === "FAILED"
+      state?.scan.status === "FAILED"
         ? new Error(state.scan.error ?? "The job scan failed.")
-        : null),
+        : failedStart &&
+            (!state?.scan.startedAt ||
+              failedStart.submittedAt > Date.parse(state.scan.startedAt))
+          ? failedStart.error
+          : null,
     isScanning: starting.length > 0 || state?.scan.status === "RUNNING",
   };
 }

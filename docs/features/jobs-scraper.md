@@ -42,16 +42,14 @@ The runner launches fixed arguments in a temporary directory. Codex runs read-on
 
 `POST /jobs-scraper/scans` persists one active scan, preferences and deadline
 before returning 202. Automatic search first leases discovery to the selected computer. The API accepts the returned URLs and snippets only for that active lease, then releases it. Only the scan ID enters the queue. A consumer claims the
-scan once. Local Nest invokes the same consumer directly. Web polls the API
-every three seconds. Closing the browser does not cancel the job.
+scan once. Local Nest invokes the same consumer directly. Web polls the authenticated status endpoint every three seconds and reloads the list on completion. A missed refresh keeps the last known progress visible. Closing the browser does not cancel the job.
 
 For hosted scans the consumer reads FastAPI's NDJSON stream. For local
 agents the consumer prepares documents on AI and releases the
 hosted lease. The selected device polls for work, renews a 90-second lease
 every 15 seconds, and submits excerpts by document position. The API sends
 the original documents and proposed excerpts to FastAPI for verification.
-No AI request stays open while the CLI works. A disconnected device may
-reclaim an expired lease before the ten-minute scan deadline. Partial results
+No AI request stays open while the CLI works. The runner retries temporary heartbeat and submission failures under the same lease. An expired search stops on the next status read so it cannot silently spend subscription allowance again. A disconnected device can reclaim prepared listing extraction before the ten-minute deadline. Partial results
 can include per-board errors. A failed CLI login requires signing in locally.
 
 The API checks user, device, scan, deadline and lease before saving. Clearing

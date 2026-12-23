@@ -25,8 +25,10 @@ import { signOut } from "@/lib/auth-client";
 export function ErrorState({
   error,
   retry,
+  failureTitle,
 }: {
   error: Error;
+  failureTitle?: string;
   retry: () => void;
 }) {
   const client = useQueryClient();
@@ -53,12 +55,12 @@ export function ErrorState({
     }
   }
 
-  const offline = !(error instanceof ApiError);
+  const offline = !failureTitle && !(error instanceof ApiError);
   const title = expired
     ? "Session Expired"
     : offline
       ? "Can't Reach the Server"
-      : "Something Went Wrong";
+      : (failureTitle ?? "Something Went Wrong");
   const description = expired ? "Sign in again to continue." : error.message;
 
   return (
