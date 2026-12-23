@@ -7,9 +7,22 @@ from app.lib.scraping.crawl4ai import (
     browser_settings,
     build_search_urls,
     extract_job_urls,
+    is_blocked,
     normalize_job_url,
 )
 from app.modules.jobs_scraper.schemas import DEFAULT_JOB_SCRAPER_CONFIG
+
+
+class BoardAccessTest(TestCase):
+    def test_access_denials_and_rate_limits_stop_collection(self) -> None:
+        for status in (401, 403, 429):
+            with self.subTest(status=status):
+                result = CrawlResult(
+                    success=False,
+                    url="https://ph.jobstreet.com/job/123",
+                    status_code=status,
+                )
+                self.assertTrue(is_blocked(result))
 
 
 class OnlineJobsTest(TestCase):

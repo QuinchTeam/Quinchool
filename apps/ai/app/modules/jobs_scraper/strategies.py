@@ -73,7 +73,7 @@ def parse_listing(document: JobDocument, config: JobScraperConfig) -> ListingFac
         work_mode=_field(text, "work mode")
         or find_matching_criterion(text, ["Hybrid", "Onsite", "On-site", "Remote"])
         or "",
-        posted_text=_field(text, "posted|date posted|posted on indeed")
+        posted_text=_field(text, "posted|date posted")
         or (relative[0] if relative else ""),
     )
 
