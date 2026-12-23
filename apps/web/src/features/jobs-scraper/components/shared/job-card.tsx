@@ -16,6 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { JobMatchBadge } from "@/features/jobs-scraper/components/shared/job-match-badge";
 import { SourceLogo } from "@/features/jobs-scraper/components/shared/source-logo";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
 import { JOB_CLASSIFICATION_LABELS } from "@/features/jobs-scraper/lib/constants";
@@ -72,6 +73,7 @@ export function JobCard({
       <CardContent className="grid gap-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
+            {state ? <JobMatchBadge job={job} config={state.config} /> : null}
             {job.isNew ? <Badge>New</Badge> : null}
             {showClassification ? (
               <Badge

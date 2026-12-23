@@ -11,6 +11,16 @@ No dedicated search key or board login is required. LinkedIn, JobStreet and Onli
 
 Indexed excerpts can be stale or incomplete. Job IDs must match the same board before combining evidence. The card shows the employment type, technologies and work arrangement when available. Update dates are shown separately and never qualify as posting dates. Missing details remain unconfirmed. Loki records per-board counts for search, enrichment and failures without logging listing text.
 
+## Match percentage
+
+Tap the percentage on any saved or reviewed job to see how its details match your current criteria. Editing criteria updates the score immediately, including on older jobs. Each configured category carries equal weight.
+
+- A matching role, seniority and location with work mode each earn full credit for their category.
+- The stack earns the fraction of required technologies confirmed in the saved skills. Two of four earns half credit.
+- An excluded level or technology earns zero for that category. Unconfirmed details earn no points. With no criteria set the card shows 0% and prompts you to set criteria.
+
+The percentage measures confirmed fit. Scan eligibility also considers the source and posting window. Manual decisions and scan verdicts stay independent of the score.
+
 ## Extraction
 
 | Mode        | Execution                                                                                                      | External model access            |
