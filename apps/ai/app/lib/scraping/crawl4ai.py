@@ -1,19 +1,23 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import re
 import time
 from collections.abc import Sequence
+from contextlib import AsyncExitStack
 from datetime import datetime
 from typing import ClassVar
-from urllib.parse import parse_qs, quote, urlparse, urlunparse
+from urllib.parse import parse_qs, quote, urljoin, urlparse, urlunparse
+from urllib.robotparser import RobotFileParser
 
-import google.auth.transport.requests
-import google.oauth2.id_token
 import httpx
+from bs4 import BeautifulSoup
+from crawl4ai import AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfig
+from playwright.async_api import Error as PlaywrightError
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.config import get_settings
 from app.core.exceptions import Crawl4AiUnavailableError
 from app.core.logging import elapsed_ms, log_jobs_scraper
 from app.core.telemetry import domain_operation
@@ -38,14 +42,15 @@ from app.modules.jobs_scraper.schemas import (
 MAX_JOBS_PER_SOURCE = 10
 # Keep full tech stacks; shorter text limits caused false technology rejections.
 MAX_DOCUMENT_LENGTH = 30_000
-CRAWL_TIMEOUT_SECONDS = 180.0
+CRAWL_TIMEOUT_SECONDS = 90.0
+logger = logging.getLogger(__name__)
 
 BLOCKED_PATTERN = re.compile(
     r"additional verification required|just a moment|access denied|captcha",
     re.IGNORECASE,
 )
-LINKEDIN_PATH = re.compile(r"^/jobs/view/")
-JOBSTREET_PATH = re.compile(r"^/job/\d+")
+LINKEDIN_PATH = re.compile(r"^/jobs/view/(?:[^/]+-)?\d+/?$")
+JOBSTREET_PATH = re.compile(r"^/job/\d+/?$")
 ONLINEJOBS_PATH = re.compile(r"^/jobseekers/job/(?:[a-zA-Z0-9-]+-)?\d+/?$")
 INDEED_JOB_CARDS = 'window.mosaic.providerData["mosaic-provider-jobcards"]='
 
@@ -73,13 +78,6 @@ class CrawlResult(BaseModel):
     status_code: int | None = None
     success: bool
     url: str
-
-
-class CrawlResponse(BaseModel):
-    model_config: ClassVar[ConfigDict] = ConfigDict(extra="allow")
-
-    results: list[CrawlResult]
-    success: bool
 
 
 @domain_operation("jobs-scraper.collect-documents")
@@ -110,6 +108,13 @@ async def collect_job_documents(
             for result in search_results
             if get_job_source_from_url(result.url) == source
         ]
+        if any(is_blocked(result) for result in source_search_results):
+            source_issues.append(
+                JobSourceIssue(
+                    source=source, message="The source blocked automated access."
+                )
+            )
+            continue
         urls = extract_job_urls(source_search_results, source)[:MAX_JOBS_PER_SOURCE]
         detail_urls[source] = urls
 
@@ -117,11 +122,7 @@ async def collect_job_documents(
             source_issues.append(
                 JobSourceIssue(
                     source=source,
-                    message=(
-                        "The source blocked automated access."
-                        if any(is_blocked(result) for result in source_search_results)
-                        else "No current job links were available."
-                    ),
+                    message="No current job links were available.",
                 )
             )
 
@@ -153,12 +154,25 @@ async def collect_job_documents(
         source = get_job_source_from_url(result.url)
         content = read_markdown(result)
 
-        if not source or not result.success or is_blocked(result) or not content:
+        if (
+            not source
+            or source not in config.sources
+            or not result.success
+            or is_blocked(result)
+            or not content
+        ):
             continue
 
         url = normalize_job_url(result.url, source)
-        if not url or (source == "Indeed" and not is_indeed_listing(content, url)):
+        if (
+            not url
+            or url not in selected_detail_urls
+            or (source == "Indeed" and not is_indeed_listing(content, url))
+        ):
             continue
+
+        if structured := structured_listing(result.html or ""):
+            content = f"{structured}\n{content}"
 
         if source == "Indeed" and (
             posted := indeed_posted.get(get_source_job_id(url, source))
@@ -174,7 +188,17 @@ async def collect_job_documents(
         )
 
     for source in config.sources:
-        if detail_urls.get(source) and not any(
+        if any(
+            is_blocked(r)
+            for r in detail_results
+            if get_job_source_from_url(r.url) == source
+        ):
+            source_issues.append(
+                JobSourceIssue(
+                    source=source, message="The source blocked automated access."
+                )
+            )
+        elif detail_urls.get(source) and not any(
             document.source == source for document in documents
         ):
             source_issues.append(
@@ -217,7 +241,7 @@ def build_search_urls(config: JobScraperConfig) -> list[str]:
 
     for role in config.roles:
         encoded_role = quote(role, safe="")
-        slug = role.lower().replace(" ", "-")
+        slug = quote(role.lower().replace(" ", "-"), safe="")
 
         if "LinkedIn" in config.sources:
             if config.philippines_work_modes:
@@ -282,88 +306,210 @@ async def crawl_urls(urls: list[str]) -> list[CrawlResult]:
     if not urls:
         return []
 
-    onlinejobs_urls = [
-        url for url in urls if get_job_source_from_url(url) == "OnlineJobs.ph"
-    ]
-    if onlinejobs_urls and len(onlinejobs_urls) != len(urls):
-        other_urls = [url for url in urls if url not in onlinejobs_urls]
-        return await crawl_urls(other_urls) + await crawl_urls(onlinejobs_urls)
+    results: dict[str, CrawlResult] = {}
+    denied: set[JobSource] = set()
+    slots = asyncio.Semaphore(3)
+    # Serialize requests within each board so a denial stops subsequent requests.
+    locks = {name: asyncio.Lock() for name in JOB_SOURCES}
 
-    settings = get_settings()
-    payload = {
-        "urls": urls,
-        "browser_config": {
-            "type": "BrowserConfig",
-            "params": {
-                "enable_stealth": True,
-                "headless": True,
-                "user_agent_mode": "random",
-                "headers": {
-                    "type": "dict",
-                    "value": {"Accept-Language": "en-US,en;q=0.9"},
-                },
-            },
-        },
-        "crawler_config": {
-            "type": "CrawlerRunConfig",
-            "params": {
-                "cache_mode": "bypass",
-                # Magic mode can strip OnlineJobs.ph's public job description.
-                "magic": not onlinejobs_urls,
-                **(
-                    {"wait_until": "networkidle", "delay_before_return_html": 2}
-                    if onlinejobs_urls
-                    else {}
-                ),
-                "page_timeout": 60_000,
-                "stream": False,
-                # Pin browser locale and timezone so client-rendered labels match Manila date filters.
-                "locale": "en-US",
-                "timezone_id": "Asia/Manila",
-            },
-        },
-    }
+    robots: dict[JobSource, RobotFileParser] = {}
+    crawler: AsyncWebCrawler | None = None
+    browser_lock = asyncio.Lock()
+    browser_failure: Exception | None = None
+
+    async def browser() -> AsyncWebCrawler:
+        nonlocal crawler, browser_failure
+        async with browser_lock:
+            if browser_failure:
+                raise browser_failure
+            if crawler is None:
+                config = BrowserConfig(
+                    headless=True,
+                    verbose=False,
+                    headers={"Accept-Language": "en-US,en;q=0.9"},
+                )
+                try:
+                    crawler = await stack.enter_async_context(
+                        AsyncWebCrawler(config=config)
+                    )
+                except Exception as error:
+                    browser_failure = error
+                    raise
+            return crawler
+
+    async def read(url: str, client: httpx.AsyncClient) -> None:
+        source = get_job_source_from_url(url)
+        if not source:
+            return
+        async with locks[source], slots:
+            if source in denied:
+                return
+            try:
+                if source not in robots:
+                    response = await client.get(urljoin(url, "/robots.txt"))
+                    policy = RobotFileParser()
+                    if response.status_code == 404:
+                        policy.allow_all = True
+                    elif response.is_success:
+                        policy.parse(response.text.splitlines())
+                    else:
+                        policy.disallow_all = True
+                    robots[source] = policy
+                if not robots[source].can_fetch("*", url):
+                    results[url] = CrawlResult(success=False, status_code=403, url=url)
+                    denied.add(source)
+                    return
+                page = await _static_page(client, url, source)
+                if page is None:
+                    active = await browser()
+                    raw = await active.arun(url=url, config=browser_settings(source))
+                    page = CrawlResult.model_validate(
+                        {
+                            "url": raw.url,
+                            "html": raw.html,
+                            "links": raw.links or {},
+                            "success": raw.success,
+                            "status_code": raw.status_code,
+                            "error_message": raw.error_message,
+                            "markdown": getattr(
+                                raw.markdown, "raw_markdown", raw.markdown
+                            ),
+                        }
+                    )
+                    if get_job_source_from_url(page.url) != source:
+                        page = CrawlResult(success=False, url=url, status_code=403)
+                if is_blocked(page):
+                    denied.add(source)
+                results[url] = page
+            except (
+                httpx.HTTPError,
+                PlaywrightError,
+                OSError,
+                RuntimeError,
+                ValueError,
+            ) as error:
+                logger.warning(
+                    "Failed to read %s listing (%s)", source, type(error).__name__
+                )
+                results[url] = CrawlResult(
+                    success=False, url=url, error_message=type(error).__name__
+                )
 
     try:
-        async with httpx.AsyncClient(timeout=CRAWL_TIMEOUT_SECONDS) as client:
-            response = await client.post(
-                f"{settings.crawl4ai_base_url}/crawl",
-                json=payload,
-                headers=_authorization_header(settings.crawl4ai_base_url),
-            )
-    except httpx.HTTPError as error:
-        raise Crawl4AiUnavailableError(error) from error
-
-    if response.is_error:
-        raise Crawl4AiUnavailableError()
-
-    try:
-        parsed = CrawlResponse.model_validate(response.json())
+        async with (
+            asyncio.timeout(CRAWL_TIMEOUT_SECONDS),
+            httpx.AsyncClient(timeout=12, follow_redirects=False) as client,
+            AsyncExitStack() as stack,
+            asyncio.TaskGroup() as tasks,
+        ):
+            for url in dict.fromkeys(urls):
+                tasks.create_task(read(url, client))
+    except TimeoutError:
+        # Retain completed boards. The caller reports missing sources individually.
+        pass
     except Exception as error:
         raise Crawl4AiUnavailableError(error) from error
 
-    if not parsed.success and not parsed.results:
-        raise Crawl4AiUnavailableError()
+    if browser_failure and not any(page.success for page in results.values()):
+        raise Crawl4AiUnavailableError(browser_failure)
+    return [results.get(url) or CrawlResult(success=False, url=url) for url in urls]
 
-    return parsed.results
 
-
-def _authorization_header(base_url: str) -> dict[str, str]:
-    # Cloud Run checks audience-bound ID tokens; local HTTP calls need none.
-    if not base_url.startswith("https://"):
-        return {}
-
-    token = google.oauth2.id_token.fetch_id_token(
-        google.auth.transport.requests.Request(), base_url
+def browser_settings(source: JobSource) -> CrawlerRunConfig:
+    onlinejobs = source == "OnlineJobs.ph"
+    return CrawlerRunConfig(
+        cache_mode=CacheMode.BYPASS,
+        wait_until="networkidle" if onlinejobs else "domcontentloaded",
+        delay_before_return_html=2 if onlinejobs else 0.2,
+        page_timeout=60_000,
+        locale="en-US",
+        timezone_id="Asia/Manila",
+        check_robots_txt=True,
+        stream=False,
     )
 
-    return {"Authorization": f"Bearer {token}"}
+
+async def _static_page(
+    client: httpx.AsyncClient, url: str, source: JobSource
+) -> CrawlResult | None:
+    response = await client.get(url)
+    page = CrawlResult(
+        url=url, success=response.is_success, status_code=response.status_code
+    )
+    if not page.success:
+        # Never escalate denials, redirects, or rate limits to the browser.
+        if response.is_redirect:
+            page.status_code = 403
+        return page
+
+    page.html = response.text
+    soup = BeautifulSoup(response.text, "html.parser")
+    page.markdown = soup.get_text("\n", strip=True)
+    if is_blocked(page):
+        return page
+    if normalize_job_url(url, source):
+        return page if structured_listing(response.text) else None
+
+    page.links.internal = [
+        CrawlLink(href=urljoin(url, str(link["href"])))
+        for link in soup.select("a[href]")
+    ]
+    return page if extract_job_urls([page], source) else None
+
+
+def structured_listing(html: str) -> str:
+    """Keep JobPosting facts alongside the visible text for all strategies."""
+    for script in BeautifulSoup(html, "html.parser").select(
+        'script[type="application/ld+json"]'
+    ):
+        try:
+            raw = json.loads(script.get_text())
+        except ValueError:
+            continue
+        entries = raw if isinstance(raw, list) else [raw]
+        for item in entries:
+            if not isinstance(item, dict):
+                continue
+            graph = item.get("@graph")
+            if isinstance(graph, list):
+                entries.extend(graph)
+            if item.get("@type") != "JobPosting":
+                continue
+            organization = item.get("hiringOrganization")
+            location = item.get("jobLocation")
+            if isinstance(location, list):
+                location = next(iter(location), None)
+            address = location.get("address") if isinstance(location, dict) else None
+            fields = {
+                "Title": item.get("title"),
+                "Company": organization.get("name")
+                if isinstance(organization, dict)
+                else None,
+                "Location": address.get("addressLocality")
+                if isinstance(address, dict)
+                else None,
+                "Country": address.get("addressCountry")
+                if isinstance(address, dict)
+                else None,
+                "Posted": item.get("datePosted"),
+                "Work mode": "Remote"
+                if item.get("jobLocationType") == "TELECOMMUTE"
+                else None,
+            }
+            return "\n".join(
+                f"{name}: {value}"
+                for name, value in fields.items()
+                if isinstance(value, str)
+            )
+    return ""
 
 
 def extract_job_urls(results: list[CrawlResult], source: JobSource) -> list[str]:
     urls: dict[str, None] = {}
 
     for result in results:
+        if not result.success or is_blocked(result):
+            continue
         for link in [*result.links.internal, *result.links.external]:
             normalized = normalize_job_url(link.href, source)
 
@@ -377,7 +523,11 @@ def normalize_job_url(url: str, source: JobSource) -> str:
     try:
         parsed = urlparse(url)
 
-        if not parsed.hostname or get_job_source_from_url(url) != source:
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or get_job_source_from_url(url) != source
+        ):
             return ""
 
         if source == "Indeed":

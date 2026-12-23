@@ -17,7 +17,7 @@ from app.modules.jobs_scraper.schemas import (
 MANILA = timezone(timedelta(hours=8), "Asia/Manila")
 
 _RELATIVE_POSTED = re.compile(
-    r"(\d+)\s*(m|mins?|minutes?|h|hrs?|hours?)\s+ago", re.IGNORECASE
+    r"\b(\d{1,5})\s*(m|mins?|minutes?|h|hrs?|hours?)\s+ago", re.IGNORECASE
 )
 
 
@@ -39,9 +39,12 @@ def get_job_rejection_reasons(
     job: DiscoveredJob | PotentialJob,
     config: JobScraperConfig,
     now: datetime,
+    description: str = "",
 ) -> list[str]:
     is_lenient = isinstance(job, PotentialJob)
-    searchable_text = " ".join([job.title, job.summary, *job.matched_skills])
+    searchable_text = " ".join(
+        [job.title, job.summary, description, *job.matched_skills]
+    )
     level_text = f"{job.title} {job.level}"
     excluded_level = find_matching_criterion(level_text, config.excluded_levels)
     excluded_tech = find_matching_criterion(
@@ -60,7 +63,9 @@ def get_job_rejection_reasons(
     if job.posted_date is None:
         if not is_lenient:
             reasons.append("The posting date could not be established.")
-    elif not is_date_in_range(job.posted_date, job.posted_at, config, now):
+    elif not (
+        is_lenient and config.time_range == "LAST_HOUR" and not job.posted_at
+    ) and not is_date_in_range(job.posted_date, job.posted_at, config, now):
         from_date, to_date = get_job_date_window(config, now)
         reasons.append(
             "It was not posted within the last hour."
@@ -71,7 +76,11 @@ def get_job_rejection_reasons(
     if job.work_mode == "Unclear":
         if not is_lenient:
             reasons.append("The work mode could not be established.")
-    elif not is_location_allowed(job.country, job.work_mode, config):
+    elif not (
+        is_lenient
+        and job.country == "Unknown"
+        and job.work_mode in config.philippines_work_modes
+    ) and not is_location_allowed(job.country, job.work_mode, config):
         reasons.append(
             f"{job.work_mode} work in {job.country} is not an allowed location and work mode."
         )
@@ -79,7 +88,9 @@ def get_job_rejection_reasons(
     if not matches_any_criterion(job.title, config.roles):
         reasons.append(f'"{job.title}" does not match a configured role.')
 
-    if not matches_any_criterion(job.level, config.included_levels):
+    if not (is_lenient and job.level == "Unknown") and not matches_any_criterion(
+        job.level, config.included_levels
+    ):
         reasons.append(f'Level "{job.level}" is not an included level.')
 
     if excluded_level and not matches_any_criterion(level_text, config.included_levels):

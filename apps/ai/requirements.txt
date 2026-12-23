@@ -2,8 +2,8 @@ fastapi
 uvicorn[standard]
 pydantic-settings
 httpx
-google-auth
-google-genai
+crawl4ai==0.8.0
+beautifulsoup4
 langfuse
 opentelemetry-sdk
 opentelemetry-exporter-otlp-proto-http

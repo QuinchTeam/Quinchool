@@ -3,17 +3,21 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from google.genai import errors as genai_errors
 
 from app.core.exceptions import Crawl4AiUnavailableError
 from app.core.logging import log_jobs_scraper
-from app.lib.llm.errors import read_provider_error_message
-from app.modules.jobs_scraper.schemas import ScanRequest, ScanStep
-from app.modules.jobs_scraper.service import scan_jobs
+from app.modules.jobs_scraper.schemas import (
+    AgentSubmission,
+    PreparedScan,
+    ScanRequest,
+    ScanResult,
+    ScanStep,
+)
+from app.modules.jobs_scraper.service import prepare_scan, scan_jobs
 
 router = APIRouter(prefix="/jobs-scraper", tags=["jobs-scraper"])
 
@@ -22,10 +26,23 @@ router = APIRouter(prefix="/jobs-scraper", tags=["jobs-scraper"])
 # {"type":"result"} or {"type":"error"} line. Failures arrive in-band because the 200 is already sent.
 @router.post("/scan")
 async def scan(request: ScanRequest) -> StreamingResponse:
-    scanned_at = request.scanned_at or datetime.now(timezone.utc)
+    if request.mode == "agentic":
+        raise HTTPException(422, "Agentic scans need a paired runner.")
+    return _progress_response(request)
+
+
+@router.post("/tasks")
+async def task(request: ScanRequest) -> StreamingResponse:
+    if request.mode != "agentic":
+        raise HTTPException(422, "Expected an agentic scan.")
+    return _progress_response(request)
+
+
+def _progress_response(request: ScanRequest) -> StreamingResponse:
+    scanned_at = request.scanned_at or datetime.now(UTC)
 
     if scanned_at.tzinfo is None:
-        scanned_at = scanned_at.replace(tzinfo=timezone.utc)
+        scanned_at = scanned_at.replace(tzinfo=UTC)
 
     return StreamingResponse(
         _stream_scan(request, scanned_at),
@@ -42,28 +59,43 @@ async def _stream_scan(
     async def on_step(step: ScanStep, count: int | None) -> None:
         await queue.put({"type": "step", "step": step, "count": count})
 
-    task = asyncio.create_task(
-        scan_jobs(request.scan_id, request.config, scanned_at, on_step)
-    )
+    async def run() -> ScanResult | PreparedScan:
+        if request.mode == "agentic":
+            async with asyncio.timeout(250):
+                return await prepare_scan(request, on_step)
+        return await scan_jobs(request, scanned_at, None, on_step)
+
+    task = asyncio.create_task(run())
     task.add_done_callback(lambda _: queue.put_nowait(None))
 
     try:
-        while (event := await queue.get()) is not None:
+        # Repeating the latest step lets the API close the stream on cancellation.
+        latest: dict[str, object] = {"type": "step", "step": "SEARCHING", "count": None}
+        while True:
+            try:
+                event = await asyncio.wait_for(queue.get(), timeout=10)
+            except TimeoutError:
+                event = latest
+            if event is None:
+                break
+            latest = event
             yield _line(event)
 
         try:
             result = task.result()
-        except (Crawl4AiUnavailableError, genai_errors.APIError) as error:
-            message, status = get_scan_failure(error)
+        except (Crawl4AiUnavailableError, TimeoutError, ValueError) as error:
+            message, status = "The embedded browser is unavailable.", 503
+            if isinstance(error, TimeoutError):
+                message, status = "The scan timed out.", 504
+            if isinstance(error, ValueError):
+                message, status = "Check the listing URL and selected boards.", 422
             log_jobs_scraper(
                 "error",
                 "scan.failed",
                 request.scan_id,
                 {
-                    "cause": str(getattr(error, "cause", None) or "") or None,
                     "errorMessage": message,
                     "errorName": type(error).__name__,
-                    "providerStatus": getattr(error, "code", None),
                     "status": status,
                 },
             )
@@ -86,33 +118,25 @@ async def _stream_scan(
             {"type": "result", "result": result.model_dump(by_alias=True, mode="json")}
         )
     finally:
-        # The API hung up (timeout or shutdown): stop crawling and Gemini work.
+        # The API hung up (timeout or shutdown): stop crawling and extraction.
         if not task.done():
             task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
 
 def _line(event: dict[str, object]) -> str:
     return json.dumps(event) + "\n"
 
 
-def get_scan_failure(
-    error: Crawl4AiUnavailableError | genai_errors.APIError,
-) -> tuple[str, int]:
-    # Keep Google's error wording so callers can distinguish quota and overload failures.
-    if isinstance(error, Crawl4AiUnavailableError):
-        return "Crawl4AI is offline. Start the crawl4ai Docker service.", 503
-
-    detail = read_provider_error_message(error)
-    status = error.code or 0
-
-    if status == 429:
-        return (
-            f"Gemini quota exceeded. {detail or 'Try again after the quota resets.'}",
-            429,
-        )
-
-    return (
-        f"Gemini could not classify this scan. {detail or f'The API returned {status}.'}",
-        # Preserve Google's retryable HTTP status instead of converting it to 500.
-        status if 400 <= status <= 599 else 502,
+@router.post("/results")
+async def grade(submission: AgentSubmission) -> ScanResult:
+    request = submission.request
+    if (
+        request.mode != "agentic"
+        or not request.scanned_at
+        or not request.scanned_at.tzinfo
+    ):
+        raise HTTPException(422, "Invalid agentic task.")
+    return await scan_jobs(
+        request, request.scanned_at, submission.prepared, evidence=submission.evidence
     )

@@ -258,7 +258,7 @@ class PotentialJob(JobBase):
 
 
 class JobExtraction(CamelModel):
-    """The shape Gemini is asked to return."""
+    """All strategies produce the same classification candidates."""
 
     jobs: list[DiscoveredJob]
     potential_jobs: list[PotentialJob]
@@ -276,10 +276,44 @@ class JobDocument(BaseModel):
     url: str
 
 
+class Listing(CamelModel):
+    url: Annotated[str, StringConstraints(max_length=2048)]
+    content: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30_000)
+    ]
+
+
 class ScanRequest(CamelModel):
+    mode: Literal["rule-based", "llm-based", "agentic"] = "rule-based"
+    fallback: bool = False
+    listings: list[Listing] = Field(default_factory=list, max_length=40)
     config: JobScraperConfig
     scan_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     scanned_at: datetime | None = None
+
+
+class PreparedScan(CamelModel):
+    documents: list[JobDocument] = Field(max_length=40)
+    source_issues: list[JobSourceIssue]
+
+
+class ListingFacts(CamelModel):
+    """Only verbatim excerpts. Ownership, URLs and grading stay on the server."""
+
+    title: str
+    company: str
+    location: str
+    country: str
+    level: str
+    work_mode: str
+    posted_text: str
+
+
+class AgentSubmission(CamelModel):
+    request: ScanRequest
+    prepared: PreparedScan
+    # Values are untrusted and validated individually to preserve partial results.
+    evidence: list[dict[str, object]] = Field(max_length=40)
 
 
 class ScannedJob(CamelModel):
@@ -310,34 +344,3 @@ class ScanResult(CamelModel):
     document_count: int
     jobs: list[ScannedJob]
     source_issues: list[JobSourceIssue]
-
-
-def parse_job_extraction(value: object) -> JobExtraction:
-    parsed = JobExtraction.model_validate(value)
-
-    return JobExtraction(
-        jobs=[_normalize_job(job) for job in parsed.jobs[:30]],
-        potential_jobs=[_normalize_reviewed(job) for job in parsed.potential_jobs[:30]],
-        rejected_jobs=[_normalize_reviewed(job) for job in parsed.rejected_jobs[:30]],
-    )
-
-
-def _normalize_job[T: (DiscoveredJob, PotentialJob)](job: T) -> T:
-    return job.model_copy(
-        update={
-            "title": job.title[:300],
-            "company": job.company[:300],
-            "location": job.location[:300],
-            "country": job.country[:120],
-            "level": job.level[:120],
-            "posted_text": job.posted_text[:240] if job.posted_text else None,
-            "summary": job.summary[:1_000],
-            "matched_skills": [skill[:120] for skill in job.matched_skills[:12]],
-        }
-    )
-
-
-def _normalize_reviewed(job: PotentialJob) -> PotentialJob:
-    return _normalize_job(job).model_copy(
-        update={"review_reasons": [reason[:500] for reason in job.review_reasons[:4]]}
-    )

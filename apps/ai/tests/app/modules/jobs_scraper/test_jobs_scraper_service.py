@@ -148,7 +148,7 @@ class JobsScraperTest(IsolatedAsyncioTestCase):
             event,
             {
                 "type": "error",
-                "error": "Crawl4AI is offline. Start the crawl4ai Docker service.",
+                "error": "The embedded browser is unavailable.",
                 "status": 503,
             },
         )

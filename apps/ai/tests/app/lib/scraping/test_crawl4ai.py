@@ -1,14 +1,11 @@
-from unittest import IsolatedAsyncioTestCase, TestCase
-from unittest.mock import AsyncMock, patch
+from unittest import TestCase
 from urllib.parse import parse_qs, urlparse
-
-import httpx
 
 from app.lib.jobs_scraper.rules import get_job_source_from_url, get_source_job_id
 from app.lib.scraping.crawl4ai import (
     CrawlResult,
+    browser_settings,
     build_search_urls,
-    crawl_urls,
     extract_job_urls,
     normalize_job_url,
 )
@@ -69,23 +66,8 @@ class OnlineJobsTest(TestCase):
                 self.assertEqual(normalize_job_url(url, "OnlineJobs.ph"), "")
 
 
-class OnlineJobsCrawlTest(IsolatedAsyncioTestCase):
-    async def test_keeps_onlinejobs_browser_settings_separate(self) -> None:
-        response = httpx.Response(200, json={"success": True, "results": []})
-        post = AsyncMock(return_value=response)
-        with patch("app.lib.scraping.crawl4ai.httpx.AsyncClient.post", post):
-            await crawl_urls(
-                [
-                    "https://www.linkedin.com/jobs/view/123",
-                    "https://www.onlinejobs.ph/jobseekers/job/developer-1755576",
-                ]
-            )
-
-        self.assertEqual(post.await_count, 2)
-        linkedin = post.call_args_list[0].kwargs["json"]
-        onlinejobs = post.call_args_list[1].kwargs["json"]
-        self.assertTrue(linkedin["crawler_config"]["params"]["magic"])
-        self.assertFalse(onlinejobs["crawler_config"]["params"]["magic"])
-        self.assertEqual(
-            onlinejobs["crawler_config"]["params"]["wait_until"], "networkidle"
-        )
+class OnlineJobsCrawlTest(TestCase):
+    def test_keeps_onlinejobs_browser_settings_separate(self) -> None:
+        self.assertEqual(browser_settings("LinkedIn").wait_until, "domcontentloaded")
+        self.assertEqual(browser_settings("OnlineJobs.ph").wait_until, "networkidle")
+        self.assertEqual(browser_settings("OnlineJobs.ph").timezone_id, "Asia/Manila")
