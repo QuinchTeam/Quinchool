@@ -73,6 +73,16 @@ jobs:
           node scripts/worker-prisma.mjs
           pnpm --filter @quinchool/api build:worker
           pnpm --filter @quinchool/api exec wrangler deploy --dry-run
+      - name: Check API startup in workerd
+        if: matrix.check == 'api-worker'
+        working-directory: apps/api
+        run: |
+          pnpm exec wrangler dev --local --port 8787 \
+            --var "DATABASE_URL:$DATABASE_URL" --var "BETTER_AUTH_SECRET:$BETTER_AUTH_SECRET" \
+            --var "AI_SERVICE_URL:https://ai.invalid" --var "MODAL_PROXY_TOKEN:ci-only" &
+          trap 'kill $! || true' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 2 --max-time 10 \
+            http://127.0.0.1:8787/health | jq -e '(.data // .).status == "ok"'
       - name: Bundle Web Worker
         if: matrix.check == 'web-worker'
         env:
@@ -81,3 +91,19 @@ jobs:
         run: |
           pnpm --filter @quinchool/web build:worker
           pnpm --filter @quinchool/web exec wrangler deploy --dry-run
+      - name: Check login and redirects in workerd
+        if: matrix.check == 'web-worker'
+        working-directory: apps/web
+        run: |
+          pnpm exec wrangler dev --local --port 8787 &
+          trap 'kill $! || true' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 2 --max-time 15 \
+            -o "$RUNNER_TEMP/login.html" http://127.0.0.1:8787/auth/login
+          grep -iq 'Quinchool' "$RUNNER_TEMP/login.html"
+          curl -fsS -o /dev/null -D - http://127.0.0.1:8787/ | grep -i '^location: .*auth/login'
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_DEPLOYMENTS == 'true'
+    needs: [tailwind-tokens, ai, application]
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit

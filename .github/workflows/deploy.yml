@@ -1,8 +1,7 @@
 name: Deploy
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
     inputs:
       ai_only:
@@ -59,14 +58,21 @@ jobs:
             --port 8080 --secret quinchool-ai --env-var "LANGFUSE_HOST=$LANGFUSE_HOST" \
             --memory 3072 --min-containers 0 --max-containers 1 --max-concurrency 3
 
-      - name: Wait for private readiness
-        if: ${{ !inputs.ai_only }}
+      - name: Verify private access and FastAPI readiness
         env:
           AI_SERVICE_URL: ${{ vars.AI_SERVICE_URL }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
           MODAL_PROXY_TOKEN: ${{ secrets.MODAL_PROXY_TOKEN }}
+          AI_ONLY: ${{ inputs.ai_only }}
         run: |
-          curl --fail --silent --show-error --retry 7 --retry-delay 4 --max-time 15 \
-            -H "Authorization: Bearer $MODAL_PROXY_TOKEN" "$AI_SERVICE_URL/health"
+          origin=$(modal server info quinchool-ai/Server --json | jq -er 'select(.unauthenticated == false) | .server_url')
+          [[ "$origin" =~ ^https://quinchy--quinchool-ai-server\.[a-z0-9-]+\.modal\.direct$ ]]
+          [[ "$AI_ONLY" == true || "$AI_SERVICE_URL" == "$origin" ]]
+          status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "$origin/health")
+          [[ "$status" == 401 || "$status" == 403 ]]
+          curl -fsS --retry 7 --retry-delay 4 --max-time 30 \
+            -H "Authorization: Bearer $MODAL_PROXY_TOKEN" "$origin/health" | jq -e '.status == "ok"'
       - name: Apply compatible database migrations once
         if: ${{ !inputs.ai_only }}
         env:
