@@ -14,6 +14,7 @@ import { constants } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import {
+  discoverBoards,
   searchListings,
   searchPrompt,
   searchSchema,
@@ -277,16 +278,21 @@ async function run(task, token, tools) {
   }, 15_000);
   try {
     if (task.kind === "web-search") {
-      const listings = await invoke(
-        provider,
-        tools.get(provider),
+      const result = await discoverBoards(
         task.criteria,
-        false,
+        (criteria) =>
+          invoke(
+            provider,
+            tools.get(provider),
+            criteria,
+            false,
+            controller.signal,
+            true,
+          ),
         controller.signal,
-        true,
-      ).catch(() => null);
-      controller.signal.throwIfAborted();
-      await request(path + "/discovery", { lease, listings }, token);
+      );
+      clearInterval(heartbeat);
+      await request(path + "/discovery", { lease, ...result }, token);
       return;
     }
     // Leave room to submit completed excerpts even when later listings take too long.
