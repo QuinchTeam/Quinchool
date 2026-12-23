@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "quinchool-api",
+  "main": "./worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "enable_nodejs_http_server_modules",
+    "enable_nodejs_http_modules",
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "minify": true,
+  // Nest's optional transport and validation packages are unused by Express and Zod.
+  "alias": {
+    "@nestjs/microservices/microservices-module": "./optional-nest.cjs",
+    "@nestjs/microservices": "./optional-nest.cjs",
+    "@nestjs/websockets/socket-module": "./optional-nest.cjs",
+    "class-transformer/storage": "./optional-nest.cjs",
+    "class-transformer": "./optional-nest.cjs",
+    "class-validator": "./optional-nest.cjs",
+  },
+  "vars": { "QUINCHOOL_WORKER": "1", "NODE_ENV": "production", "PORT": "3001" },
+  "routes": [{ "pattern": "api.quinchool.quinchy.dev", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "quinchool-uploads" }],
+  "queues": {
+    "producers": [{ "binding": "SCANS", "queue": "quinchool-scans" }],
+    "consumers": [
+      {
+        "queue": "quinchool-scans",
+        "max_batch_size": 1,
+        "max_batch_timeout": 1,
+        "max_retries": 2,
+      },
+    ],
+  },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 },
+  },
+}

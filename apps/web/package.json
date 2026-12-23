@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:worker": "vite build --config vite.worker.config.mts",
+    "deploy:worker": "wrangler deploy",
     "start": "next start",
     "lint": "vp lint",
     "lint:tailwind": "node scripts/check-tailwind-arbitrary.mjs",
@@ -33,9 +35,9 @@
     "date-fns": "^4.4.0",
     "next": "16.4.3",
     "next-themes": "^0.4.6",
-    "react": "19.2.4",
+    "react": "19.3.1",
     "react-day-picker": "^10.0.2",
-    "react-dom": "19.2.4",
+    "react-dom": "19.3.1",
     "react-hook-form": "^7.91.0",
     "react-markdown": "^10.1.0",
     "shadcn": "^4.22.1",
@@ -46,14 +48,21 @@
     "zustand": "^5.0.16"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^20.19.43",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitejs/plugin-rsc": "^0.5.41",
     "babel-plugin-react-compiler": "1.0.0",
+    "react-server-dom-webpack": "19.3.1",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
-    "vite-plus": "^1.4.0"
+    "vinext": "^1.4.9",
+    "vite": "^8.4.5",
+    "vite-plus": "^1.4.0",
+    "wrangler": "^4.177.0"
   },
   "engines": {
     "node": ">=20.9.0"

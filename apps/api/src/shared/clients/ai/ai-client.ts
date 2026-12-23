@@ -1,5 +1,3 @@
-import { GoogleAuth, type IdTokenClient } from "google-auth-library";
-
 import { env } from "../../../core/config/env";
 import { observeDomain } from "../../../core/observability/logger";
 import {
@@ -10,17 +8,35 @@ import {
 
 const AI_SERVICE_TIMEOUT_MS = 300_000;
 
-let idTokenClient: Promise<IdTokenClient> | undefined;
-
-// Cloud Run requires an audience-bound ID token; local HTTP calls need none.
-async function authorizationHeader(): Promise<Record<string, string>> {
-  if (!env.AI_SERVICE_URL.startsWith("https://")) return {};
-
-  idTokenClient ??= new GoogleAuth().getIdTokenClient(env.AI_SERVICE_URL);
-  const client = await idTokenClient;
-  const token = await client.idTokenProvider.fetchIdToken(env.AI_SERVICE_URL);
-
-  return { Authorization: `Bearer ${token}` };
+// Only readiness probes are retried. A scan or generation POST may already have started.
+async function post(path: string, body: unknown): Promise<Response> {
+  const signal = AbortSignal.timeout(AI_SERVICE_TIMEOUT_MS);
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (env.AI_SERVICE_URL.startsWith("https://")) {
+    if (!env.MODAL_PROXY_TOKEN) throw new Error("Missing Modal proxy token");
+    headers.set("Authorization", `Bearer ${env.MODAL_PROXY_TOKEN}`);
+    for (let attempt = 0; ; attempt++) {
+      const probe = await fetch(`${env.AI_SERVICE_URL}/health`, {
+        headers,
+        signal,
+        redirect: "error",
+      });
+      await probe.body?.cancel();
+      if (probe.ok) break;
+      if (probe.status !== 503 || attempt >= 7)
+        throw new Error("AI service unavailable");
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(500 * 2 ** attempt, 5000)),
+      );
+    }
+  }
+  return fetch(`${env.AI_SERVICE_URL}${path}`, {
+    method: "POST",
+    headers,
+    signal,
+    redirect: "error",
+    body: JSON.stringify(body),
+  });
 }
 
 type AiStreamEvent<T> =
@@ -39,21 +55,12 @@ export async function streamAiService<T>(
     let response: Response;
 
     try {
-      response = await fetch(`${env.AI_SERVICE_URL}${path}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(await authorizationHeader()),
-        },
-        signal: AbortSignal.timeout(AI_SERVICE_TIMEOUT_MS),
-        body: JSON.stringify(body),
-      });
+      response = await post(path, body);
     } catch (error) {
       throw new AiServiceError({
         cause: error,
         code: AI_ERROR_CODES.SERVICE_UNAVAILABLE,
-        message:
-          "The AI service is unreachable. Start the apps/ai FastAPI service.",
+        message: "The AI service is unreachable.",
         status: 503,
       });
     }
@@ -110,21 +117,12 @@ export async function callAiService<T>(
     let response: Response;
 
     try {
-      response = await fetch(`${env.AI_SERVICE_URL}${path}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(await authorizationHeader()),
-        },
-        signal: AbortSignal.timeout(AI_SERVICE_TIMEOUT_MS),
-        body: JSON.stringify(body),
-      });
+      response = await post(path, body);
     } catch (error) {
       throw new AiServiceError({
         cause: error,
         code: AI_ERROR_CODES.SERVICE_UNAVAILABLE,
-        message:
-          "The AI service is unreachable. Start the apps/ai FastAPI service.",
+        message: "The AI service is unreachable.",
         status: 503,
       });
     }

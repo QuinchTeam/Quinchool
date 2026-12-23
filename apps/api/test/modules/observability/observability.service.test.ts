@@ -44,18 +44,40 @@ test("browser spans retain their original IDs and timestamps in OTLP", () => {
 });
 
 test("browser logs use OTLP severity, original trace IDs and bounded anonymous quotas", async () => {
-  const payload = webLogPayload([{ kind: "log", message: "chatbot.get.rejected", severity: "WARNING", traceId: span.traceId, spanId: span.spanId }], false);
+  const payload = webLogPayload(
+    [
+      {
+        kind: "log",
+        message: "chatbot.get.rejected",
+        severity: "WARNING",
+        traceId: span.traceId,
+        spanId: span.spanId,
+      },
+    ],
+    false,
+  );
   const record = payload.resourceLogs[0].scopeLogs[0].logRecords[0];
   assert.equal(record.severityNumber, 13);
   assert.equal(record.traceId, span.traceId);
-  assert.equal(payload.resourceLogs[0].resource.attributes[1].value.boolValue, false);
+  assert.equal(
+    payload.resourceLogs[0].resource.attributes[1].value.boolValue,
+    false,
+  );
   const original = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
   delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
   try {
     const service = new ObservabilityService();
-    for (let i = 0; i < 20; i++) await service.receive([span], "anonymous:127.0.0.1", 20);
-    await assert.rejects(service.receive([span], "anonymous:127.0.0.1", 20), (error: unknown) => error instanceof HttpException && error.getStatus() === 429);
-  } finally { if (original !== undefined) process.env.OTEL_EXPORTER_OTLP_ENDPOINT = original; }
+    for (let i = 0; i < 20; i++)
+      await service.receive([span], "anonymous:127.0.0.1", 20);
+    await assert.rejects(
+      service.receive([span], "anonymous:127.0.0.1", 20),
+      (error: unknown) =>
+        error instanceof HttpException && error.getStatus() === 429,
+    );
+  } finally {
+    if (original !== undefined)
+      process.env.OTEL_EXPORTER_OTLP_ENDPOINT = original;
+  }
 });
 
 test("relay uses the fixed collector destination; failures and quotas are bounded", async () => {
@@ -95,9 +117,7 @@ test("relay uses the fixed collector destination; failures and quotas are bounde
   }
 });
 
-test("GCP error summaries link to both the source trace and Sentry event", async () => {
-  const original = process.env.GOOGLE_CLOUD_PROJECT;
-  process.env.GOOGLE_CLOUD_PROJECT = "test-project";
+test("Worker error summaries link to both the source trace and Sentry event", async () => {
   const output = mock.method(console, "log", () => {});
   try {
     await new ObservabilityService().receive(
@@ -114,15 +134,11 @@ test("GCP error summaries link to both the source trace and Sentry event", async
       "user",
     );
     const record = JSON.parse(output.mock.calls[0].arguments[0]);
-    assert.equal(
-      record["logging.googleapis.com/trace"],
-      `projects/test-project/traces/${span.traceId}`,
-    );
+    assert.equal(record.traceId, span.traceId);
+    assert.equal(record.spanId, span.spanId);
     assert.equal(record.eventId, "4".repeat(32));
     assert.equal(record.severity, "ERROR");
   } finally {
-    if (original === undefined) delete process.env.GOOGLE_CLOUD_PROJECT;
-    else process.env.GOOGLE_CLOUD_PROJECT = original;
     mock.restoreAll();
   }
 });

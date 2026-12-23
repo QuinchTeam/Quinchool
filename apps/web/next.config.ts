@@ -1,12 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  images: { unoptimized: true },
   reactCompiler: true,
 };
 
 export default async (): Promise<NextConfig> => {
-  if (process.env.NODE_ENV !== "production") {
+  if (
+    process.env.NODE_ENV !== "production" ||
+    process.env.QUINCHOOL_WORKER === "1"
+  ) {
     return nextConfig;
   }
 

@@ -94,18 +94,11 @@ function report(records: TelemetryRecord[]) {
       return;
     }
     for (const record of records) {
-      const project = process.env.GOOGLE_CLOUD_PROJECT;
       console.log(
         JSON.stringify({
           ...record,
           severity: record.severity ?? "ERROR",
           service: "quinchool-web",
-          ...(project && record.traceId
-            ? {
-                "logging.googleapis.com/trace": `projects/${project}/traces/${record.traceId}`,
-                "logging.googleapis.com/spanId": record.spanId,
-              }
-            : {}),
         }),
       );
     }

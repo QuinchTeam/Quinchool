@@ -1,10 +1,8 @@
-import { Module, type OnApplicationShutdown } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { ApiExceptionFilter } from "./core/http/exception.filter";
 import { ResponseInterceptor } from "./core/http/response.interceptor";
 import { DomainInterceptor } from "./core/observability/domain.interceptor";
-
-import { telemetrySdk } from "./core/observability/instrumentation";
 
 import { AppController } from "./app.controller";
 import { BuildResumeModule } from "./modules/build-resume/build-resume.module";
@@ -36,8 +34,4 @@ import { ObservabilityModule } from "./modules/observability/observability.modul
     ObservabilityModule,
   ],
 })
-export class AppModule implements OnApplicationShutdown {
-  async onApplicationShutdown() {
-    await telemetrySdk?.shutdown();
-  }
-}
+export class AppModule {}

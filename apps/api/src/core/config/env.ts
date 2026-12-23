@@ -13,6 +13,7 @@ export const env = z
       .url()
       .default("http://127.0.0.1:8000")
       .transform((url) => url.replace(/\/$/, "")),
+    MODAL_PROXY_TOKEN: z.string().min(1).optional(),
     DATABASE_URL: z.url(),
     // Set the shared cookie domain in production; leave it unset on localhost.
     COOKIE_DOMAIN: z.string().min(1).optional(),
@@ -27,3 +28,12 @@ export const env = z
     WEB_ORIGIN: z.url().default("http://localhost:3000"),
   })
   .parse(process.env);
+
+if (
+  process.env.QUINCHOOL_WORKER === "1" &&
+  (!env.AI_SERVICE_URL.startsWith("https://") || !env.MODAL_PROXY_TOKEN)
+) {
+  throw new Error(
+    "The Worker requires a private HTTPS AI endpoint and a proxy token.",
+  );
+}

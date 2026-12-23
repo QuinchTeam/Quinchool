@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "declaration": false,
+    "rootDir": "src",
+    "outDir": "dist/worker",
+    "esModuleInterop": true
+  },
+  "include": ["src/bootstrap.ts"]
+}

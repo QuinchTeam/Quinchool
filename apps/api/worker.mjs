@@ -1,0 +1,48 @@
+import { handleAsNodeRequest } from "cloudflare:node";
+import { env } from "cloudflare:workers";
+import { Readable } from "node:stream";
+
+// Bundle the compiled Nest modules so decorator metadata survives Wrangler.
+import { bootstrap } from "./dist/worker/bootstrap.js";
+import { withDatabase } from "./dist/worker/core/database/prisma/prisma.module.js";
+import {
+  bindScanQueue,
+  JobsScraperService,
+} from "./dist/worker/modules/jobs-scraper/jobs-scraper.service.js";
+import { useStorage } from "./dist/worker/shared/clients/storage/storage-client.js";
+
+bindScanQueue(env.SCANS);
+useStorage({
+  async putObject(key, bytes, contentType) {
+    await env.UPLOADS.put(key, bytes, { httpMetadata: { contentType } });
+  },
+  async getObject(key) {
+    const object = await env.UPLOADS.get(key);
+    return (
+      object && {
+        body: Readable.fromWeb(object.body),
+        contentType:
+          object.httpMetadata?.contentType ?? "application/octet-stream",
+      }
+    );
+  },
+  async deleteObject(key) {
+    await env.UPLOADS.delete(key);
+  },
+});
+
+const app = bootstrap();
+
+export default {
+  async fetch(request) {
+    await app;
+    return withDatabase(() => handleAsNodeRequest(3001, request));
+  },
+  async queue(batch) {
+    const scans = (await app).get(JobsScraperService);
+    for (const message of batch.messages) {
+      await withDatabase(() => scans.consume(message.body.scanId));
+      message.ack();
+    }
+  },
+};

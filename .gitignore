@@ -59,3 +59,11 @@ apps/api/src/generated
 *.tfstate
 *.tfstate.*
 tfplan
+
+# Workers, local credentials and generated CI schema
+.wrangler/
+.dev.vars*
+.vinext/
+packages/prisma/worker.prisma
+*.tfvars
+*.tfplan

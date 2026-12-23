@@ -167,18 +167,11 @@ export class ObservabilityService {
     for (const record of records) {
       if (record.kind === "trace") continue;
       if (endpoint) continue;
-      const project = process.env.GOOGLE_CLOUD_PROJECT;
       console.log(
         JSON.stringify({
           ...record,
           authenticated: !userId.startsWith("anonymous:"),
           service: "quinchool-web-browser",
-          ...(project && record.traceId
-            ? {
-                "logging.googleapis.com/trace": `projects/${project}/traces/${record.traceId}`,
-                "logging.googleapis.com/spanId": record.spanId,
-              }
-            : {}),
         }),
       );
     }

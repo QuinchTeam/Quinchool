@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "nest start --watch",
     "build": "nest build",
+    "build:worker": "tsc -p tsconfig.worker.json",
+    "deploy:worker": "wrangler deploy",
     "start": "node dist/main",
     "seed:finance": "nest build && node dist/core/database/seeds/finance.seed.js",
     "seed:career-profile": "nest build && node dist/core/database/seeds/career-profile.seed.js",
@@ -28,7 +30,6 @@
     "@prisma/client": "^7.10.1",
     "better-auth": "1.6.25",
     "express": "^5.3.0",
-    "google-auth-library": "10.9.1",
     "prisma": "^7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -40,7 +41,8 @@
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.5",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "wrangler": "^4.177.0"
   },
   "engines": {
     "node": ">=20.9.0"
