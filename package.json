@@ -13,6 +13,7 @@
     "dev:ai": "node scripts/dev-ai.mjs",
     "infra": "docker compose up -d && node scripts/garage-init.mjs",
     "runner": "node scripts/runner.mjs",
+    "runner:install": "node scripts/install-runner.mjs",
     "infra:down": "docker compose down",
     "lint": "pnpm --filter @quinchool/web lint",
     "lint:tailwind": "pnpm --filter @quinchool/web lint:tailwind",

@@ -1,4 +1,4 @@
-// Personal runner. No inbound port, shell, remote command line or provider API keys.
+// Only pairing uses loopback. The runner pulls work over authenticated HTTPS.
 import { execFile } from "node:child_process";
 import {
   access,
@@ -6,13 +6,14 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  rename,
   rm,
   writeFile,
 } from "node:fs/promises";
 import { constants } from "node:fs";
-import { homedir, hostname, tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { createInterface } from "node:readline/promises";
+import { listenForPairing } from "./runner-connect.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const api = new URL(
@@ -120,27 +121,6 @@ async function request(path, body, token, method = "POST") {
   });
   if (!response.ok) throw new RunnerError(response.status);
   return (await response.json()).data;
-}
-
-async function pair(providers) {
-  const reader = createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-  const code = await reader.question("Pairing code from " + api.origin + ": ");
-  reader.close();
-  const { token } = await request("", {
-    code: code.trim(),
-    name: hostname(),
-    providers,
-  });
-  await mkdir(directory, { recursive: true, mode: 0o700 });
-  await chmod(directory, 0o700);
-  await writeFile(credentials, JSON.stringify({ origin: api.origin, token }), {
-    mode: 0o600,
-  });
-  await chmod(credentials, 0o600);
-  console.log("Paired. Start with pnpm runner.");
 }
 
 async function invoke(provider, executable, excerpt, canExpand, signal) {
@@ -329,15 +309,16 @@ async function run(task, token, tools) {
 
 const tools = await executables();
 const providers = [...tools.keys()];
-if (process.argv[2] === "pair") {
-  await pair(providers);
-} else {
-  const { origin, token } = JSON.parse(
-    await readFile(credentials, "utf8").catch(() => "{}"),
-  );
-  if (origin !== api.origin || !token)
-    throw new Error("Run pnpm runner pair first.");
-  console.log("Waiting for scans with " + providers.join(", "));
+const web = new URL(
+  process.env.QUINCHOOL_WEB_URL ?? "https://quinchool.quinchy.dev",
+);
+if (
+  web.protocol !== "https:" &&
+  !["localhost", "127.0.0.1"].includes(web.hostname)
+)
+  throw new Error("Runner requires HTTPS.");
+
+async function poll(token) {
   let delay = 2000;
   for (;;) {
     try {
@@ -345,11 +326,48 @@ if (process.argv[2] === "pair") {
       if (task) await run(task, token, tools);
       delay = task ? 2000 : Math.min(delay * 2, 20_000);
     } catch (error) {
-      if (error.status === 401)
-        throw new Error("Device revoked. Pair again to reconnect.");
-      console.warn("Runner disconnected or scan cancelled. Retrying.");
+      if (error.status === 401) {
+        await rm(credentials, { force: true });
+        paired = false;
+        return;
+      }
       delay = Math.min(delay * 2, 30_000);
     }
     await sleep(delay);
   }
 }
+
+await mkdir(directory, { recursive: true, mode: 0o700 });
+await chmod(directory, 0o700);
+const saved = await readFile(credentials, "utf8")
+  .then(JSON.parse)
+  .catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  });
+if (
+  saved &&
+  (saved.origin !== api.origin || !/^[a-f0-9]{64}$/.test(saved.token))
+)
+  throw new Error("Check the existing runner credentials and API origin.");
+
+let paired = Boolean(saved);
+listenForPairing({
+  web,
+  providers,
+  paired: () => paired,
+  async connect(proof) {
+    const { token } = await request("", proof);
+    if (!/^[a-f0-9]{64}$/.test(token))
+      throw new Error("Invalid device credential.");
+    const temp = credentials + ".tmp";
+    await writeFile(temp, JSON.stringify({ origin: api.origin, token }), {
+      mode: 0o600,
+    });
+    await chmod(temp, 0o600);
+    await rename(temp, credentials);
+    paired = true;
+    void poll(token);
+  },
+});
+if (saved) void poll(saved.token);
