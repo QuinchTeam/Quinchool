@@ -4,8 +4,8 @@ variable "authorized_job_sources" {
   default     = []
 
   validation {
-    condition     = length(setsubtract(var.authorized_job_sources, ["LinkedIn", "JobStreet", "OnlineJobs.ph", "Indeed"])) == 0
-    error_message = "Use exact board names: LinkedIn, JobStreet, OnlineJobs.ph or Indeed."
+    condition     = length(setsubtract(var.authorized_job_sources, ["LinkedIn", "JobStreet", "OnlineJobs.ph"])) == 0
+    error_message = "Use exact board names: LinkedIn, JobStreet or OnlineJobs.ph."
   }
 }
 

@@ -5,6 +5,16 @@ an extraction mode on **Jobs Scraper**. To grade one listing, supply its
 original URL and text you may share. This skips network collection entirely.
 Leaving both fields blank searches authorized boards.
 
+To find a listing through a search engine, try one of these queries.
+
+    site:ph.jobstreet.com/job/ "Full Stack Engineer"
+    site:www.linkedin.com/jobs/view/ "Full Stack Engineer" "Philippines"
+    site:www.onlinejobs.ph/jobseekers/job/ "Full Stack Engineer"
+
+Search snippets can omit requirements or show expired jobs. Check the
+original listing and supply the URL and text you can share. Quinchool
+doesn't fetch the pasted URL.
+
 | Mode        | Execution                                                                                                      | External model access            |
 | ----------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | Rules only  | FastAPI reads structured data, labels and keywords                                                             | None                             |
@@ -21,7 +31,7 @@ job ID or verdict. A CLI subscription still has its own usage limits.
 
 `AUTHORIZED_JOB_SOURCES` in AI defaults to empty. Include only boards where
 the operator has permission to automate access. Exact names are `LinkedIn`,
-`JobStreet`, `OnlineJobs.ph` and `Indeed`. The selected subset is applied
+`JobStreet` and `OnlineJobs.ph`. The selected subset is applied
 before any requests. Access restrictions are reported without escalation.
 
 For production, set Terraform's `authorized_job_sources` to the approved
@@ -33,9 +43,8 @@ In **Edit criteria**, choose the boards to search. Leave the listing fields
 blank and click **Scan jobs** to start collection. This runs on demand.
 
 Review the terms for [LinkedIn Jobs](https://www.linkedin.com/help/linkedin/answer/a1341387/prohibited-software-and-extensions),
-[JobStreet Philippines](https://ph.jobstreet.com/terms),
-[OnlineJobs.ph](https://www.onlinejobs.ph/terms) and
-[Indeed Philippines](https://ph.indeed.com/legal?hl=en). Permission to share
+[JobStreet Philippines](https://ph.jobstreet.com/terms) and
+[OnlineJobs.ph](https://www.onlinejobs.ph/terms). Permission to share
 text and permission to fetch pages are separate. Feed posts, Reddit and other
 sites are outside this release.
 
