@@ -6,6 +6,7 @@ import { useStorage } from "./shared/clients/storage/storage-client";
 useStorage(storage);
 void bootstrap(true);
 if (telemetrySdk) {
-  process.once("SIGTERM", () => void telemetrySdk.shutdown());
-  process.once("SIGINT", () => void telemetrySdk.shutdown());
+  const shutdown = () => void telemetrySdk?.shutdown();
+  process.once("SIGTERM", shutdown);
+  process.once("SIGINT", shutdown);
 }
