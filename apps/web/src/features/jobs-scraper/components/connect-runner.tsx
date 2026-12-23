@@ -109,9 +109,10 @@ export function ConnectRunner() {
               <strong>{device.name}</strong>
               <p>Detected {device.providers}.</p>
               <p>
-                Connect to {session?.user.email ?? "your account"}? The selected
-                CLI can process listing text using its own sign-in and usage
-                limits. You can revoke access in Jobs Scraper.
+                Connect to {session?.user.email ?? "your account"}? Selected
+                agents use your subscriptions for searches. HTML exports placed
+                in the dedicated job-alerts folder are sent to Quinchool for
+                parsing. You can revoke access in Jobs Scraper.
               </p>
             </div>
             <Button

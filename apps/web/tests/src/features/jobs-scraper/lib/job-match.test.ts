@@ -11,10 +11,6 @@ const config: JobScraperConfig = {
   excludedTechnologies: ["Java", "C++"],
   worldwideWorkModes: ["Remote"],
   philippinesWorkModes: ["Hybrid"],
-  sources: ["LinkedIn"],
-  timeRange: "TODAY",
-  customStartDate: null,
-  customEndDate: null,
 };
 
 type JobDetails = Parameters<typeof getJobMatch>[0];

@@ -20,8 +20,6 @@ import {
   TechnologiesSection,
 } from "@/features/jobs-scraper/components/settings/criteria-sections";
 import { LocationsSection } from "@/features/jobs-scraper/components/settings/locations-section";
-import { SourcesSection } from "@/features/jobs-scraper/components/settings/sources-section";
-import { TimeWindowSection } from "@/features/jobs-scraper/components/settings/time-window-section";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
 import { getUnsetScanCriteria } from "@/features/jobs-scraper/lib/criteria";
 import {
@@ -101,8 +99,6 @@ export function JobsScraperSettingsPage() {
               )}
               className="grid gap-6 lg:grid-cols-2"
             >
-              <TimeWindowSection />
-              <SourcesSection />
               <LocationsSection />
               <RolesSection />
               <LevelsSection />
@@ -118,7 +114,7 @@ export function JobsScraperSettingsPage() {
 function SettingsLoading() {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      {[0, 1, 2, 3, 4, 5].map((item) => (
+      {[0, 1, 2, 3].map((item) => (
         <Skeleton key={item} className="h-48 w-full" />
       ))}
     </div>

@@ -10,6 +10,7 @@ import type {
   JobScraperState,
   SavedJob,
 } from "@/features/jobs-scraper/lib/types";
+import { untilManilaMidnight } from "../lib/date";
 import type { ScanOptions } from "@/features/jobs-scraper/validations/scan-options";
 import type { JobScraperConfig } from "@/features/jobs-scraper/validations/job-scraper-config";
 import { apiUrl, readApiData, withCredentials } from "@/lib/api";
@@ -43,31 +44,20 @@ export function useJobsScraper() {
     queryFn: () => requestJobsScraper(),
     // Scans run in the background on the API; poll until it finishes.
     refetchInterval: (current) =>
-      current.state.data?.scan.status === "RUNNING" ? 3000 : false,
+      current.state.data?.scan.status === "RUNNING"
+        ? 3000
+        : untilManilaMidnight(),
   });
   const scan = useMutation({
     mutationKey: SCAN_KEY,
     mutationFn: (options: ScanOptions) => {
-      const [deviceId, provider] = options.runner.split("/");
       return requestJobsScraper("/scans", {
         method: "POST",
         body: JSON.stringify({
-          mode: options.mode,
-          discovery:
-            options.discovery === "refresh" ? "codex" : options.discovery,
-          refresh: options.discovery === "refresh",
-          searchText:
-            options.discovery === "google" ? options.searchText : undefined,
-          fallback: options.mode !== "rule-based" && options.fallback,
-          ...(options.mode === "agentic" ||
-          options.discovery === "codex" ||
-          options.discovery === "refresh"
-            ? { deviceId, provider }
-            : {}),
-          listings:
-            options.discovery === "listing"
-              ? [{ url: options.url, content: options.content }]
-              : [],
+          discovery: "automatic",
+          deviceId: options.deviceId,
+          provider: options.providers[0] ?? options.provider,
+          providers: options.providers,
         }),
       });
     },

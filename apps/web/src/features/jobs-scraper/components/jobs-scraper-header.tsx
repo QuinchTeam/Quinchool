@@ -26,7 +26,7 @@ export function JobsScraperHeader() {
     <AppHeader
       icon={BriefcaseIcon}
       title="Jobs Scraper"
-      description="Search for jobs or import listings to check against your criteria."
+      description="Today's posts on LinkedIn, JobStreet and OnlineJobs.ph · Manila time"
     >
       <Button
         variant="outline"

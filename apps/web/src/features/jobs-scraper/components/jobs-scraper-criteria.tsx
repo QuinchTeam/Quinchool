@@ -17,10 +17,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
-import {
-  formatLocationModes,
-  formatTimeRange,
-} from "@/features/jobs-scraper/lib/criteria";
+import { formatLocationModes } from "@/features/jobs-scraper/lib/criteria";
 import type { JobScraperConfig } from "@/features/jobs-scraper/validations/job-scraper-config";
 
 export function JobsScraperCriteria() {
@@ -63,7 +60,6 @@ export function JobsScraperCriteria() {
 function CriteriaSummary({ config }: { config: JobScraperConfig }) {
   return (
     <>
-      <CriteriaGroup label="Posted" items={[formatTimeRange(config)]} />
       <CriteriaGroup label="Location" items={formatLocationModes(config)} />
       <CriteriaGroup label="Roles" items={config.roles} />
       <CriteriaGroup label="Levels" items={config.includedLevels} />
@@ -81,18 +77,6 @@ function CriteriaSummary({ config }: { config: JobScraperConfig }) {
         items={config.excludedTechnologies}
         destructive
       />
-      <div className="border-t pt-5">
-        <p className="mb-3 text-xs font-medium text-muted-foreground">
-          Sources
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {config.sources.map((source) => (
-            <Badge key={source} variant="outline">
-              {source}
-            </Badge>
-          ))}
-        </div>
-      </div>
     </>
   );
 }

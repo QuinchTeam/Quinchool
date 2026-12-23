@@ -11,10 +11,9 @@ export function getTodayInManila(date = new Date()): string {
   return `${read("year")}-${read("month")}-${read("day")}`;
 }
 
-export function shiftDate(date: string, days: number): string {
-  const shifted = new Date(`${date}T00:00:00Z`);
-  shifted.setUTCDate(shifted.getUTCDate() + days);
-  return shifted.toISOString().slice(0, 10);
+export function untilManilaMidnight(now = new Date()) {
+  const midnight = Date.parse(getTodayInManila(now) + "T00:00:00+08:00");
+  return midnight + 86_400_000 - now.getTime() + 500;
 }
 
 const relativeTime = new Intl.RelativeTimeFormat("en");

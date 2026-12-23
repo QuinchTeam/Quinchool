@@ -1,15 +1,21 @@
 # Jobs scraper
 
-Save roles, levels, work modes and boards in **Edit criteria**. Under **Find jobs** choose how to supply listings. All three inputs work with every extraction mode.
+Use **Edit criteria** for roles, levels, technologies and work arrangements. **Scan jobs** checks LinkedIn, JobStreet and OnlineJobs.ph for posts dated today in Manila. At midnight UTC+8 the feed, counts and review list reset. Historical records stay in the database.
 
-- **Automatic · Codex search** uses the paired computer's [web search](https://developers.openai.com/codex/config-basic/) to find individual jobs. Each selected board runs one discovery session, then a second session looks up up to eight job IDs. This uses your ChatGPT allowance even with rules extraction. Keep the computer awake. A failed detail lookup leaves the original snippet available.
-- **Refresh saved details** checks up to eight recent saved search results per selected board, starting with the least recently seen. The paired runner receives only public links and titles alongside the search criteria. The API checks the saved links against your account. Full listings and manual decisions stay protected.
-- **Import Google results** opens a search for each selected board when you click its button. Copy the results with links and paste groups into the editable field. For plain text, put each full HTTPS job URL before its title and snippet. Only the text shown in the field goes into the scan. The input limit is 60,000 characters and the parser considers up to 40 results.
-- **Paste one listing** grades a URL and the listing text you supply. Use this to replace a short snippet with the full details. Quinchool never fetches the pasted URL.
+## One scan
 
-No dedicated search key or board login is required. LinkedIn, JobStreet and OnlineJobs.ph are search filters. FastAPI accepts only individual listing paths from selected boards. It strips tracking parameters, deduplicates by board and job ID and keeps up to ten jobs per board. Search snippets are potential matches or rejections. Unknown dates and relative times in snippets need verification. A search result cannot replace a stored full listing.
+1. Choose agents on one paired computer. Codex starts selected when available. Select Claude or Antigravity to use those subscriptions too. Each CLI uses its own local sign-in and allowance. No search API key is needed.
+2. Each board runs independently. The runner searches the index with each selected agent, combines identical board IDs and requests details for up to eight leads per board. Each agent must report a completed search. Other results survive a failed agent.
+3. FastAPI also reads optional HTML exports. It extracts structured JobPosting data and uses Crawl4AI for dated HTML cards. It normalizes URLs, combines duplicate IDs and considers up to 30 listings per board.
+4. Rules extract facts and compare them to your criteria. Indexed results need an explicit original posting date. Relative labels, update dates, crawl dates, conflicting dates and future timestamps cannot establish freshness. The API checks dates before saving and when reading jobs and counts.
 
-Indexed excerpts can be stale or incomplete. Job IDs must match the same board before combining evidence. The card shows the employment type, technologies and work arrangement when available. Update dates are shown separately and never qualify as posting dates. Missing details remain unconfirmed. Loki records per-board counts for search, enrichment and failures without logging listing text.
+[LinkedIn](https://www.linkedin.com/legal/user-agreement), [JobStreet](https://ph.jobstreet.com/terms) and [OnlineJobs.ph](https://www.onlinejobs.ph/terms) restrict automated access. The runner searches indexes without directly crawling boards. Coverage depends on indexing and dates publishers expose. Some scans can return no verified postings.
+
+### Optional HTML exports
+
+Place job alerts or listing exports you can share in `~/.quinchool/job-alerts/` on the paired computer. You can sync exports there. Every automatic scan sends up to five regular `.html` or `.htm` files modified in the past 24 hours, up to 180,000 bytes each. Only place files there you intend to send in full to Quinchool. The runner leaves them untouched. Clear all agent checkboxes for an exports-only scan.
+
+The parser reads JobPosting JSON-LD or distinct cards with one direct HTTPS listing link and a publication date such as `<time itemprop="datePosted" datetime="2026-12-24">`. Delivery time and file modification time never establish freshness. No links, remote images or scripts in exports are loaded.
 
 ## Match percentage
 
@@ -21,77 +27,14 @@ Tap the percentage on any saved or reviewed job to see how its details match you
 
 The percentage measures confirmed fit. Scan eligibility also considers the source and posting window. Manual decisions and scan verdicts stay independent of the score.
 
-## Extraction
-
-| Mode        | Execution                                                                                                      | External model access            |
-| ----------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Rules only  | FastAPI reads structured data, labels and keywords                                                             | None                             |
-| Workers AI  | FastAPI asks for quoted facts in [JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/) | Workers AI inference credentials |
-| Local agent | A paired computer runs an official CLI, which may ask for the full supplied text after the initial excerpt     | Local CLI login                  |
-
-The fallback checkbox enables rules for unresolved extractions only. There
-is no automatic upgrade to a paid service. All modes keep the original URL,
-deduplicate by board and job ID, use Manila dates, preserve manual decisions
-and report missing evidence for review. The model cannot set the source,
-job ID or verdict. A CLI subscription still has its own usage limits.
-
 ## Pair a computer
 
-1. Install and sign in to an official CLI on the computer that should receive
-   the work. Use a personal account whose terms allow this workflow. The
-   runner discovers `codex`, `claude` and `agy` on PATH at startup.
-2. On Linux with systemd, run `pnpm runner:install` once from the repo
-   root. The user service starts now and at login. Rerun the installer to
-   update it after changing Node versions or runner code. Other systems
-   can run `pnpm runner` in the foreground.
-3. In **Jobs Scraper**, select **Automatic · Codex search** or **Local agent**, then **Connect device** on
-   that computer. Check the account, computer name and CLI list in the new
-   tab and select **Approve connection** within five minutes.
-4. Return to the original tab. Select the online computer and provider
-   after the next refresh (up to ten seconds), then choose **Scan jobs**.
-   The provider uses its own local sign-in. Pairing grants no board access.
-5. **Cancel scan** ends the active lease. **Revoke device** disconnects the
-   device and cancels its active scan. The runner removes the credential
-   on the next rejected poll. To stop automatic startup on Linux, run
-   `systemctl --user disable --now quinchool-runner.service`.
+1. Install and sign in to a supported CLI. Install the runner with `pnpm runner:install` on Linux, or start it with `pnpm runner`. Restart after installing a new CLI.
+2. Open **Jobs Scraper**, choose **Connect device**, verify the device and account, then approve within five minutes. The runner listens only on `127.0.0.1:43821`. Only the initiating tab can approve it. The local token stays in `~/.quinchool/device.json` with mode 0600.
+3. Choose agents on the connected computer. An installed CLI can appear even if its sign-in has expired. Keep the device awake. Use **Cancel scan** to release a lease or **Revoke device** to disconnect.
+4. To disable automatic startup, run `systemctl --user disable --now quinchool-runner.service`. Local development can use `QUINCHOOL_API_URL` and `QUINCHOOL_WEB_URL` with a separate home directory.
 
-The runner accepts browser navigation only on `127.0.0.1:43821`. A
-connection refusal there means the local service is unavailable. Check
-`systemctl --user status quinchool-runner.service`. Only the tab that
-started the connection can approve it. The runner keeps the random
-verifier in memory and sends it to the API after approval. The browser
-sees only a hash. The API stores a hash of the device token and the runner
-stores its credential in `~/.quinchool/device.json` with mode `0600`.
-
-The default API is `https://api.quinchool.quinchy.dev`. For foreground
-development, set `QUINCHOOL_API_URL=http://localhost:3001` and
-`QUINCHOOL_WEB_URL=http://localhost:3000`. Use a separate home directory
-for local credentials and stop the installed service before starting a
-foreground runner on the same port.
-
-The runner invokes fixed executable arguments in a temporary directory.
-Codex runs read-only with shell and plugins disabled. It uses search only for discovery. Claude runs with tools
-disabled. Antigravity is offered only when a dedicated profile's
-`~/.gemini/antigravity-cli/settings.json` contains every entry below under
-[permissions](https://antigravity.google/docs/permissions/?tab=cli).
-Use a dedicated OS account if you also use Antigravity interactively.
-These rules affect other sessions using that profile.
-
-```json
-{
-  "permissions": {
-    "deny": [
-      "command(*)",
-      "unsandboxed(*)",
-      "read_file(*)",
-      "write_file(*)",
-      "read_url(*)",
-      "execute_url(*)",
-      "mcp(*)"
-    ]
-  }
-}
-```
+The runner launches fixed arguments in a temporary directory. Codex runs read-only with the shell disabled. Claude gets WebSearch for discovery. Antigravity uses plan mode and session-scoped deny rules for commands, files, URL access and MCP. No global permission changes are needed.
 
 ## Execution and recovery
 
@@ -111,5 +54,4 @@ can include per-board errors. A failed CLI login requires signing in locally.
 
 The API checks user, device, scan, deadline and lease before saving. Clearing
 the active ID and writing the jobs share one transaction. Expired work can
-no longer save. The next state read clears an expired request. The existing
-14-day freshness filter controls which jobs appear in results.
+no longer save. The next state read clears an expired request. Job dates control visibility independently of the time a scan last saw a result.
