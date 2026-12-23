@@ -49,6 +49,13 @@ export function JobCard({
 }) {
   // matchedSkills is the job's whole stack as the model read it, not only your matches.
   const { state } = useJobsScraper();
+  const company = job.company === "Unknown" ? null : job.company;
+  const location =
+    job.location !== "Unknown"
+      ? job.location
+      : job.country !== "Unknown"
+        ? job.country
+        : null;
   const requiredStack = new Set(
     state?.config.requiredTechnologies.map((tech) => tech.toLowerCase()),
   );
@@ -80,22 +87,33 @@ export function JobCard({
             {job.isManualClassification ? (
               <Badge variant="outline">Set by you</Badge>
             ) : null}
-            <Badge variant="secondary">{job.workMode}</Badge>
-            <Badge variant="outline">{job.level}</Badge>
+            {job.employmentType ? (
+              <Badge variant="secondary">{job.employmentType}</Badge>
+            ) : null}
+            {job.workMode !== "Unclear" ? (
+              <Badge variant="secondary">{job.workMode}</Badge>
+            ) : null}
+            {job.level !== "Unknown" ? (
+              <Badge variant="outline">{job.level}</Badge>
+            ) : null}
           </div>
           <SourceLogo source={job.source} />
         </div>
 
         <div className="grid gap-1">
           <h3 className="text-base font-semibold">{job.title}</h3>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            <span>{job.company}</span>
-            {/* Pin stays full size and aligned to the first line when the location wraps. */}
-            <span className="flex min-w-0 items-start gap-1">
-              <AppIcon icon={MapPinIcon} className="h-lh w-4 shrink-0" />
-              <span className="min-w-0">{job.location}</span>
-            </span>
-          </p>
+          {company || location ? (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              {company ? <span>{company}</span> : null}
+              {/* Pin stays full size and aligned to the first line when the location wraps. */}
+              {location ? (
+                <span className="flex min-w-0 items-start gap-1">
+                  <AppIcon icon={MapPinIcon} className="h-lh w-4 shrink-0" />
+                  <span className="min-w-0">{location}</span>
+                </span>
+              ) : null}
+            </p>
+          ) : null}
         </div>
 
         {job.matchedSkills.length > 0 ? (
@@ -192,13 +210,20 @@ function JobDates({ job }: { job: SavedJob }) {
 
   return (
     <dl className="grid grid-cols-2 gap-3 rounded-md border p-3">
-      <JobDate
-        label={`Posted on ${job.source}`}
-        value={
-          posted ? (job.postedAt ? formatDateTime : formatDate)(posted) : null
-        }
-        age={posted ? formatAge(posted, !job.postedAt) : null}
-      />
+      {posted ? (
+        <JobDate
+          label={`Posted on ${job.source}`}
+          value={(job.postedAt ? formatDateTime : formatDate)(posted)}
+          age={formatAge(posted, !job.postedAt)}
+        />
+      ) : null}
+      {job.listingUpdatedDate ? (
+        <JobDate
+          label={"Updated on " + job.source}
+          value={formatDate(job.listingUpdatedDate)}
+          age={formatAge(job.listingUpdatedDate + "T00:00:00+08:00", true)}
+        />
+      ) : null}
       <JobDate
         label="Added"
         value={formatDateTime(job.firstSeenAt)}
@@ -215,12 +240,12 @@ function JobDate({
 }: {
   age: string | null;
   label: string;
-  value: string | null;
+  value: string;
 }) {
   return (
     <div className="grid content-start gap-0.5">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium">{value ?? "Unknown"}</dd>
+      <dd className="text-sm font-medium">{value}</dd>
       {age ? <dd className="text-xs text-muted-foreground">{age}</dd> : null}
     </div>
   );

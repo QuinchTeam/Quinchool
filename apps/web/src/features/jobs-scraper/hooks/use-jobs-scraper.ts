@@ -53,11 +53,15 @@ export function useJobsScraper() {
         method: "POST",
         body: JSON.stringify({
           mode: options.mode,
-          discovery: options.discovery,
+          discovery:
+            options.discovery === "refresh" ? "codex" : options.discovery,
+          refresh: options.discovery === "refresh",
           searchText:
             options.discovery === "google" ? options.searchText : undefined,
           fallback: options.mode !== "rule-based" && options.fallback,
-          ...(options.mode === "agentic" || options.discovery === "codex"
+          ...(options.mode === "agentic" ||
+          options.discovery === "codex" ||
+          options.discovery === "refresh"
             ? { deviceId, provider }
             : {}),
           listings:

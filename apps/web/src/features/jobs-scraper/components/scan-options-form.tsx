@@ -130,7 +130,9 @@ export function ScanOptionsForm() {
                 </FormItem>
               )}
             />
-            {mode === "agentic" || discovery === "codex" ? (
+            {mode === "agentic" ||
+            discovery === "codex" ||
+            discovery === "refresh" ? (
               <RunnerOptions />
             ) : null}
             {mode !== "rule-based" ? (
@@ -193,7 +195,8 @@ export function ScanOptionsForm() {
 
 function RunnerOptions() {
   const { control, setValue } = useFormContext<ScanOptions>();
-  const automatic = useWatch({ control, name: "discovery" }) === "codex";
+  const discovery = useWatch({ control, name: "discovery" });
+  const automatic = discovery === "codex" || discovery === "refresh";
   const agentic = useWatch({ control, name: "mode" }) === "agentic";
   const selected = useWatch({ control, name: "runner" });
   const { devices, revoke } = useRunners();
@@ -262,11 +265,13 @@ function RunnerOptions() {
         )}
       />
       <p className="text-sm text-muted-foreground">
-        {automatic
-          ? "Codex runs one search session per selected board using your ChatGPT allowance. Keep the paired computer awake. Results may be incomplete."
-          : available
-            ? "The selected CLI receives the listing text. Keep your computer awake during scans."
-            : "Connect this computer to use a local CLI. The runner must be installed and running."}
+        {discovery === "refresh"
+          ? "Codex checks up to eight saved matches per selected board by job ID. It uses your ChatGPT allowance. Keep the paired computer awake."
+          : automatic
+            ? "Codex searches each board, then looks up job details. Both steps use your ChatGPT allowance. Keep the paired computer awake."
+            : available
+              ? "The selected CLI receives the listing text. Keep your computer awake during scans."
+              : "Connect this computer to use a local CLI. The runner must be installed and running."}
       </p>
       {devices.data?.map((device) => (
         <div key={device.id} className="grid gap-2 text-sm">

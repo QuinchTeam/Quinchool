@@ -2,11 +2,14 @@
 
 Save roles, levels, work modes and boards in **Edit criteria**. Under **Find jobs** choose how to supply listings. All three inputs work with every extraction mode.
 
-- **Automatic · Codex search** sends the selected boards, roles and Philippine work modes to the paired computer. Its signed-in Codex CLI uses [web search](https://developers.openai.com/codex/config-basic/) and consumes subscription usage, even with rules extraction. Keep that computer awake. Each selected board runs a separate Codex session, which asks for up to eight individual job links and requires a completed web search event. FastAPI grades the results against your dates and other criteria. Loki records per-board search counts, returned candidates, accepted links and failures without storing the search text. A model can still return an incorrect link or snippet.
+- **Automatic · Codex search** uses the paired computer's [web search](https://developers.openai.com/codex/config-basic/) to find individual jobs. Each selected board runs one discovery session, then a second session looks up up to eight job IDs. This uses your ChatGPT allowance even with rules extraction. Keep the computer awake. A failed detail lookup leaves the original snippet available.
+- **Refresh saved details** checks up to eight recent saved search results per selected board, starting with the least recently seen. The paired runner receives only public links and titles alongside the search criteria. The API checks the saved links against your account. Full listings and manual decisions stay protected.
 - **Import Google results** opens a search for each selected board when you click its button. Copy the results with links and paste groups into the editable field. For plain text, put each full HTTPS job URL before its title and snippet. Only the text shown in the field goes into the scan. The input limit is 60,000 characters and the parser considers up to 40 results.
 - **Paste one listing** grades a URL and the listing text you supply. Use this to replace a short snippet with the full details. Quinchool never fetches the pasted URL.
 
 No dedicated search key or board login is required. LinkedIn, JobStreet and OnlineJobs.ph are search filters. FastAPI accepts only individual listing paths from selected boards. It strips tracking parameters, deduplicates by board and job ID and keeps up to ten jobs per board. Search snippets are potential matches or rejections. Unknown dates and relative times in snippets need verification. A search result cannot replace a stored full listing.
+
+Indexed excerpts can be stale or incomplete. Job IDs must match the same board before combining evidence. The card shows the employment type, technologies and work arrangement when available. Update dates are shown separately and never qualify as posting dates. Missing details remain unconfirmed. Loki records per-board counts for search, enrichment and failures without logging listing text.
 
 ## Extraction
 

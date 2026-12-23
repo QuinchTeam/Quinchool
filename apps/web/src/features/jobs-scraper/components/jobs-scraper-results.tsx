@@ -39,7 +39,7 @@ export function JobsScraperResults() {
       toast.success("Scan complete", {
         description:
           count === 0
-            ? "No new jobs this time."
+            ? "Review saved jobs and scan details below."
             : `${count} new ${count === 1 ? "job" : "jobs"} found.`,
       });
     }

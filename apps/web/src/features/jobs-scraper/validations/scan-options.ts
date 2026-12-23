@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const discoveryMethods = {
   codex: "Automatic · Codex search",
+  refresh: "Refresh saved details",
   google: "Import Google results",
   listing: "Paste one listing",
 };
@@ -14,7 +15,7 @@ export const modes = {
 
 export const scanOptions = z
   .object({
-    discovery: z.enum(["codex", "google", "listing"]),
+    discovery: z.enum(["codex", "refresh", "google", "listing"]),
     searchText: z.string(),
     mode: z.enum(["rule-based", "llm-based", "agentic"]),
     fallback: z.boolean(),
@@ -24,7 +25,9 @@ export const scanOptions = z
   })
   .superRefine((input, ctx) => {
     if (
-      (input.mode === "agentic" || input.discovery === "codex") &&
+      (input.mode === "agentic" ||
+        input.discovery === "codex" ||
+        input.discovery === "refresh") &&
       !input.runner
     ) {
       ctx.addIssue({

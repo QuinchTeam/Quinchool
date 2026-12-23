@@ -12,6 +12,9 @@ export interface SavedJob {
   firstSeenAt: string;
   id: string;
   isManualClassification: boolean;
+  isSearchResult: boolean;
+  employmentType?: string | null;
+  listingUpdatedDate?: string | null;
   isNew: boolean;
   lastSeenAt: string;
   level: string;
