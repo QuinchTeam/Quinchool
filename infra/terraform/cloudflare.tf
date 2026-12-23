@@ -22,13 +22,13 @@ provider "cloudflare" {}
 
 resource "cloudflare_queue" "scans" {
   account_id = var.cloudflare_account_id
-  name       = "quinchool-scans"
+  queue_name = "quinchool-scans"
 }
 
 # Adopt the existing private bucket without copying or exposing any avatars.
 import {
   to = cloudflare_r2_bucket.uploads
-  id = "${var.cloudflare_account_id}/quinchool-uploads"
+  id = "${var.cloudflare_account_id}/quinchool-uploads/default"
 }
 
 resource "cloudflare_r2_bucket" "uploads" {
