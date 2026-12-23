@@ -4,10 +4,15 @@ import {
   UnauthorizedException,
   UnprocessableEntityException,
 } from "@nestjs/common";
+import { domainLog } from "@quinchool/observability/server";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../core/database/prisma/prisma.service";
-import { scanRequestSchema, type ScanOptions } from "./jobs-scraper.contract";
+import {
+  scanRequestSchema,
+  type ScanOptions,
+  type BoardSearchStats,
+} from "./jobs-scraper.contract";
 import { activeLease, clearScan } from "./jobs-scraper.repository";
 import { JobsScraperService } from "./jobs-scraper.service";
 
@@ -157,28 +162,12 @@ export class RunnerService {
       deadline: row.scanDeadline,
     };
     if (row.scanStep === "SEARCHING") {
-      const {
-        roles,
-        sources,
-        timeRange,
-        customStartDate,
-        customEndDate,
-        philippinesWorkModes,
-        worldwideWorkModes,
-      } = request.config;
+      const { roles, sources, philippinesWorkModes } = request.config;
       return {
         ...task,
         kind: "web-search",
         provider: "codex",
-        criteria: {
-          roles,
-          sources,
-          timeRange,
-          customStartDate,
-          customEndDate,
-          philippinesWorkModes,
-          worldwideWorkModes,
-        },
+        criteria: { roles, sources, philippinesWorkModes },
       };
     }
     return {
@@ -212,6 +201,7 @@ export class RunnerService {
     scanId: string,
     lease: string,
     listings: { url: string; content: string }[] | null,
+    stats: BoardSearchStats[],
   ) {
     const { id, userId } = await this.authenticate(header);
     const where = {
@@ -240,7 +230,13 @@ export class RunnerService {
                 "Codex search failed. Check your CLI sign-in and usage limits, or import Google results.",
             }
           : {
-              scanRequest: { ...request, listings },
+              scanRequest: {
+                ...request,
+                listings,
+                failedSources: stats
+                  .filter((s) => s.failed)
+                  .map((s) => s.source),
+              },
               scanPrepared: Prisma.DbNull,
               scanLeaseId: null,
               scanLeaseUntil: null,
@@ -249,6 +245,20 @@ export class RunnerService {
             },
     });
     if (!updated.count) throw new ConflictException("Inactive search lease.");
+    for (const { source, searches, returned, accepted, failed } of stats) {
+      domainLog(
+        failed || !accepted ? "warn" : "info",
+        "jobs-scraper.discovery." + source,
+        {
+          domain: "jobs-scraper",
+          scanId,
+          searches,
+          returned,
+          accepted,
+          failed: Number(failed),
+        },
+      );
+    }
     if (listings !== null) await this.scans.enqueue(userId, scanId);
     return { accepted: true };
   }

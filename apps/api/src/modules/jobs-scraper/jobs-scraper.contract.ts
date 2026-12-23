@@ -98,7 +98,18 @@ export const scanOptionsSchema = options.prefault({}).refine((input) => {
 
 export type ScanOptions = z.output<typeof scanOptionsSchema>;
 
+export const boardSearchStats = z.object({
+  source: z.enum(JOB_SOURCES),
+  searches: z.int().nonnegative(),
+  returned: z.int().nonnegative(),
+  accepted: z.int().min(0).max(10),
+  failed: z.boolean(),
+});
+
+export type BoardSearchStats = z.output<typeof boardSearchStats>;
+
 export const scanRequestSchema = z.object({
+  failedSources: z.array(z.enum(JOB_SOURCES)).max(3).optional(),
   ...options.shape,
   config: jobScraperConfigSchema,
   scanId: z.string().min(1).optional(),

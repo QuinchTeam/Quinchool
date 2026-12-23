@@ -263,7 +263,7 @@ function RunnerOptions() {
       />
       <p className="text-sm text-muted-foreground">
         {automatic
-          ? "Codex searches the web with your saved criteria and uses your ChatGPT allowance. Keep the paired computer awake. Results may be incomplete."
+          ? "Codex runs one search session per selected board using your ChatGPT allowance. Keep the paired computer awake. Results may be incomplete."
           : available
             ? "The selected CLI receives the listing text. Keep your computer awake during scans."
             : "Connect this computer to use a local CLI. The runner must be installed and running."}

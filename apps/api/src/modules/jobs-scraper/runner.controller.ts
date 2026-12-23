@@ -16,7 +16,7 @@ import { z } from "zod";
 import { env } from "../../core/config/env";
 import { SessionGuard, UserId } from "../../core/auth/session.guard";
 import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
-import { runnerProvider } from "./jobs-scraper.contract";
+import { boardSearchStats, runnerProvider } from "./jobs-scraper.contract";
 import { RunnerService } from "./runner.service";
 
 const poll = z.object({
@@ -24,6 +24,7 @@ const poll = z.object({
   webSearch: z.boolean().default(false),
 });
 const discovery = z.object({
+  stats: z.array(boardSearchStats).max(3).default([]),
   lease: z.uuid(),
   listings: z
     .array(
@@ -113,7 +114,13 @@ export class RunnerController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(discovery)) input: z.infer<typeof discovery>,
   ) {
-    return this.runners.discover(header, id, input.lease, input.listings);
+    return this.runners.discover(
+      header,
+      id,
+      input.lease,
+      input.listings,
+      input.stats,
+    );
   }
 
   @Post("leases/:id/results")
