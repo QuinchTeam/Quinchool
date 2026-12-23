@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections import Counter
 from datetime import datetime
 
 from app.core.logging import elapsed_ms, log_jobs_scraper
@@ -70,7 +71,9 @@ async def scan_jobs(
     started = time.monotonic()
     async with asyncio.timeout(270):
         if prepared is None:
-            prepared = await prepare_scan(request, on_step)
+            prepared = await prepare_scan(
+                request.model_copy(update={"scanned_at": scanned_at}), on_step
+            )
         await on_step("ANALYZING", len(prepared.documents))
         result = await extract_jobs(
             request, prepared, scanned_at, evidence, started + 260
@@ -82,16 +85,25 @@ async def scan_jobs(
             result, request.config, scanned_at, descriptions
         ):
             job = entry[1]
-            if not posted_today(job.posted_date, job.posted_at, scanned_at):
-                skipped[job.source] = skipped.get(job.source, 0) + 1
+            if posted_today(job.posted_date, job.posted_at, scanned_at):
+                classified.append(_to_scanned_job(entry, descriptions))
                 continue
-            classified.append(_to_scanned_job(entry, descriptions))
-        for source, count in skipped.items():
+            if job.posted_date:
+                reason = "outside today's Manila window"
+            elif job.listing_updated_date:
+                reason = "with only an update date"
+            elif (
+                job.url.lower() in descriptions
+                and "Posting age:" in descriptions[job.url.lower()]
+            ):
+                reason = "with an unverified posting age"
+            else:
+                reason = "without a posting date"
+            skipped.setdefault(job.source, Counter())[reason] += 1
+        for source, counts in skipped.items():
+            summary = ", ".join(f"{count} {reason}" for reason, count in counts.items())
             prepared.source_issues.append(
-                JobSourceIssue(
-                    source=source,
-                    message=f"Skipped {count} without a confirmed posting date today in Manila.",
-                )
+                JobSourceIssue(source=source, message=f"Skipped {summary}.")
             )
         return _complete(
             request,

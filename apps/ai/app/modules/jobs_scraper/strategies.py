@@ -11,12 +11,10 @@ from datetime import datetime
 import httpx
 
 from app.core.telemetry import domain_operation
+from app.lib.jobs_scraper.dates import absolute_date, posting_evidence
 from app.lib.jobs_scraper.rules import (
-    MANILA,
     find_matching_criterion,
-    infer_posted_at,
     matches_role,
-    posted_today,
     text_matches_criterion,
 )
 from app.lib.llm.errors import ProviderHttpError
@@ -114,35 +112,6 @@ def quoted_facts(value: object, document: JobDocument) -> ListingFacts:
     return facts
 
 
-def _posting(label: str, now: datetime) -> tuple[str | None, str | None]:
-    iso = re.search(r"\d{4}-\d{2}-\d{2}(?:T[\d:.+-]+Z?)?", label)
-    try:
-        if iso:
-            stamp = datetime.fromisoformat(iso[0])
-            if stamp.tzinfo:
-                return stamp.astimezone(MANILA).date().isoformat(), stamp.isoformat()
-            if "T" in iso[0]:
-                local = stamp.replace(tzinfo=MANILA)
-                return local.date().isoformat(), local.isoformat()
-            return stamp.date().isoformat(), None
-        if named := re.search(r"\b[A-Za-z]{3,9} \d{1,2},? \d{4}\b", label):
-            for fmt in ("%b %d %Y", "%B %d %Y"):
-                try:
-                    return datetime.strptime(
-                        named[0].replace(",", ""), fmt
-                    ).date().isoformat(), None
-                except ValueError:
-                    continue
-        relative = infer_posted_at(label, now)
-        if relative:
-            return datetime.fromisoformat(relative).astimezone(
-                MANILA
-            ).date().isoformat(), relative
-    except (OverflowError, ValueError):
-        pass
-    return None, None
-
-
 def _candidate(
     facts: ListingFacts,
     document: JobDocument,
@@ -171,39 +140,15 @@ def _candidate(
         mode = "Remote"
 
     updated_label = _field(text, "updated|date updated|last updated")
-    updated_date = (
-        _posting(updated_label, now)[0]
-        if updated_label and not infer_posted_at(updated_label, now)
-        else None
-    )
-    explicit_post = _field(text, "posted|date posted|posted on|dateposted|published")
-    posted_label = explicit_post or facts.posted_text
-    if not explicit_post and (
-        re.search(r"updated", posted_label, re.IGNORECASE)
-        or (posted_label and posted_label.casefold() in updated_label.casefold())
+    updated_date = absolute_date(updated_label)[0]
+    live_label = facts.posted_text.strip()
+    if (
+        search_results
+        or live_label.casefold() in updated_label.casefold()
+        or "updated" in live_label.lower()
     ):
-        posted_label = ""
-    # Search and saved HTML can be stale. Never anchor a relative label to the scan.
-    if search_results:
-        posted_label = ""
-        for label in re.findall(
-            r"^[ \t#*]*(?:date ?posted|posted(?: on)?|published)[ \t]*:[ \t]*([^\n]+)",
-            text,
-            re.IGNORECASE | re.MULTILINE,
-        ):
-            if infer_posted_at(label, now) or re.search(
-                r"updated|expires?|indexed|crawled", label, re.IGNORECASE
-            ):
-                continue
-            day, timestamp = _posting(label, now)
-            if not day:
-                continue
-            if not posted_today(day, timestamp, now):
-                posted_label = ""
-                break
-            if not posted_label or timestamp:
-                posted_label = label.strip()
-    date, stamp = _posting(posted_label, now)
+        live_label = ""
+    date, stamp, posted_label = posting_evidence(text, now, live_label=live_label)
     employment = _field(text, "type of work|employment type|job type")
     if not employment and (
         match := re.search(
@@ -275,7 +220,7 @@ def _candidate(
             for line in text.splitlines()
             if line.strip()
             and not re.match(
-                r"^(?:title|company|country|location|level|work mode|employment type|updated|posted):",
+                r"^(?:title|company|country|location|level|work mode|employment type|updated|posted|posted on|listed on|posting age|dateposted|listingdate|published):",
                 line,
                 re.IGNORECASE,
             )

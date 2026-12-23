@@ -7,6 +7,7 @@ from collections.abc import Iterator
 
 from bs4 import BeautifulSoup
 
+from app.lib.jobs_scraper.rules import get_job_source_from_url
 from app.modules.jobs_scraper.schemas import Listing
 
 
@@ -62,9 +63,60 @@ def _structured(soup: BeautifulSoup) -> Iterator[Listing]:
                 yield listing
 
 
+def _page(soup: BeautifulSoup) -> Listing | None:
+    # A saved job detail page can have no card wrapper or JSON-LD. Only use
+    # its own publication marker, never dates from related listing cards.
+    canonical = soup.select_one(
+        'link[rel="canonical"][href], meta[property="og:url"][content]'
+    )
+    title = soup.select_one("h1") or soup.title
+    if not canonical or not title:
+        return None
+    url = str(canonical.get("href") or canonical.get("content") or "")
+    try:
+        source = get_job_source_from_url(url)
+    except ValueError:
+        return None
+    if not source:
+        return None
+    selector = {
+        "LinkedIn": "time.posted-time-ago__text[datetime], .top-card-layout time[datetime]",
+        "JobStreet": '[data-automation="job-detail-date"] time[datetime], time[data-automation="job-detail-date"]',
+        "OnlineJobs.ph": '[itemprop="datePosted"], .date-posted',
+    }[source]
+    dates = soup.select(
+        selector + ', meta[property="article:published_time"], [itemprop="datePosted"]'
+    )
+    if not dates and source == "OnlineJobs.ph":
+        label = soup.find(
+            string=lambda value: bool(value and value.strip().lower() == "date posted")
+        )
+        if label and label.parent and (sibling := label.parent.find_next_sibling()):
+            dates = [sibling]
+    if len(dates) != 1 or dates[0].find_parent(["li", "aside"]):
+        return None
+    marker = dates[0]
+    posted = (
+        marker.get("datetime")
+        or marker.get("content")
+        or marker.get_text(" ", strip=True)
+    )
+    description = soup.select_one(
+        '[itemprop="description"], .show-more-less-html__markup, [data-automation="jobAdDetails"]'
+    )
+    return _listing(
+        url,
+        title.get_text(" ", strip=True),
+        posted,
+        description.get_text(" ", strip=True) if description else "",
+    )
+
+
 def alert_listings(html: str) -> Iterator[Listing]:
     soup = BeautifulSoup(html, "html.parser")
     yield from _structured(soup)
+    if listing := _page(soup):
+        yield listing
     # Keep each link, title and publication date within its own card.
     from crawl4ai.extraction_strategy import JsonCssExtractionStrategy
 
@@ -86,7 +138,7 @@ def alert_listings(html: str) -> Iterator[Listing]:
                 },
                 {
                     "name": "timestamp",
-                    "selector": "time[itemprop=datePosted], time.published, time[pubdate]",
+                    "selector": "time[itemprop=datePosted], time.published, time[pubdate], time.posted-time-ago__text, time[data-automation=jobListingDate]",
                     "type": "attribute",
                     "attribute": "datetime",
                 },

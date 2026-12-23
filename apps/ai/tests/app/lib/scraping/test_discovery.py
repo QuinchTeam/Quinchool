@@ -227,3 +227,105 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             request, datetime.fromisoformat("2026-12-24T00:15:00+08:00")
         )
         self.assertEqual({job.source_job_id for job in result.jobs}, {"23", "42"})
+
+    async def test_publication_labels_and_snapshot_bound_ages(self):
+        now = datetime.fromisoformat("2026-12-24T10:30:00+08:00")
+        labels = [
+            "Listed on 24 December 2026",
+            '"datePosted": "2026-12-23T17:40:00Z"',
+            "Published on: Dec 24, 2026",
+            "Posting age: 45 minuto nakalipas | Snapshot: 2026-12-24T09:25:00+08:00",
+            "Posting age: 2h ago | Snapshot: 2026-12-24T09:00:00+08:00",
+            "Posting age: 2h ago | Snapshot: 2026-12-24T02:45:00+08:00",
+            "Posting age: 20 minutes ago | Snapshot: 2026-11-24T12:00:00Z",
+            "Posting age: 1h ago | Snapshot: 2026-12-24",
+            "Posting age: 1h ago | Snapshot: 2026-12-24T12:00:00+08:00",
+            "DATE UPDATED\nDec 24, 2026",
+            "Reposted on 24 December 2026",
+            "Posted: 2 hours ago | Apply by 24 December 2026",
+            "Listed on 12/24/2026",
+            "Date posted:\n24 Dec 2026",
+        ]
+        request = ScanRequest(
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            discovery="automatic",
+            listings=[
+                Listing(
+                    url=f"https://ph.linkedin.com/jobs/view/developer-{i}",
+                    content=f"Title: Developer\n{label}",
+                )
+                for i, label in enumerate(labels)
+            ],
+        )
+        result = await scan_jobs(request, now)
+        self.assertEqual(
+            {j.source_job_id for j in result.jobs},
+            {"0", "1", "2", "3", "4", "12", "13"},
+        )
+        self.assertTrue(all(j.posted_date == "2026-12-24" for j in result.jobs))
+        self.assertTrue(
+            all(not j.posted_at for j in result.jobs if j.source_job_id in {"3", "4"})
+        )
+        self.assertTrue(
+            any(
+                "only an update date" in issue.message for issue in result.source_issues
+            )
+        )
+
+    async def test_saved_individual_pages_use_board_metadata_and_reject_only_updated(
+        self,
+    ):
+        pages = [
+            (
+                "https://ph.linkedin.com/jobs/view/developer-123",
+                '<time class="posted-time-ago__text" datetime="2026-12-24">1h ago</time>',
+            ),
+            (
+                "https://ph.jobstreet.com/job/124",
+                '<time data-automation="job-detail-date" datetime="2026-12-24">2h ago</time>',
+            ),
+            (
+                "https://www.onlinejobs.ph/jobseekers/job/developer-125",
+                "<h3>DATE POSTED</h3><p>Dec 24, 2026</p>",
+            ),
+            (
+                "https://www.onlinejobs.ph/jobseekers/job/developer-126",
+                "<h3>DATE UPDATED</h3><p>Dec 24, 2026</p>",
+            ),
+        ]
+        request = ScanRequest(
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            discovery="automatic",
+            alert_html=[
+                f'<link rel="canonical" href="{link}"><h1>Developer</h1>{body}'
+                for link, body in pages
+            ],
+        )
+        result = await scan_jobs(
+            request, datetime.fromisoformat("2026-12-24T10:30:00+08:00")
+        )
+        self.assertEqual({j.source_job_id for j in result.jobs}, {"123", "124", "125"})
+
+    async def test_old_alerts_do_not_crowd_out_a_verified_link(self):
+        listings = [
+            Listing(
+                url=f"https://ph.jobstreet.com/job/{i}",
+                content="Title: Developer\nPosted: 2026-11-10",
+            )
+            for i in range(30)
+        ]
+        listings.append(
+            Listing(
+                url="https://ph.jobstreet.com/job/999",
+                content="Title: Developer\nListed on 24 December 2026",
+            )
+        )
+        result = await scan_jobs(
+            ScanRequest(
+                config=DEFAULT_JOB_SCRAPER_CONFIG,
+                discovery="automatic",
+                listings=listings,
+            ),
+            datetime.fromisoformat("2026-12-24T10:30:00+08:00"),
+        )
+        self.assertEqual([j.source_job_id for j in result.jobs], ["999"])

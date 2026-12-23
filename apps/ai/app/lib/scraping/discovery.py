@@ -5,7 +5,12 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from app.lib.jobs_scraper.rules import get_job_source_from_url, get_source_job_id
+from app.lib.jobs_scraper.dates import posting_evidence
+from app.lib.jobs_scraper.rules import (
+    get_job_source_from_url,
+    get_source_job_id,
+    posted_today,
+)
 from app.modules.jobs_scraper.schemas import (
     JOB_URL_PREFIXES,
     JobDocument,
@@ -83,17 +88,6 @@ def prepare_documents(request: ScanRequest) -> PreparedScan:
             "info", "alerts.completed", request.scan_id, {"listingCount": len(alerts)}
         )
         listings = [*alerts, *listings]
-    if request.discovery == "automatic":
-        listings = sorted(
-            listings,
-            key=lambda item: (
-                not re.search(
-                    r"^(?:date ?posted|posted(?: on)?|published):",
-                    item.content,
-                    re.IGNORECASE | re.MULTILINE,
-                )
-            ),
-        )
     for listing in listings:
         try:
             source = get_job_source_from_url(listing.url)
@@ -117,13 +111,32 @@ def prepare_documents(request: ScanRequest) -> PreparedScan:
                 continue
             if len(previous.content) >= len(listing.content):
                 continue
-        elif counts[source] >= MAX_JOBS_PER_SOURCE:
+        elif request.discovery != "automatic" and counts[source] >= MAX_JOBS_PER_SOURCE:
             if request.search_results:
                 continue
             raise ValueError("Too many listings for one board.")
         else:
             counts[source] += 1
         documents[key] = JobDocument(url=url, source=source, content=listing.content)
+    if request.discovery == "automatic":
+        from datetime import UTC, datetime
+
+        now = request.scanned_at or datetime.now(UTC)
+
+        def rank(document: JobDocument) -> int:
+            day, stamp, _ = posting_evidence(document.content, now)
+            if posted_today(day, stamp, now):
+                return 0
+            return 1 if not day else 2
+
+        # Resolve duplicate and conflicting dates before applying the per-board cap.
+        counts = dict.fromkeys(sources, 0)
+        ordered = sorted(documents.items(), key=lambda pair: rank(pair[1]))
+        documents = {}
+        for key, document in ordered:
+            if counts[document.source] < MAX_JOBS_PER_SOURCE:
+                counts[document.source] += 1
+                documents[key] = document
     issues = [
         JobSourceIssue(
             source=source,
@@ -132,7 +145,7 @@ def prepare_documents(request: ScanRequest) -> PreparedScan:
                 if source in request.failed_sources
                 else "No additional details found. Saved jobs were left unchanged."
                 if request.refresh
-                else "No individual listings returned for today."
+                else "No individual job links found. No posting dates to check."
             ),
         )
         for source in sources
