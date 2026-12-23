@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import {
   DEFAULT_JOB_SCRAPER_CONFIG,
-  getSourceJobId,
+  storedJobScraperConfigSchema,
   getUnsetScanCriteria,
   jobScraperConfigSchema,
   mapScanFailure,
@@ -24,16 +24,18 @@ const validConfig = {
   philippinesWorkModes: [],
 };
 
-test("Indeed jobs keep distinct query-based IDs", () => {
-  const first = "https://ph.indeed.com/viewjob?jk=c58dcfbe410f0392";
-  const second = "https://ph.indeed.com/viewjob?jk=018aef0e739c7ac9";
-  assert.equal(getSourceJobId(first, "Indeed"), "c58dcfbe410f0392");
-  assert.equal(getSourceJobId(second, "Indeed"), "018aef0e739c7ac9");
-  assert.deepEqual(
-    jobScraperConfigSchema.parse({ ...validConfig, sources: ["Indeed"] })
-      .sources,
-    ["Indeed"],
-  );
+test("retired boards disappear from saved preferences without widening a scan", () => {
+  const mixed = { ...validConfig, sources: ["Retired board", "JobStreet"] };
+  assert.deepEqual(storedJobScraperConfigSchema.parse(mixed).sources, [
+    "JobStreet",
+  ]);
+  assert.equal(jobScraperConfigSchema.safeParse(mixed).success, false);
+  const retired = storedJobScraperConfigSchema.parse({
+    ...validConfig,
+    sources: ["Retired board"],
+  });
+  assert.deepEqual(getUnsetScanCriteria(retired), ["a source"]);
+  assert.equal(scanRequestSchema.safeParse({ config: retired }).success, false);
 });
 
 test("dedupes criteria case-insensitively and keeps the first spelling", () => {

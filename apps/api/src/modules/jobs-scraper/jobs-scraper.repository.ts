@@ -6,7 +6,8 @@ import {
   DEFAULT_JOB_SCRAPER_CONFIG,
   getSourceJobId,
   type JobScraperConfig,
-  jobScraperConfigSchema,
+  storedJobScraperConfigSchema,
+  JOB_SOURCES,
   type JobScraperState,
   type JobSourceIssue,
   type SavedJob,
@@ -165,7 +166,9 @@ export class JobsScraperRepository {
         0,
       ),
       scan: { ...toScanStatus(config), id: config.activeScanId },
-      sourceIssues: config.scanSourceIssues as unknown as JobSourceIssue[],
+      sourceIssues: (
+        config.scanSourceIssues as unknown as JobSourceIssue[]
+      ).filter((issue) => JOB_SOURCES.includes(issue.source)),
     };
   }
 
@@ -456,7 +459,7 @@ function toJobScraperConfig(config: {
   timeRange: string;
   worldwideWorkModes: string[];
 }): JobScraperConfig {
-  return jobScraperConfigSchema.parse({
+  return storedJobScraperConfigSchema.parse({
     roles: config.roles,
     includedLevels: config.includedLevels,
     requiredTechnologies: config.requiredTechnologies,
@@ -513,7 +516,7 @@ function toSavedJob(
     postedDate: job.postedDate?.toISOString().slice(0, 10) ?? null,
     postedText: job.postedText,
     reviewReasons: job.reviewReasons,
-    source: job.source as SavedJob["source"],
+    source: job.source,
     sourceJobId: job.sourceJobId,
     summary: job.summary,
     title: job.title,

@@ -21,7 +21,7 @@ export interface SavedJob {
   postedDate: string | null;
   postedText: string | null;
   reviewReasons: string[];
-  source: (typeof JOB_SOURCES)[number];
+  source: string;
   summary: string;
   title: string;
   url: string;

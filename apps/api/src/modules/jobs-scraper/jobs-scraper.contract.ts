@@ -1,11 +1,6 @@
 import { z } from "zod";
 
-export const JOB_SOURCES = [
-  "LinkedIn",
-  "JobStreet",
-  "OnlineJobs.ph",
-  "Indeed",
-] as const;
+export const JOB_SOURCES = ["LinkedIn", "JobStreet", "OnlineJobs.ph"] as const;
 export const JOB_WORK_MODES = ["Remote", "Hybrid", "Onsite"] as const;
 export const JOB_TIME_RANGES = [
   "LAST_HOUR",
@@ -21,15 +16,19 @@ const criteriaSchema = z
   .max(30)
   .transform(uniqueStrings);
 
-// Empty criteria can be saved; scan readiness is checked separately.
-export const jobScraperConfigSchema = z
+// Saved preferences can reference retired boards. Never select new ones on the user’s behalf.
+export const storedJobScraperConfigSchema = z
   .object({
     roles: criteriaSchema,
     includedLevels: criteriaSchema,
     requiredTechnologies: criteriaSchema,
     excludedLevels: criteriaSchema,
     excludedTechnologies: criteriaSchema,
-    sources: z.array(z.enum(JOB_SOURCES)).min(1).transform(uniqueStrings),
+    sources: z
+      .array(z.string())
+      .transform((saved) =>
+        JOB_SOURCES.filter((source) => saved.includes(source)),
+      ),
     timeRange: z.enum(JOB_TIME_RANGES),
     customStartDate: z.iso.date().nullable(),
     customEndDate: z.iso.date().nullable(),
@@ -63,6 +62,10 @@ export const jobScraperConfigSchema = z
       });
     }
   });
+
+export const jobScraperConfigSchema = storedJobScraperConfigSchema.safeExtend({
+  sources: z.array(z.enum(JOB_SOURCES)).min(1).transform(uniqueStrings),
+});
 
 export type JobScraperConfig = z.infer<typeof jobScraperConfigSchema>;
 
@@ -196,7 +199,8 @@ export const classificationUpdateSchema = z.object({
 
 export type ClassificationUpdate = z.infer<typeof classificationUpdateSchema>;
 
-export interface SavedJob extends Omit<ScannedJob, "description"> {
+export interface SavedJob extends Omit<ScannedJob, "description" | "source"> {
+  source: string;
   firstSeenAt: string;
   id: string;
   isManualClassification: boolean;
@@ -236,10 +240,6 @@ export function getSourceJobId(
   source: (typeof JOB_SOURCES)[number],
 ): string {
   const parsed = new URL(url);
-  if (source === "Indeed") {
-    return parsed.searchParams.get("jk") ?? parsed.pathname.toLowerCase();
-  }
-
   const pathname = parsed.pathname.replace(/\/$/, "");
   const numericId =
     source === "JobStreet"
