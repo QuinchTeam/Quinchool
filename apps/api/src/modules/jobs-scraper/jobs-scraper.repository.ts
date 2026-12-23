@@ -7,6 +7,7 @@ import {
   getSourceJobId,
   manilaDay,
   todaysJobs,
+  PH_COUNTRIES,
   type JobScraperConfig,
   storedJobScraperConfigSchema,
   JOB_SOURCES,
@@ -376,7 +377,11 @@ export class JobsScraperRepository {
         const now = new Date();
         const day = manilaDay(now);
         for (const job of jobs) {
-          if (job.postedDate !== day || !JOB_SOURCES.includes(job.source))
+          if (
+            job.postedDate !== day ||
+            !JOB_SOURCES.includes(job.source) ||
+            !PH_COUNTRIES.includes(job.country)
+          )
             continue;
           if (job.postedAt) {
             const posted = new Date(job.postedAt);
@@ -529,7 +534,8 @@ function toConfigData(config: JobScraperConfig) {
     timeRange: config.timeRange,
     customStartDate: null,
     customEndDate: null,
-    worldwideWorkModes: config.worldwideWorkModes,
+    // The legacy NOT NULL column is kept for rollback.
+    worldwideWorkModes: [],
     philippinesWorkModes: config.philippinesWorkModes,
   };
 }

@@ -9,7 +9,6 @@ import {
   Patch,
   Post,
   Put,
-  UnprocessableEntityException,
   UseGuards,
 } from "@nestjs/common";
 
@@ -23,7 +22,6 @@ import {
   scanOptionsSchema,
   type ClassificationUpdate,
   classificationUpdateSchema,
-  getUnsetScanCriteria,
   type JobScraperConfig,
   jobScraperConfigSchema,
   type JobScraperState,
@@ -86,14 +84,6 @@ export class JobsScraperController {
     @Body(new ZodValidationPipe(scanOptionsSchema)) options: ScanOptions,
   ): Promise<JobScraperState> {
     const config = await this.repository.getConfig(userId);
-    const unset = getUnsetScanCriteria(config);
-
-    if (unset.length > 0) {
-      throw new UnprocessableEntityException({
-        code: "SCAN_CRITERIA_MISSING",
-        message: `Edit your criteria to add ${unset.join(", ")} before scanning.`,
-      });
-    }
 
     // A second click while a scan runs just returns the running state.
     if (

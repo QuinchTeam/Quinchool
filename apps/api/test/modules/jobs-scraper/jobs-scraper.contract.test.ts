@@ -6,7 +6,6 @@ import {
   todaysJobs,
   JOB_SOURCES,
   storedJobScraperConfigSchema,
-  getUnsetScanCriteria,
   jobScraperConfigSchema,
   mapScanFailure,
   scanRequestSchema,
@@ -66,16 +65,14 @@ test("an empty config stores and reads back, so a new account has one", () => {
   assert.equal(parsed.success, true);
 });
 
-test("a config missing what a scan needs names every unset criterion", () => {
-  const unset = getUnsetScanCriteria(DEFAULT_JOB_SCRAPER_CONFIG);
-
-  assert.deepEqual(unset, ["a role", "a level", "a location and work mode"]);
-});
-
-test("a filled config has nothing left to set", () => {
+test("legacy worldwide preferences cannot enable foreign jobs", () => {
   const config = jobScraperConfigSchema.parse(validConfig);
-
-  assert.deepEqual(getUnsetScanCriteria(config), []);
+  assert.equal("worldwideWorkModes" in config, false);
+  assert.deepEqual(todaysJobs(new Date()).country.in, [
+    "Philippines",
+    "PH",
+    "PHL",
+  ]);
 });
 
 test("automatic scans use only the paired provider selection and server ingestion", () => {

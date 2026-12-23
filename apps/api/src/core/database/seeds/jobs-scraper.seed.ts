@@ -1,5 +1,5 @@
 import { observeRequest } from "@quinchool/observability/server";
-// Local-only: seed:jobs-scraper [user-email] replaces the scan criteria; defaults to the oldest user.
+// Local-only: seed:jobs-scraper [user-email] replaces the match preferences; defaults to the oldest user.
 import {
   type JobScraperConfig,
   jobScraperConfigSchema,
@@ -60,7 +60,6 @@ const CONFIG: JobScraperConfig = {
   timeRange: "TODAY",
   customStartDate: null,
   customEndDate: null,
-  worldwideWorkModes: ["Remote"],
   philippinesWorkModes: ["Remote", "Hybrid"],
 };
 

@@ -160,7 +160,7 @@ export class RunnerService {
       deadline: row.scanDeadline,
     };
     if (row.scanStep === "SEARCHING") {
-      const { roles, sources, philippinesWorkModes } = request.config;
+      const { sources } = request.config;
       return {
         ...task,
         kind: "web-search",
@@ -169,10 +169,8 @@ export class RunnerService {
         providers:
           request.discovery === "automatic" ? request.providers : undefined,
         criteria: {
-          roles,
           scannedAt: request.scannedAt,
           sources,
-          philippinesWorkModes,
           targets: request.targets,
         },
       };

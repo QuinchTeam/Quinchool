@@ -18,9 +18,6 @@ export const storedJobScraperConfigSchema = z
     requiredTechnologies: criteriaSchema,
     excludedLevels: criteriaSchema,
     excludedTechnologies: criteriaSchema,
-    worldwideWorkModes: z
-      .array(z.enum(JOB_WORK_MODES))
-      .transform(uniqueStrings),
     philippinesWorkModes: z
       .array(z.enum(JOB_WORK_MODES))
       .transform(uniqueStrings),
@@ -39,11 +36,14 @@ export function manilaDay(now: Date) {
   return new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
 }
 
+export const PH_COUNTRIES = ["Philippines", "PH", "PHL"];
+
 export function todaysJobs(now: Date) {
   const day = manilaDay(now);
   const start = new Date(day + "T00:00:00+08:00");
   return {
     source: { in: [...JOB_SOURCES] },
+    country: { in: PH_COUNTRIES },
     postedDate: new Date(day + "T00:00:00Z"),
     OR: [{ postedAt: null }, { postedAt: { gte: start, lte: now } }],
   };
@@ -210,21 +210,8 @@ export const DEFAULT_JOB_SCRAPER_CONFIG: JobScraperConfig = {
   timeRange: "TODAY",
   customStartDate: null,
   customEndDate: null,
-  worldwideWorkModes: [],
   philippinesWorkModes: [],
 };
-
-// These criteria are required by both the API and AI scan boundaries.
-export function getUnsetScanCriteria(config: JobScraperConfig): string[] {
-  return [
-    config.roles.length === 0 ? "a role" : "",
-    config.includedLevels.length === 0 ? "a level" : "",
-    config.worldwideWorkModes.length === 0 &&
-    config.philippinesWorkModes.length === 0
-      ? "a location and work mode"
-      : "",
-  ].filter(Boolean);
-}
 
 export const jobClassificationSchema = z.enum(JOB_CLASSIFICATIONS);
 
