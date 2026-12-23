@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "nest start --watch",
     "build": "nest build",
-    "build:worker": "tsc -p tsconfig.worker.json",
+    "build:worker": "tsc -p tsconfig.worker.json && cp src/generated/prisma/internal/query_compiler_*_bg.js src/generated/prisma/internal/query_compiler_*_bg.wasm dist/worker/generated/prisma/internal/",
     "deploy:worker": "wrangler deploy",
     "start": "node dist/main",
     "seed:finance": "nest build && node dist/core/database/seeds/finance.seed.js",
