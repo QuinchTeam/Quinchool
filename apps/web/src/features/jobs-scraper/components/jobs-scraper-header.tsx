@@ -17,8 +17,9 @@ import {
 import { getUnsetScanCriteria } from "@/features/jobs-scraper/lib/criteria";
 
 export function JobsScraperHeader() {
-  const { scan, state } = useJobsScraper();
+  const { cancel, state } = useJobsScraper();
   const { isScanning } = useScanStatus();
+  const activeId = state?.scan.id;
   const unsetCriteria = state ? getUnsetScanCriteria(state.config) : [];
 
   return (
@@ -44,8 +45,18 @@ export function JobsScraperHeader() {
         <AppIcon icon={SlidersHorizontalIcon} />
         Edit criteria
       </Button>
+      {isScanning && activeId ? (
+        <Button
+          variant="outline"
+          loading={cancel.isPending}
+          onClick={() => cancel.mutate(activeId)}
+        >
+          Cancel scan
+        </Button>
+      ) : null}
       <Button
-        onClick={() => scan.mutate()}
+        form="scan-options"
+        type="submit"
         disabled={!state || unsetCriteria.length > 0}
         loading={isScanning}
         loadingText="Scanning job boards..."

@@ -10,6 +10,7 @@ import type {
   JobScraperState,
   SavedJob,
 } from "@/features/jobs-scraper/lib/types";
+import type { ScanOptions } from "@/features/jobs-scraper/validations/scan-options";
 import type { JobScraperConfig } from "@/features/jobs-scraper/validations/job-scraper-config";
 import { apiUrl, readApiData, withCredentials } from "@/lib/api";
 import { apiFetch, observeOperation } from "@/lib/observability/operation";
@@ -46,7 +47,27 @@ export function useJobsScraper() {
   });
   const scan = useMutation({
     mutationKey: SCAN_KEY,
-    mutationFn: () => requestJobsScraper("/scans", { method: "POST" }),
+    mutationFn: (options: ScanOptions) => {
+      const [deviceId, provider] = options.runner.split("/");
+      return requestJobsScraper("/scans", {
+        method: "POST",
+        body: JSON.stringify({
+          mode: options.mode,
+          fallback: options.mode !== "rule-based" && options.fallback,
+          ...(options.mode === "agentic" ? { deviceId, provider } : {}),
+          listings: options.url
+            ? [{ url: options.url, content: options.content }]
+            : [],
+        }),
+      });
+    },
+    onSuccess: (state) => queryClient.setQueryData(JOBS_SCRAPER_KEY, state),
+  });
+  const cancel = useMutation({
+    mutationFn: (scanId: string) =>
+      requestJobsScraper("/scans/" + encodeURIComponent(scanId), {
+        method: "DELETE",
+      }),
     onSuccess: (state) => queryClient.setQueryData(JOBS_SCRAPER_KEY, state),
   });
   const saveConfig = useMutation({
@@ -78,6 +99,7 @@ export function useJobsScraper() {
     isLoading: query.isLoading,
     refetch: query.refetch,
     saveConfig,
+    cancel,
     scan,
     state: query.data,
     updateClassification,

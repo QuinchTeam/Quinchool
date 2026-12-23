@@ -46,7 +46,7 @@ export function SourceIssues({
       </div>
       <ul className="grid gap-1 text-sm text-muted-foreground">
         {issues.map((issue) => (
-          <li key={issue.source}>
+          <li key={issue.source + issue.message}>
             <span className="font-medium text-foreground">{issue.source}:</span>{" "}
             {issue.message}
           </li>

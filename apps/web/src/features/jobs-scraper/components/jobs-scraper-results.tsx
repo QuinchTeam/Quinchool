@@ -21,14 +21,20 @@ import {
 import { getUnsetScanCriteria } from "@/features/jobs-scraper/lib/criteria";
 
 export function JobsScraperResults() {
-  const { error, isLoading, refetch, scan, state } = useJobsScraper();
+  const { error, isLoading, refetch, state } = useJobsScraper();
   const { error: scanError, isScanning } = useScanStatus();
   const status = state?.scan.status;
   const previousStatus = useRef(status);
+  const previousScan = useRef(state?.lastScannedAt);
 
   // Toast only on a RUNNING -> IDLE change seen by polling, never on a plain page load.
   useEffect(() => {
-    if (previousStatus.current === "RUNNING" && status === "IDLE") {
+    if (
+      previousStatus.current === "RUNNING" &&
+      status === "IDLE" &&
+      state?.lastScannedAt &&
+      state.lastScannedAt !== previousScan.current
+    ) {
       const count = state?.newJobCount ?? 0;
       toast.success("Scan complete", {
         description:
@@ -38,7 +44,8 @@ export function JobsScraperResults() {
       });
     }
     previousStatus.current = status;
-  }, [status, state?.newJobCount]);
+    previousScan.current = state?.lastScannedAt;
+  }, [status, state?.newJobCount, state?.lastScannedAt]);
 
   if (isLoading) {
     return <LoadingResults />;
@@ -52,7 +59,14 @@ export function JobsScraperResults() {
     isScanning && state ? (
       <ScanProgressCard state={state} />
     ) : scanError ? (
-      <ErrorState error={scanError} retry={() => scan.mutate()} />
+      <ErrorState
+        error={scanError}
+        retry={() =>
+          document
+            .querySelector<HTMLFormElement>("#scan-options")
+            ?.requestSubmit()
+        }
+      />
     ) : null;
 
   if (isScanning && !state?.lastScannedAt) {

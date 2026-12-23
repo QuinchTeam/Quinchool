@@ -1,0 +1,96 @@
+# Jobs scraper
+
+Choose roles, levels, work modes and boards under **Edit criteria**. Select
+an extraction mode on **Jobs Scraper**. To grade one listing, supply its
+original URL and text you may share. This skips network collection entirely.
+Leaving both fields blank searches authorized boards.
+
+| Mode        | Execution                                                                                                      | External model access            |
+| ----------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Rules only  | FastAPI reads structured data, labels and keywords                                                             | None                             |
+| Workers AI  | FastAPI asks for quoted facts in [JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/) | Workers AI inference credentials |
+| Local agent | A paired computer runs an official CLI, which may ask for the full supplied text after the initial excerpt     | Local CLI login                  |
+
+The fallback checkbox enables rules for unresolved extractions only. There
+is no automatic upgrade to a paid service. All modes keep the original URL,
+deduplicate by board and job ID, use Manila dates, preserve manual decisions
+and report missing evidence for review. The model cannot set the source,
+job ID or verdict. A CLI subscription still has its own usage limits.
+
+## Source access
+
+`AUTHORIZED_JOB_SOURCES` in AI defaults to empty. Include only boards where
+the operator has permission to automate access. Exact names are `LinkedIn`,
+`JobStreet`, `OnlineJobs.ph` and `Indeed`. The selected subset is applied
+before any requests. Access restrictions are reported without escalation.
+
+Review the terms for [LinkedIn Jobs](https://www.linkedin.com/help/linkedin/answer/a1341387/prohibited-software-and-extensions),
+[JobStreet Philippines](https://ph.jobstreet.com/terms),
+[OnlineJobs.ph](https://www.onlinejobs.ph/terms) and
+[Indeed Philippines](https://ph.indeed.com/legal?hl=en). Permission to share
+text and permission to fetch pages are separate. Feed posts, Reddit and other
+sites are outside this release.
+
+## Pair a computer
+
+1. Install and sign in to an official CLI on the computer that should receive
+   the work. Use a personal account whose terms allow this workflow. The
+   runner discovers `codex`, `claude` and `agy` on PATH at startup.
+2. On the scraper page select **Local agent** and **Create pairing code**.
+   From the repo root run `pnpm runner pair`. Paste the one-use code at the
+   prompt within five minutes. The code grants device access. Keep it private.
+3. Start `pnpm runner` and leave it running. Select the online device and CLI.
+   Select **Scan jobs**. The device needs outbound HTTPS only.
+4. **Cancel scan** invalidates the current lease. **Revoke device** invalidates
+   its token and active scan. Pair again to reconnect a revoked device.
+
+The default API is `https://api.quinchool.quinchy.dev`. For local development
+set `QUINCHOOL_API_URL=http://localhost:3001` for both commands. Pairing
+stores a device token bound to that origin in `~/.quinchool/device.json`.
+Pairing again replaces that file. Revoke the old device in the UI first.
+Only a token hash is stored server-side. CLI sign-in data stays local.
+
+The runner invokes fixed executable arguments in a temporary directory.
+Codex runs read-only with shell and search disabled. Claude runs with tools
+disabled. Antigravity is offered only when a dedicated profile's
+`~/.gemini/antigravity-cli/settings.json` contains every entry below under
+[permissions](https://antigravity.google/docs/permissions/?tab=cli).
+Use a dedicated OS account if you also use Antigravity interactively.
+These rules affect other sessions using that profile.
+
+```json
+{
+  "permissions": {
+    "deny": [
+      "command(*)",
+      "unsandboxed(*)",
+      "read_file(*)",
+      "write_file(*)",
+      "read_url(*)",
+      "execute_url(*)",
+      "mcp(*)"
+    ]
+  }
+}
+```
+
+## Execution and recovery
+
+`POST /jobs-scraper/scans` persists one active scan, criteria and deadline
+before returning 202. Only its ID enters the queue. A consumer claims the
+scan once. Local Nest invokes the same consumer directly. Web polls the API
+every three seconds. Closing the browser does not cancel the job.
+
+For hosted scans the consumer reads FastAPI's NDJSON stream. For local
+agents the consumer prepares permitted documents on AI and releases the
+hosted lease. The selected device polls for work, renews a 90-second lease
+every 15 seconds, and submits excerpts by document position. The API sends
+the original documents and proposed excerpts to FastAPI for verification.
+No AI request stays open while the CLI works. A disconnected device may
+reclaim an expired lease before the ten-minute scan deadline. Partial results
+can include per-board errors. A failed CLI login requires signing in locally.
+
+The API checks user, device, scan, deadline and lease before saving. Clearing
+the active ID and writing the jobs share one transaction. Expired work can
+no longer save. The next state read clears an expired request. The existing
+14-day freshness filter controls which jobs appear in results.

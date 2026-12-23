@@ -36,6 +36,7 @@ export interface JobScraperState {
   newJobCount: number;
   savedJobCount: number;
   scan: {
+    id?: string | null;
     error: string | null;
     startedAt: string | null;
     status: "IDLE" | "RUNNING" | "FAILED";
