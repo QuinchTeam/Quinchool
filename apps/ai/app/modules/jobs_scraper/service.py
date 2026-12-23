@@ -10,7 +10,7 @@ from app.lib.jobs_scraper.rules import (
     get_job_rejection_reasons,
     get_job_source_from_url,
     get_source_job_id,
-    infer_posted_at,
+    posted_today,
 )
 from app.lib.scraping.discovery import prepare_documents
 from app.modules.jobs_scraper.schemas import (
@@ -35,7 +35,11 @@ async def prepare_scan(
     request: ScanRequest, on_step: OnScanStep = ignore_scan_step
 ) -> PreparedScan:
     await on_step("SEARCHING", None)
-    prepared = prepare_documents(request)
+    prepared = (
+        await asyncio.to_thread(prepare_documents, request)
+        if request.alert_html
+        else prepare_documents(request)
+    )
     await on_step("READING", len(prepared.documents))
     log_jobs_scraper(
         "info" if prepared.documents else "warn",
@@ -72,12 +76,23 @@ async def scan_jobs(
             request, prepared, scanned_at, evidence, started + 260
         )
         descriptions = {d.url.lower(): d.content for d in prepared.documents}
-        classified = [
-            _to_scanned_job(entry, descriptions)
-            for entry in classify_scanned_jobs(
-                result, request.config, scanned_at, descriptions
+        classified = []
+        skipped = {}
+        for entry in classify_scanned_jobs(
+            result, request.config, scanned_at, descriptions
+        ):
+            job = entry[1]
+            if not posted_today(job.posted_date, job.posted_at, scanned_at):
+                skipped[job.source] = skipped.get(job.source, 0) + 1
+                continue
+            classified.append(_to_scanned_job(entry, descriptions))
+        for source, count in skipped.items():
+            prepared.source_issues.append(
+                JobSourceIssue(
+                    source=source,
+                    message=f"Skipped {count} without a confirmed posting date today in Manila.",
+                )
             )
-        ]
         return _complete(
             request,
             scanned_at,
@@ -113,11 +128,6 @@ def classify_scanned_jobs(
             continue
 
         seen.add(dedupe_key)
-        # The model often leaves postedAt empty even when the label says "22h ago".
-        if job.posted_at is None:
-            inferred = infer_posted_at(job.posted_text, scanned_at)
-            if inferred:
-                job = job.model_copy(update={"posted_at": inferred})
         failures = get_job_rejection_reasons(
             job, config, scanned_at, (descriptions or {}).get(job.url.lower(), "")
         )

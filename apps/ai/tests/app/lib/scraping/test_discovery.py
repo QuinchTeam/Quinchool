@@ -4,7 +4,11 @@ from unittest.mock import AsyncMock, patch
 
 from app.lib.jobs_scraper.rules import matches_role
 from app.lib.scraping.discovery import normalize_job_url, prepare_documents
-from app.modules.jobs_scraper.schemas import DEFAULT_JOB_SCRAPER_CONFIG, ScanRequest
+from app.modules.jobs_scraper.schemas import (
+    DEFAULT_JOB_SCRAPER_CONFIG,
+    Listing,
+    ScanRequest,
+)
 from app.modules.jobs_scraper.service import scan_jobs
 
 
@@ -108,9 +112,8 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
                 )
                 result = await scan_jobs(request, now, evidence=[facts])
                 self.assertTrue(result.search_results)
-                self.assertEqual(result.jobs[0].classification, "POTENTIAL")
-                self.assertIsNone(result.jobs[0].posted_at)
-                self.assertEqual(len(result.source_issues), 2)
+                self.assertFalse(result.jobs)
+                self.assertEqual(len(result.source_issues), 3)
             llm.assert_awaited_once()
         full = await scan_jobs(
             ScanRequest(config=DEFAULT_JOB_SCRAPER_CONFIG, listings=[listing]), now
@@ -142,12 +145,15 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
                     "level": "",
                 }
             ]
+            self.assertFalse((await scan_jobs(request, now, evidence=evidence)).jobs)
+            listing["content"] += "\nPosted: December 23, 2026"
+            request = request.model_copy(update={"listings": [Listing(**listing)]})
             job = (await scan_jobs(request, now, evidence=evidence)).jobs[0]
+            listing["content"] = listing["content"].split("\nPosted:")[0]
             self.assertEqual(job.work_mode, "Remote")
             self.assertEqual(job.employment_type, "Full Time")
             self.assertEqual(job.listing_updated_date, "2026-12-03")
-            self.assertIsNone(job.posted_date)
-            self.assertIsNone(job.posted_text)
+            self.assertEqual(job.posted_date, "2026-12-23")
             self.assertEqual(job.company, "Unknown")
             self.assertTrue(
                 {"React", "Vue.js", "Flask", "AWS"}.issubset(job.matched_skills)
@@ -167,3 +173,57 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         self.assertEqual(job.company, "Example")
         self.assertEqual(job.location, "Manila, Philippines")
         self.assertEqual(job.posted_date, "2026-12-23")
+
+    async def test_only_explicit_today_in_manila_including_midnight(self):
+        now = datetime.fromisoformat("2026-12-24T00:15:00+08:00")
+        labels = [
+            "Posted: 2026-12-23",
+            "Updated: 2026-12-24",
+            "Posted: 10 minutes ago",
+            "Posted: 2026-12-23T16:00:00Z",
+            "Posted: 2026-12-24T01:00:00+08:00",
+            "Posted: December 24, 2026",
+            "Posted: 2026-12-23T15:59:59Z",
+            "Unknown",
+            "Posted: 2026-12-24\nPosted: 2026-11-10",
+            "Posted: Updated 2026-12-24",
+        ]
+        request = ScanRequest(
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            discovery="automatic",
+            listings=[
+                Listing(
+                    url=f"https://ph.jobstreet.com/job/{i}",
+                    content=f"Title: Software Engineer\n{label}",
+                )
+                for i, label in enumerate(labels)
+            ],
+        )
+        result = await scan_jobs(request, now)
+        self.assertEqual({job.source_job_id for job in result.jobs}, {"3", "5"})
+
+    async def test_html_and_jsonld_combine_with_agent_failures_without_fetching_links(
+        self,
+    ):
+        request = ScanRequest(
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            discovery="automatic",
+            failed_sources=["LinkedIn"],
+            alert_html=[
+                """
+            <script type="application/ld+json">{"@type":"JobPosting","url":"https://ph.jobstreet.com/job/23","title":"Software Engineer","datePosted":"2026-12-24"}</script>
+            <article><a href="https://www.linkedin.com/jobs/view/42">Software Engineer</a><time itemprop="datePosted" datetime="2026-12-24">Today</time></article>
+            <article><a href="https://ph.jobstreet.com/job/44">Software Engineer</a><time datetime="2026-12-24">Updated</time></article>
+            """
+            ],
+            listings=[
+                Listing(
+                    url="https://ph.jobstreet.com/job/23",
+                    content="Title: Software Engineer",
+                )
+            ],
+        )
+        result = await scan_jobs(
+            request, datetime.fromisoformat("2026-12-24T00:15:00+08:00")
+        )
+        self.assertEqual({job.source_job_id for job in result.jobs}, {"23", "42"})

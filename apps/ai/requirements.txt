@@ -5,3 +5,5 @@ httpx
 sentry-sdk>=2,<3
 opentelemetry-sdk>=1.46,<2
 opentelemetry-exporter-otlp-proto-http>=1.46,<2
+crawl4ai==0.9.6
+beautifulsoup4>=4.12,<5

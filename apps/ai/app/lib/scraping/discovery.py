@@ -16,7 +16,7 @@ from app.modules.jobs_scraper.schemas import (
     ScanRequest,
 )
 
-MAX_JOBS_PER_SOURCE = 10
+MAX_JOBS_PER_SOURCE = 30
 _PATHS = {
     "LinkedIn": re.compile(r"/jobs/view/(?:[\w.%-]+-)?[0-9]+/?"),
     "JobStreet": re.compile(r"/job/[0-9]+/?"),
@@ -64,6 +64,36 @@ def prepare_documents(request: ScanRequest) -> PreparedScan:
         if request.discovery == "google"
         else request.listings
     )
+    if request.discovery == "automatic" and request.alert_html:
+        from app.core.logging import log_jobs_scraper
+        from app.lib.scraping.alerts import alert_listings
+
+        alerts = []
+        for html in request.alert_html:
+            try:
+                for alert in alert_listings(html):
+                    alerts.append(alert)
+                    if len(alerts) >= 150:
+                        break
+            except (ValueError, RuntimeError, TypeError, ImportError, OSError):
+                log_jobs_scraper("warn", "alert.failed", request.scan_id)
+            if len(alerts) >= 150:
+                break
+        log_jobs_scraper(
+            "info", "alerts.completed", request.scan_id, {"listingCount": len(alerts)}
+        )
+        listings = [*alerts, *listings]
+    if request.discovery == "automatic":
+        listings = sorted(
+            listings,
+            key=lambda item: (
+                not re.search(
+                    r"^(?:date ?posted|posted(?: on)?|published):",
+                    item.content,
+                    re.IGNORECASE | re.MULTILINE,
+                )
+            ),
+        )
     for listing in listings:
         try:
             source = get_job_source_from_url(listing.url)
@@ -79,6 +109,12 @@ def prepare_documents(request: ScanRequest) -> PreparedScan:
             raise ValueError("Invalid listing URL or disabled board.")
         key = (source, get_source_job_id(url, source))
         if previous := documents.get(key):
+            if request.discovery == "automatic":
+                lines = dict.fromkeys(
+                    (previous.content + "\n" + listing.content).splitlines()
+                )
+                previous.content = "\n".join(lines)[:8500]
+                continue
             if len(previous.content) >= len(listing.content):
                 continue
         elif counts[source] >= MAX_JOBS_PER_SOURCE:
@@ -92,15 +128,15 @@ def prepare_documents(request: ScanRequest) -> PreparedScan:
         JobSourceIssue(
             source=source,
             message=(
-                "Codex search failed on this board. Check CLI usage or import Google results."
+                "Search failed. Check your connected agents and subscription limits."
                 if source in request.failed_sources
                 else "No additional details found. Saved jobs were left unchanged."
                 if request.refresh
-                else "No individual job links returned. Try importing Google results for this board."
+                else "No individual listings returned for today."
             ),
         )
         for source in sources
-        if request.discovery == "codex" and not counts[source]
+        if request.discovery in {"automatic", "codex"} and not counts[source]
     ]
     if request.discovery == "google" and not documents:
         raise ValueError("Copy a listing link with its title and snippet.")

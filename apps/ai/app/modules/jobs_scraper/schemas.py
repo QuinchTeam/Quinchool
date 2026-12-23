@@ -80,7 +80,6 @@ EXCLUDED_JOB_LEVELS = (
 
 JOB_SOURCES = ("LinkedIn", "JobStreet", "OnlineJobs.ph")
 JOB_WORK_MODES = ("Remote", "Hybrid", "Onsite")
-JOB_TIME_RANGES = ("LAST_HOUR", "TODAY", "THIS_WEEK", "CUSTOM")
 
 JOB_URL_PREFIXES = {
     "LinkedIn": "https://www.linkedin.com/jobs/view/",
@@ -93,7 +92,6 @@ JOB_CLASSIFICATIONS = ("MATCH", "POTENTIAL", "REJECTED")
 JobSource = Literal["LinkedIn", "JobStreet", "OnlineJobs.ph"]
 WorkMode = Literal["Remote", "Hybrid", "Onsite"]
 ReviewedWorkMode = Literal["Remote", "Hybrid", "Onsite", "Unclear"]
-TimeRange = Literal["LAST_HOUR", "TODAY", "THIS_WEEK", "CUSTOM"]
 JobClassification = Literal["MATCH", "POTENTIAL", "REJECTED"]
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -131,9 +129,6 @@ class JobScraperConfig(CamelModel):
     excluded_levels: Annotated[list[Criterion], Field(max_length=30)] = []
     excluded_technologies: Annotated[list[Criterion], Field(max_length=30)] = []
     sources: Annotated[list[JobSource], Field(min_length=1)]
-    time_range: TimeRange
-    custom_start_date: str | None = None
-    custom_end_date: str | None = None
     worldwide_work_modes: list[WorkMode] = []
     philippines_work_modes: list[WorkMode] = []
 
@@ -152,28 +147,10 @@ class JobScraperConfig(CamelModel):
     def _dedupe(cls, value: list[str]) -> list[str]:
         return unique_strings(value)
 
-    @field_validator("custom_start_date", "custom_end_date", mode="after")
-    @classmethod
-    def _iso_date(cls, value: str | None) -> str | None:
-        if value is not None:
-            _ = date.fromisoformat(value)
-
-        return value
-
     @model_validator(mode="after")
-    def _check_range(self) -> JobScraperConfig:
+    def _check_location(self) -> JobScraperConfig:
         if not self.worldwide_work_modes and not self.philippines_work_modes:
             raise ValueError("Select at least one location and work mode.")
-
-        if self.time_range != "CUSTOM":
-            return self
-
-        if not self.custom_start_date or not self.custom_end_date:
-            raise ValueError("Choose both custom range dates.")
-
-        # Scan saved ranges even after they age out of the seven-day config-save window.
-        if self.custom_start_date > self.custom_end_date:
-            raise ValueError("Custom range must start on or before it ends.")
 
         return self
 
@@ -185,9 +162,6 @@ DEFAULT_JOB_SCRAPER_CONFIG = JobScraperConfig(
     excluded_levels=list(EXCLUDED_JOB_LEVELS),
     excluded_technologies=list(EXCLUDED_TECH),
     sources=list(JOB_SOURCES),
-    time_range="TODAY",
-    custom_start_date=None,
-    custom_end_date=None,
     worldwide_work_modes=["Remote"],
     philippines_work_modes=["Remote", "Hybrid"],
 )
@@ -285,8 +259,11 @@ class Listing(CamelModel):
 
 
 class ScanRequest(CamelModel):
-    discovery: Literal["listing", "google", "codex"] = "listing"
+    discovery: Literal["listing", "google", "codex", "automatic"] = "listing"
     refresh: bool = False
+    alert_html: list[Annotated[str, StringConstraints(max_length=180_000)]] = Field(
+        default_factory=list, max_length=5
+    )
     search_text: str = Field(default="", max_length=60_000)
     failed_sources: list[JobSource] = Field(default_factory=list, max_length=3)
 
@@ -296,14 +273,14 @@ class ScanRequest(CamelModel):
 
     mode: Literal["rule-based", "llm-based", "agentic"] = "rule-based"
     fallback: bool = False
-    listings: list[Listing] = Field(default_factory=list, max_length=40)
+    listings: list[Listing] = Field(default_factory=list, max_length=90)
     config: JobScraperConfig
     scan_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     scanned_at: datetime | None = None
 
 
 class PreparedScan(CamelModel):
-    documents: list[JobDocument] = Field(max_length=40)
+    documents: list[JobDocument] = Field(max_length=90)
     source_issues: list[JobSourceIssue]
 
 

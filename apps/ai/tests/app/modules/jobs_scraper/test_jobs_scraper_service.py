@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 
-from app.lib.jobs_scraper.rules import get_job_rejection_reasons
+from app.lib.jobs_scraper.rules import get_job_rejection_reasons, infer_posted_at
 from app.lib.scraping.discovery import normalize_job_url
 from app.main import app
 from app.modules.jobs_scraper.schemas import (
@@ -68,12 +68,7 @@ class JobsScraperTest(IsolatedAsyncioTestCase):
 
     def test_infers_posted_at_from_relative_label(self) -> None:
         def classify(posted_text: str) -> str | None:
-            job = self.job.model_copy(update={"posted_text": posted_text})
-            return classify_scanned_jobs(
-                JobExtraction(jobs=[job], potential_jobs=[], rejected_jobs=[]),
-                self.config,
-                self.now,
-            )[0][1].posted_at
+            return infer_posted_at(posted_text, self.now)
 
         self.assertEqual(classify("2 hours ago"), "2026-08-02T12:00:00+08:00")
         self.assertEqual(classify("22h ago"), "2026-08-01T16:00:00+08:00")

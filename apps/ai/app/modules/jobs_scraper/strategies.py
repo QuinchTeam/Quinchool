@@ -16,6 +16,7 @@ from app.lib.jobs_scraper.rules import (
     find_matching_criterion,
     infer_posted_at,
     matches_role,
+    posted_today,
     text_matches_criterion,
 )
 from app.lib.llm.errors import ProviderHttpError
@@ -120,6 +121,9 @@ def _posting(label: str, now: datetime) -> tuple[str | None, str | None]:
             stamp = datetime.fromisoformat(iso[0])
             if stamp.tzinfo:
                 return stamp.astimezone(MANILA).date().isoformat(), stamp.isoformat()
+            if "T" in iso[0]:
+                local = stamp.replace(tzinfo=MANILA)
+                return local.date().isoformat(), local.isoformat()
             return stamp.date().isoformat(), None
         if named := re.search(r"\b[A-Za-z]{3,9} \d{1,2},? \d{4}\b", label):
             for fmt in ("%b %d %Y", "%B %d %Y"):
@@ -172,16 +176,33 @@ def _candidate(
         if updated_label and not infer_posted_at(updated_label, now)
         else None
     )
-    explicit_post = _field(text, "posted|date posted|posted on")
+    explicit_post = _field(text, "posted|date posted|posted on|dateposted|published")
     posted_label = explicit_post or facts.posted_text
     if not explicit_post and (
         re.search(r"updated", posted_label, re.IGNORECASE)
         or (posted_label and posted_label.casefold() in updated_label.casefold())
     ):
         posted_label = ""
-    # Relative times in an indexed snippet refer to an unknown indexing date.
-    if search_results and infer_posted_at(posted_label, now):
+    # Search and saved HTML can be stale. Never anchor a relative label to the scan.
+    if search_results:
         posted_label = ""
+        for label in re.findall(
+            r"^[ \t#*]*(?:date ?posted|posted(?: on)?|published)[ \t]*:[ \t]*([^\n]+)",
+            text,
+            re.IGNORECASE | re.MULTILINE,
+        ):
+            if infer_posted_at(label, now) or re.search(
+                r"updated|expires?|indexed|crawled", label, re.IGNORECASE
+            ):
+                continue
+            day, timestamp = _posting(label, now)
+            if not day:
+                continue
+            if not posted_today(day, timestamp, now):
+                posted_label = ""
+                break
+            if not posted_label or timestamp:
+                posted_label = label.strip()
     date, stamp = _posting(posted_label, now)
     employment = _field(text, "type of work|employment type|job type")
     if not employment and (
@@ -224,7 +245,7 @@ def _candidate(
         missing.append("employer")
     if not facts.level.strip():
         missing.append("seniority")
-    if not date or (config.time_range == "LAST_HOUR" and not stamp):
+    if not date:
         missing.append("posting time")
     if mode == "Unclear":
         missing.append("work arrangement")

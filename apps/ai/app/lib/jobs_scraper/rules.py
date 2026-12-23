@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 from app.modules.jobs_scraper.schemas import (
@@ -60,18 +60,8 @@ def get_job_rejection_reasons(
     if job.source not in config.sources:
         reasons.append(f"{job.source} is not one of your enabled sources.")
 
-    if job.posted_date is None:
-        if not is_lenient:
-            reasons.append("The posting date could not be established.")
-    elif not (
-        is_lenient and config.time_range == "LAST_HOUR" and not job.posted_at
-    ) and not is_date_in_range(job.posted_date, job.posted_at, config, now):
-        from_date, to_date = get_job_date_window(config, now)
-        reasons.append(
-            "It was not posted within the last hour."
-            if config.time_range == "LAST_HOUR"
-            else f"Posted {job.posted_date}, outside your {from_date} to {to_date} window."
-        )
+    if not posted_today(job.posted_date, job.posted_at, now):
+        reasons.append("The listing does not have a confirmed posting date today.")
 
     if job.work_mode == "Unclear":
         if not is_lenient:
@@ -157,35 +147,14 @@ def is_location_allowed(
     )
 
 
-def is_date_in_range(
-    posted_date: str,
-    posted_at: str | None,
-    config: JobScraperConfig,
-    now: datetime,
-) -> bool:
-    if config.time_range == "LAST_HOUR":
-        if not posted_at:
-            return False
-
-        timestamp = datetime.fromisoformat(posted_at)
-        return now - timedelta(hours=1) <= timestamp <= now
-
-    from_date, to_date = get_job_date_window(config, now)
-    return from_date <= posted_date <= to_date
-
-
-def get_job_date_window(config: JobScraperConfig, now: datetime) -> tuple[str, str]:
+def posted_today(posted_date: str | None, posted_at: str | None, now: datetime) -> bool:
     today = get_today_in_manila(now)
-
-    if (
-        config.time_range == "CUSTOM"
-        and config.custom_start_date
-        and config.custom_end_date
-    ):
-        return config.custom_start_date, config.custom_end_date
-
-    from_date = _shift_date(today, -6) if config.time_range == "THIS_WEEK" else today
-    return from_date, today
+    if posted_date != today:
+        return False
+    if not posted_at:
+        return True
+    stamp = datetime.fromisoformat(posted_at)
+    return bool(stamp.tzinfo and stamp <= now and get_today_in_manila(stamp) == today)
 
 
 def get_today_in_manila(now: datetime) -> str:
@@ -216,10 +185,6 @@ def get_source_job_id(url: str, source: JobSource) -> str:
     )
 
     return match.group(1) if match else pathname.lower()
-
-
-def _shift_date(value: str, days: int) -> str:
-    return (date.fromisoformat(value) + timedelta(days=days)).isoformat()
 
 
 def _is_philippines(country: str) -> bool:
