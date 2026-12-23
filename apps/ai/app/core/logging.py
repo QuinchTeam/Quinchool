@@ -32,6 +32,7 @@ def log_event(
             and key
             in {
                 "operation",
+                "discovery",
                 "providerId",
                 "providerModelId",
                 "errorName",

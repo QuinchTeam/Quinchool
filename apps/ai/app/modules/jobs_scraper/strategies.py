@@ -108,18 +108,27 @@ def _posting(label: str, now: datetime) -> tuple[str | None, str | None]:
 
 
 def _candidate(
-    facts: ListingFacts, document: JobDocument, config: JobScraperConfig, now: datetime
+    facts: ListingFacts,
+    document: JobDocument,
+    config: JobScraperConfig,
+    now: datetime,
+    search_results: bool,
 ) -> DiscoveredJob | PotentialJob:
     mode = {"remote": "Remote", "hybrid": "Hybrid", "onsite": "Onsite"}.get(
         facts.work_mode.lower().replace("-", "").strip(), "Unclear"
     )
+    # Relative times in an indexed snippet refer to an unknown indexing date.
     date, stamp = _posting(facts.posted_text, now)
+    if search_results and infer_posted_at(facts.posted_text, now):
+        date, stamp = None, None
     skills = [
         skill
         for skill in config.required_technologies
         if text_matches_criterion(document.content, skill)
     ]
-    reasons = []
+    reasons = (
+        ["Search snippet only. Verify the original listing."] if search_results else []
+    )
     if not date or (config.time_range == "LAST_HOUR" and not stamp):
         reasons.append("The posting time needs verification.")
     if mode == "Unclear" or (
@@ -139,7 +148,9 @@ def _candidate(
         "country": facts.country.strip()[:120] or "Unknown",
         "location": facts.location.strip()[:300] or "Unknown",
         "work_mode": mode,
-        "posted_text": facts.posted_text.strip()[:240] or None,
+        "posted_text": None
+        if search_results and not date
+        else facts.posted_text.strip()[:240] or None,
         "posted_at": stamp,
         "posted_date": date,
         "matched_skills": skills[:12],
@@ -206,7 +217,9 @@ async def extract_jobs(
             if not fallback:
                 continue
             facts = parse_listing(document, request.config)
-        candidate = _candidate(facts, document, request.config, now)
+        candidate = _candidate(
+            facts, document, request.config, now, request.search_results
+        )
         if isinstance(candidate, PotentialJob):
             output.potential_jobs.append(candidate)
         else:

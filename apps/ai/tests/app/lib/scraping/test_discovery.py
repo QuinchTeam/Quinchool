@@ -1,0 +1,101 @@
+from datetime import UTC, datetime
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock, patch
+
+from app.lib.scraping.discovery import normalize_job_url, prepare_documents
+from app.modules.jobs_scraper.schemas import DEFAULT_JOB_SCRAPER_CONFIG, ScanRequest
+from app.modules.jobs_scraper.service import scan_jobs
+
+
+class DiscoveryTest(IsolatedAsyncioTestCase):
+    def test_only_individual_jobs_on_the_selected_board(self):
+        for url in (
+            "https://onlinejobs.ph.example.com/jobseekers/job/developer-123",
+            "https://www.onlinejobs.ph/jobseekers/jobsearch",
+            "https://www.onlinejobs.ph/jobseekers/job/developer",
+            "https://www.onlinejobs.ph/jobseekers/job/a%2fb-123",
+            "https://user@www.onlinejobs.ph/jobseekers/job/developer-123",
+            "https://ph.jobstreet.com/job/123",
+        ):
+            self.assertEqual(normalize_job_url(url, "OnlineJobs.ph"), "")
+
+    def test_google_import_deduplicates_and_keeps_the_longer_excerpt(self):
+        request = ScanRequest(
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            discovery="google",
+            search_text=(
+                "https://www.linkedin.com/jobs/view/123?tracking=1\nShort\n"
+                "https://ph.linkedin.com/jobs/view/developer-123#details\nLonger excerpt\n"
+                "https://ph.jobstreet.com/job/123\nDeveloper\n"
+                "https://onlinejobs.ph/jobseekers/job/developer-456\nDeveloper\n"
+                "https://example.com/job/123\nUnrelated"
+            ),
+        )
+        prepared = prepare_documents(request)
+        self.assertEqual(len(prepared.documents), 3)
+        self.assertEqual(prepared.documents[0].content, "Longer excerpt")
+        self.assertEqual(
+            prepared.documents[0].url,
+            "https://www.linkedin.com/jobs/view/developer-123",
+        )
+        self.assertFalse(prepared.source_issues)
+
+    def test_disabled_sources_and_malformed_links(self):
+        config = DEFAULT_JOB_SCRAPER_CONFIG.model_copy(update={"sources": ["LinkedIn"]})
+        inputs = {
+            "config": config,
+            "listings": [
+                {"url": "https://ph.jobstreet.com/job/123", "content": "Developer"},
+                {"url": "https://[broken", "content": "Developer"},
+            ],
+        }
+        prepared = prepare_documents(ScanRequest(discovery="codex", **inputs))
+        self.assertFalse(prepared.documents)
+        self.assertEqual(
+            [issue.source for issue in prepared.source_issues], ["LinkedIn"]
+        )
+        with self.assertRaises(ValueError):
+            prepare_documents(ScanRequest(**inputs))
+        with self.assertRaises(ValueError):
+            prepare_documents(
+                ScanRequest(config=config, discovery="google", search_text="no links")
+            )
+
+    async def test_all_extractors_keep_search_snippets_unconfirmed(self):
+        facts = {
+            "title": "Junior Software Engineer",
+            "company": "Example",
+            "country": "Philippines",
+            "location": "Manila",
+            "level": "Junior",
+            "work_mode": "Hybrid",
+            "posted_text": "1 hour ago",
+        }
+        listing = {
+            "url": "https://ph.jobstreet.com/job/123",
+            "content": "Title: Junior Software Engineer\nCompany: Example\n"
+            "Location: Manila, Philippines\nHybrid React\nPosted: 1 hour ago",
+        }
+        now = datetime(2026, 12, 23, 8, tzinfo=UTC)
+        with patch(
+            "app.modules.jobs_scraper.strategies.extract_cloudflare_json",
+            new=AsyncMock(return_value=facts),
+        ) as llm:
+            for mode in ("rule-based", "agentic", "llm-based"):
+                request = ScanRequest(
+                    mode=mode,
+                    discovery="codex",
+                    config=DEFAULT_JOB_SCRAPER_CONFIG,
+                    listings=[listing],
+                )
+                result = await scan_jobs(request, now, evidence=[facts])
+                self.assertTrue(result.search_results)
+                self.assertEqual(result.jobs[0].classification, "POTENTIAL")
+                self.assertIsNone(result.jobs[0].posted_at)
+                self.assertEqual(len(result.source_issues), 2)
+            llm.assert_awaited_once()
+        full = await scan_jobs(
+            ScanRequest(config=DEFAULT_JOB_SCRAPER_CONFIG, listings=[listing]), now
+        )
+        self.assertFalse(full.search_results)
+        self.assertEqual(full.jobs[0].classification, "MATCH")

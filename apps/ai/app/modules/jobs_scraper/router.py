@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
-from app.core.exceptions import Crawl4AiUnavailableError
 from app.core.request_telemetry import record_failure
 from app.modules.jobs_scraper.schemas import (
     AgentSubmission,
@@ -83,12 +82,13 @@ async def _stream_scan(
 
         try:
             result = task.result()
-        except (Crawl4AiUnavailableError, TimeoutError, ValueError) as error:
-            message, status = "The embedded browser is unavailable.", 503
+        except (TimeoutError, ValueError) as error:
             if isinstance(error, TimeoutError):
                 message, status = "The scan timed out.", 504
-            if isinstance(error, ValueError):
+            else:
                 message, status = "Check the listing URL and selected boards.", 422
+                if request.discovery == "google":
+                    message = "Paste a complete job URL followed by its title and snippet from a selected board."
             record_failure(error, status)
             yield _line({"type": "error", "error": message, "status": status})
             return
@@ -104,7 +104,7 @@ async def _stream_scan(
             {"type": "result", "result": result.model_dump(by_alias=True, mode="json")}
         )
     finally:
-        # The API hung up (timeout or shutdown): stop crawling and extraction.
+        # The API hung up (timeout or shutdown): stop discovery and extraction.
         if not task.done():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)

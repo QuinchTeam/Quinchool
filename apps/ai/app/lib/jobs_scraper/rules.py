@@ -178,16 +178,6 @@ def get_job_date_window(config: JobScraperConfig, now: datetime) -> tuple[str, s
     return from_date, today
 
 
-def get_crawl_lookback_seconds(config: JobScraperConfig) -> int:
-    if config.time_range == "LAST_HOUR":
-        return 3_600
-
-    if config.time_range == "TODAY":
-        return 86_400
-
-    return 604_800
-
-
 def get_today_in_manila(now: datetime) -> str:
     return now.astimezone(MANILA).date().isoformat()
 

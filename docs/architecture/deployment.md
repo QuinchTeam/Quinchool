@@ -56,9 +56,7 @@ AWS credentials profile with `AWS_PROFILE=quinchool-state`.
 
 The authoritative state is `terraform/production.tfstate` in the private
 `quinchool-state` bucket. Use the production root in `infra/terraform` and
-set `TF_VAR_ai_service_url` from the Modal Server origin. Keep any approved
-[job boards](../features/jobs-scraper.md#source-access) in `authorized_job_sources`
-across applies. The GCS snapshot
+set `TF_VAR_ai_service_url` from the Modal Server origin. The GCS snapshot
 is a backup. Applying it would omit post-migration changes.
 
 ### Completed migration

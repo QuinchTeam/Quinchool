@@ -4,7 +4,6 @@ import asyncio
 import time
 from datetime import datetime
 
-from app.core.config import get_settings
 from app.core.logging import elapsed_ms, log_jobs_scraper
 from app.core.telemetry import domain_operation
 from app.lib.jobs_scraper.rules import (
@@ -13,15 +12,10 @@ from app.lib.jobs_scraper.rules import (
     get_source_job_id,
     infer_posted_at,
 )
-from app.lib.scraping.crawl4ai import (
-    MAX_JOBS_PER_SOURCE,
-    collect_job_documents,
-    normalize_job_url,
-)
+from app.lib.scraping.discovery import prepare_documents
 from app.modules.jobs_scraper.schemas import (
     DiscoveredJob,
     JobClassification,
-    JobDocument,
     JobExtraction,
     JobScraperConfig,
     JobSourceIssue,
@@ -41,47 +35,23 @@ async def prepare_scan(
     request: ScanRequest, on_step: OnScanStep = ignore_scan_step
 ) -> PreparedScan:
     await on_step("SEARCHING", None)
-    documents: list[JobDocument] = []
-    issues: list[JobSourceIssue] = []
-    if request.listings:
-        # Submitted URLs identify the listing. Never fetch a user-supplied URL.
-        for listing in request.listings:
-            source = get_job_source_from_url(listing.url)
-            if source is None or source not in request.config.sources:
-                raise ValueError("Only enabled boards are accepted.")
-            url = normalize_job_url(listing.url, source)
-            if not url:
-                raise ValueError("Invalid listing URL.")
-            if sum(doc.source == source for doc in documents) >= MAX_JOBS_PER_SOURCE:
-                raise ValueError("Too many listings for one board.")
-            documents.append(
-                JobDocument(url=url, source=source, content=listing.content)
-            )
-        await on_step("READING", len(documents))
-    else:
-        allowed = {s.strip() for s in get_settings().authorized_job_sources.split(",")}
-        sources = [source for source in request.config.sources if source in allowed]
-        for source in request.config.sources:
-            if source not in allowed:
-                issues.append(
-                    JobSourceIssue(
-                        source=source,
-                        message="Automated access is unavailable. Paste listing text you can share.",
-                    )
-                )
-        if sources:
-            documents, failures = await collect_job_documents(
-                request.scan_id,
-                request.config.model_copy(update={"sources": sources}),
-                on_step,
-            )
-            issues.extend(failures)
-
-    unique: dict[tuple[str, str], JobDocument] = {}
-    for doc in documents:
-        if doc.content.strip():
-            unique.setdefault((doc.source, get_source_job_id(doc.url, doc.source)), doc)
-    return PreparedScan(documents=list(unique.values()), source_issues=issues)
+    prepared = prepare_documents(request)
+    await on_step("READING", len(prepared.documents))
+    log_jobs_scraper(
+        "info" if prepared.documents else "warn",
+        "discovery.completed",
+        request.scan_id,
+        {
+            "operation": request.mode,
+            "discovery": request.discovery,
+            "inputCount": len(request.listings)
+            if not request.search_text
+            else request.search_text.count("https://"),
+            "documentCount": len(prepared.documents),
+            "sourceIssueCount": len(prepared.source_issues),
+        },
+    )
+    return prepared
 
 
 @domain_operation("jobs-scraper.scan")
@@ -108,12 +78,12 @@ async def scan_jobs(
             )
         ]
         return _complete(
-            request.scan_id,
+            request,
             scanned_at,
             started,
             classified,
             prepared.source_issues,
-            prepared.documents,
+            len(prepared.documents),
         )
 
 
@@ -190,12 +160,12 @@ def _to_scanned_job(
 
 
 def _complete(
-    scan_id: str,
+    request: ScanRequest,
     scanned_at: datetime,
     scan_started_at: float,
     jobs: list[ScannedJob],
     source_issues: list[JobSourceIssue],
-    documents: list[JobDocument],
+    document_count: int,
 ) -> ScanResult:
     counts: dict[str, int] = {"MATCH": 0, "POTENTIAL": 0, "REJECTED": 0}
 
@@ -205,19 +175,22 @@ def _complete(
     log_jobs_scraper(
         "warn" if source_issues else "info",
         "scan.completed",
-        scan_id,
+        request.scan_id,
         {
             **counts,
-            "documentCount": len(documents),
+            "operation": request.mode,
+            "discovery": request.discovery,
+            "documentCount": document_count,
             "durationMs": elapsed_ms(scan_started_at),
             "sourceIssueCount": len(source_issues),
         },
     )
 
     return ScanResult(
-        scan_id=scan_id,
+        scan_id=request.scan_id,
+        search_results=request.search_results,
         scanned_at=scanned_at,
-        document_count=len(documents),
+        document_count=document_count,
         jobs=jobs,
         source_issues=source_issues,
     )

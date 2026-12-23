@@ -283,6 +283,13 @@ class Listing(CamelModel):
 
 
 class ScanRequest(CamelModel):
+    discovery: Literal["listing", "google", "codex"] = "listing"
+    search_text: str = Field(default="", max_length=60_000)
+
+    @property
+    def search_results(self) -> bool:
+        return self.discovery != "listing"
+
     mode: Literal["rule-based", "llm-based", "agentic"] = "rule-based"
     fallback: bool = False
     listings: list[Listing] = Field(default_factory=list, max_length=40)
@@ -338,6 +345,7 @@ class ScannedJob(CamelModel):
 
 
 class ScanResult(CamelModel):
+    search_results: bool = False
     scan_id: str
     scanned_at: datetime
     document_count: int

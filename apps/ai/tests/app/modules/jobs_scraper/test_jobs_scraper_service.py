@@ -6,9 +6,8 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 
-from app.core.exceptions import Crawl4AiUnavailableError
 from app.lib.jobs_scraper.rules import get_job_rejection_reasons
-from app.lib.scraping.crawl4ai import normalize_job_url
+from app.lib.scraping.discovery import normalize_job_url
 from app.main import app
 from app.modules.jobs_scraper.schemas import (
     DEFAULT_JOB_SCRAPER_CONFIG,
@@ -124,10 +123,10 @@ class JobsScraperTest(IsolatedAsyncioTestCase):
         self.assertEqual(events[2]["result"]["scanId"], "scan-1")
         self.assertEqual(events[2]["result"]["documentCount"], 0)
 
-    async def test_scan_endpoint_maps_crawl4ai_failure(self) -> None:
+    async def test_scan_endpoint_maps_timeout(self) -> None:
         with patch(
             "app.modules.jobs_scraper.router.scan_jobs",
-            new=AsyncMock(side_effect=Crawl4AiUnavailableError()),
+            new=AsyncMock(side_effect=TimeoutError()),
         ):
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app),
@@ -148,8 +147,8 @@ class JobsScraperTest(IsolatedAsyncioTestCase):
             event,
             {
                 "type": "error",
-                "error": "The embedded browser is unavailable.",
-                "status": 503,
+                "error": "The scan timed out.",
+                "status": 504,
             },
         )
 

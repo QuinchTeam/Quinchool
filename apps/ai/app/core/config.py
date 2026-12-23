@@ -11,8 +11,6 @@ class Settings(BaseSettings):
         env_file=".env", extra="ignore"
     )
 
-    # Empty until the operator has permission for automated access to a board.
-    authorized_job_sources: str = ""
     extraction_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
     # Missing provider keys skip that provider and continue the fallback chain.

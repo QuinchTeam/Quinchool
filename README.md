@@ -18,7 +18,7 @@ handles stateless LLM, RAG, and scraping work. The request path is
 ## Run
 
 Use Node 22.23.4+, pnpm 10 and Python 3.12+. Follow [AI setup](apps/ai/README.md)
-to install the Python packages and Chromium. Set `DATABASE_URL` in both the
+to install the Python packages. Set `DATABASE_URL` in both the
 root and `apps/api/.env` to the same local Postgres database. Compose uses
 port 5433, user and password `quinchool` and database `quinchool`. Set a
 private `BETTER_AUTH_SECRET` in `apps/api/.env`.
@@ -45,7 +45,7 @@ See [job scans and device pairing](docs/features/jobs-scraper.md) and
 ## Deployment
 
 Cloudflare Workers serve Web and API. Private R2 stores uploads, Neon hosts
-Postgres, and Modal runs FastAPI with embedded Chromium. Only AI needs an
+Postgres, and Modal runs FastAPI. Only AI needs an
 application Dockerfile. GitHub Actions releases changes to `main` after CI
 passes. See [deployment and rollback](docs/architecture/deployment.md)
 for Terraform state, secrets and GitHub Actions, and
@@ -79,12 +79,12 @@ for Terraform state, secrets and GitHub Actions, and
 
 ### AI (`apps/ai`)
 
-| Area        | Tool                          |
-| ----------- | ----------------------------- |
-| Runtime     | **Python 3.12**               |
-| Framework   | **FastAPI** + Uvicorn         |
-| Config      | **pydantic-settings**         |
-| LLM         | Workers AI, Groq, OpenRouter  |
-| LLM tracing | **OpenTelemetry**             |
-| Scraping    | Crawl4AI SDK, Chromium, HTTPX |
-| Tests       | **pytest**                    |
+| Area        | Tool                         |
+| ----------- | ---------------------------- |
+| Runtime     | **Python 3.12**              |
+| Framework   | **FastAPI** + Uvicorn        |
+| Config      | **pydantic-settings**        |
+| LLM         | Workers AI, Groq, OpenRouter |
+| LLM tracing | **OpenTelemetry**            |
+| Scraping    | Search snippets, pasted text |
+| Tests       | **pytest**                   |
