@@ -1,36 +1,33 @@
-import * as Sentry from "@sentry/nextjs";
-import { localTransport } from "./lib/observability/local-transport";
-import { exportTransaction, mirrorError } from "./lib/observability/telemetry";
-import { apiTracePropagationTargets } from "./lib/observability/trace-propagation";
+import { init } from "@sentry/browser";
+import {
+  captureOperationError,
+  pageDomain,
+} from "./lib/observability/operation";
+import { flushTelemetry } from "./lib/observability/telemetry";
 
-{
-  const production = process.env.NODE_ENV === "production";
-  Sentry.init({
-    dsn: production
-      ? process.env.NEXT_PUBLIC_SENTRY_DSN
-      : "https://local@localhost/1",
-    transport: production ? undefined : localTransport,
-
-    tracesSampleRate: production ? 0.1 : 1,
-    tracePropagationTargets: apiTracePropagationTargets(
-      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001",
-    ),
-    propagateTraceparent: true,
-
-    integrations: [
-      Sentry.browserTracingIntegration({
-        shouldCreateSpanForRequest: (url) =>
-          !url.includes("/observability/web"),
-      }),
-      ...(production ? [Sentry.replayIntegration()] : []),
-    ],
-
-    // Record replays only for sessions that encounter an error.
-    replaysOnErrorSampleRate: 1.0,
-    beforeSend: mirrorError,
-    beforeSendTransaction: exportTransaction,
+if (
+  process.env.NODE_ENV === "production" &&
+  process.env.NEXT_PUBLIC_SENTRY_DSN
+) {
+  init({
+    dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    environment: "production",
+    defaultIntegrations: false,
+    sendDefaultPii: false,
   });
 }
 
-export const onRouterTransitionStart: typeof Sentry.captureRouterTransitionStart =
-  Sentry.captureRouterTransitionStart;
+window.addEventListener("pagehide", flushTelemetry);
+window.addEventListener("error", (event) => {
+  if (event.error)
+    captureOperationError(
+      `${pageDomain(location.pathname)}.render`,
+      event.error,
+    );
+});
+window.addEventListener("unhandledrejection", (event) => {
+  captureOperationError(
+    `${pageDomain(location.pathname)}.request`,
+    event.reason,
+  );
+});

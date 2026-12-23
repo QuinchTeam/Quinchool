@@ -10,15 +10,16 @@ import type {
 } from "@/features/finance-tracker/lib/types";
 import type { JobScraperState } from "@/features/jobs-scraper/lib/types";
 import { apiUrl, readApiData } from "@/lib/api";
-import { apiFetch, observeOperation } from "@/lib/observability/operation";
+import { observeDomain, traceparent } from "@quinchool/observability/server";
 
 // A failed tile request returns null so other dashboard tiles can still render.
 async function load<T>(path: string): Promise<T | null> {
   try {
     const cookie = (await cookies()).toString();
-    return await observeOperation("dashboard.tile", async () => {
-      const response = await apiFetch(apiUrl(path), {
-        headers: { cookie },
+    return await observeDomain("dashboard.tile", async () => {
+      const parent = traceparent();
+      const response = await fetch(apiUrl(path), {
+        headers: { cookie, ...(parent ? { traceparent: parent } : {}) },
         cache: "no-store",
       });
       return readApiData<T | null>(response, "Dashboard tile failed");

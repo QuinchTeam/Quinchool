@@ -1,126 +1,88 @@
-import * as Sentry from "@sentry/nextjs";
+import type { Span } from "@opentelemetry/api";
+import {
+  errorContext,
+  errorStatus,
+  finish,
+  requestName,
+  safeError,
+  SpanKind,
+  start,
+  traceHeader,
+} from "@quinchool/observability";
+import { captureException, isInitialized } from "@sentry/browser";
+import { apiUrl, ApiError } from "../api";
 import { isAbortedConnectionError } from "../errors/is-aborted-connection-error";
-import { logError, logInfo, logWarn } from "./logger";
+import { tracer } from "./telemetry";
+
+export { pageDomain } from "@quinchool/observability";
 
 const captured = new WeakSet<Error>();
-export function captureOperationError(operation: string, error: unknown) {
+function report(operation: string, error: unknown, span: Span) {
+  // The API owns HTTP failures. The browser owns failures before a response arrives.
+  if (
+    error instanceof ApiError ||
+    isAbortedConnectionError(error) ||
+    errorStatus(error) < 500
+  )
+    return;
   if (error instanceof Error) {
     if (captured.has(error)) return;
     captured.add(error);
   }
-  const safeError = new Error(`${operation} failed`);
-  if (error instanceof Error) {
-    safeError.name = error.name;
-    if (error.stack)
-      safeError.stack = `${safeError.name}: ${safeError.message}\n${error.stack.split("\n").slice(1).join("\n")}`;
-  }
-  Sentry.captureException(safeError, { tags: { operation } });
+  if (!isInitialized()) return;
+  return captureException(
+    safeError(operation, error),
+    errorContext("browser", operation, span.spanContext()),
+  );
 }
 
+export function captureOperationError(operation: string, error: unknown) {
+  if (error instanceof Error && captured.has(error)) return;
+  const span = start(tracer, operation, SpanKind.INTERNAL);
+  finish(span, errorStatus(error), report(operation, error, span));
+}
+
+// Only inherit synchronous dispatch. Concurrent promises must never borrow another user's span.
+let current: Span | undefined;
 export async function observeOperation<T>(
   operation: string,
-  run: () => Promise<T>,
+  run: (span: Span) => Promise<T>,
+  kind = SpanKind.INTERNAL,
 ): Promise<T> {
-  return Sentry.startSpan({ name: operation, op: operation }, async (span) => {
-    logInfo(`${operation}.started`);
+  const parent = current;
+  const span = start(tracer, operation, kind, parent);
+  try {
+    let pending: Promise<T>;
+    current = span;
     try {
-      const result = await run();
-      if (!(result instanceof Response) || result.ok)
-        logInfo(`${operation}.completed`);
-      return result;
-    } catch (error) {
-      const status =
-        error && typeof error === "object" && "status" in error
-          ? error.status
-          : undefined;
-      if (
-        (error instanceof Error && error.name === "AbortError") ||
-        isAbortedConnectionError(error)
-      )
-        logWarn(`${operation}.cancelled`);
-      else if (typeof status === "number" && status >= 400 && status < 500)
-        logWarn(`${operation}.rejected`);
-      else {
-        span.setStatus({ code: 2 });
-        logError(`${operation}.failed`, error);
-        captureOperationError(operation, error);
-      }
-      throw error;
+      pending = run(span);
+    } finally {
+      current = parent;
     }
-  });
-}
-
-export function apiDomain(input: string): string {
-  const segments = new URL(input).pathname.split("/");
-  if (segments[1] === "build-resume") return "resume-builder";
-  if (
-    segments[1] === "text-generation" &&
-    segments[2] === "prompt-enhancements"
-  )
-    return "prompt-enhancer";
-  if (
-    segments[1] === "api" &&
-    segments[2] === "auth" &&
-    segments[3] === "update-user"
-  )
-    return "profile";
-  return segments[1] === "api" && segments[2] === "auth"
-    ? "auth"
-    : [
-          "career-profile",
-          "build-resume",
-          "chatbot",
-          "finance-tracker",
-          "jobs-scraper",
-          "text-generation",
-        ].includes(segments[1])
-      ? segments[1]
-      : "application";
+    const result = await pending;
+    finish(span, result instanceof Response ? result.status : 200);
+    return result;
+  } catch (error) {
+    const status = isAbortedConnectionError(error) ? 499 : errorStatus(error);
+    finish(span, status, parent ? undefined : report(operation, error, span));
+    throw error;
+  }
 }
 
 export const apiFetch: typeof fetch = async (input, init) => {
-  const url =
-    typeof input === "string"
-      ? input
-      : input instanceof URL
-        ? input.href
-        : input.url;
+  const url = new URL(input instanceof Request ? input.url : input);
+  if (url.origin !== new URL(apiUrl("/")).origin) return fetch(input, init);
   const method =
     init?.method ?? (input instanceof Request ? input.method : "GET");
-  const action = new URL(url).pathname.split("/")[3];
-  const operation = `${apiDomain(url)}.${["sign-in", "sign-up", "sign-out", "get-session", "update-user", "request-password-reset", "reset-password"].includes(action) ? action : method.toLowerCase()}`;
-  return observeOperation(operation, async () => {
-    const response = await fetch(input, init);
-    if (!response.ok) {
-      Sentry.getActiveSpan()?.setStatus({ code: 2 });
-      if (response.status >= 500) {
-        logError(`${operation}.http-failed`, new Error("HttpServerError"));
-        captureOperationError(operation, new Error(`HTTP ${response.status}`));
-      } else logWarn(`${operation}.rejected`);
-    }
-    return response;
-  });
+  return observeOperation(
+    requestName(url.pathname, method),
+    async (span) => {
+      const headers = new Headers(
+        init?.headers ?? (input instanceof Request ? input.headers : undefined),
+      );
+      headers.set("traceparent", traceHeader(span));
+      return fetch(input, { ...init, headers });
+    },
+    SpanKind.CLIENT,
+  );
 };
-
-export function pageDomain(pathname: string): string {
-  if (pathname === "/") return "dashboard";
-  const domain = pathname.split("/")[1];
-  if (domain === "resume") return "resume-builder";
-  if (domain === "node-based-flow") return "node-based-builder";
-  return [
-    "auth",
-    "profile",
-    "dashboard",
-    "career-profile",
-    "resume-builder",
-    "chatbot",
-    "finance-tracker",
-    "jobs-scraper",
-    "node-based-builder",
-    "text-generation",
-    "prompt-enhancer",
-    "tools",
-  ].includes(domain)
-    ? domain
-    : "application";
-}

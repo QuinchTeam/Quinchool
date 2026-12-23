@@ -14,7 +14,7 @@ export interface ResumeLayout {
 const RESUME_LAYOUT_KEY = ["career-profile", "resume-layout"] as const;
 
 function requestResumeLayout(init?: RequestInit): Promise<ResumeLayout> {
-  return observeOperation("resume-layout.request", async () => {
+  return observeOperation("resume-builder.request", async () => {
     const response = await apiFetch(apiUrl("/career-profile/resume-layout"), {
       ...withCredentials,
       headers: { "Content-Type": "application/json" },

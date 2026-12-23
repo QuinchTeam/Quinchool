@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as Sentry from "@sentry/nextjs";
 import type { FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -15,7 +14,7 @@ import {
   type CareerProfileValues,
   careerProfileSchema,
 } from "@/features/career-profile/validations/career-profile";
-import { logInfo, logWarn } from "@/lib/observability/logger";
+import { observeOperation } from "@/lib/observability/operation";
 
 export function useCareerProfileForm() {
   const { careerProfile, error, isLoading, refetch, saveCareerProfile } =
@@ -40,24 +39,16 @@ export function useCareerProfileForm() {
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
-    void Sentry.startSpan(
-      { name: "career-profile.save", op: "career-profile.save" },
-      () => {
-        logInfo("career-profile.save.attempted");
-        return form.handleSubmit(save, (errors) => {
-          const fields = validationFieldNames(errors);
-          logWarn(
-            `career-profile.save.validation-rejected errorCount=${fields.length} fields=${fields.join(",")}`,
-          );
-          Sentry.getActiveSpan()?.setAttribute(
-            "validation.error_count",
-            fields.length,
-          );
-          toast.error("Review the required fields", {
-            description: validationMessages(errors)[0],
-          });
-        })(event);
-      },
+    void observeOperation("career-profile.save", async (span) =>
+      form.handleSubmit(save, (errors) => {
+        span.setAttribute(
+          "validation.error_count",
+          validationFieldNames(errors).length,
+        );
+        toast.error("Review the required fields", {
+          description: validationMessages(errors)[0],
+        });
+      })(event),
     );
   }
 

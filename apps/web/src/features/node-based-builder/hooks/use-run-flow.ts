@@ -8,7 +8,6 @@ import type { TextGeneratorNodeData } from "@/features/node-based-builder/compon
 import { usePromptEnhancer } from "@/features/node-based-builder/hooks/use-prompt-enhancer";
 import { useFlowStore } from "@/features/node-based-builder/store/flow-store";
 import { useTextGeneration } from "@/hooks/use-text-generation";
-import { logWarn } from "@/lib/observability/logger";
 import { observeOperation } from "@/lib/observability/operation";
 
 // Runs every start node, then walks edges depth-first, piping each node's output into its targets.
@@ -116,13 +115,13 @@ export function useRunFlow() {
     const startNodes = nodes.filter((node) => !targets.has(node.id));
 
     try {
-      await observeOperation("node-based-builder.run", async () => {
+      await observeOperation("node-based-builder.run", async (span) => {
         for (const node of startNodes.length ? startNodes : nodes)
           await runNode(node.id);
         if (
           useFlowStore.getState().nodes.some((node) => node.data.executionError)
         )
-          logWarn("node-based-builder.run.partial-failure");
+          span.setAttribute("flow.partial_failure", true);
       });
     } finally {
       setActiveEdge();

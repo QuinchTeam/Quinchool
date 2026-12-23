@@ -8,8 +8,5 @@
   "preview_urls": false,
   "routes": [{ "pattern": "quinchool.quinchy.dev", "custom_domain": true }],
   "assets": { "binding": "ASSETS", "not_found_handling": "none" },
-  "observability": {
-    "enabled": true,
-    "traces": { "enabled": true, "head_sampling_rate": 0.1 },
-  },
+  "observability": { "enabled": false },
 }
