@@ -14,7 +14,10 @@ export function requestTelemetry(
     {
       service: "api",
       name: requestName(request.path, request.method),
-      parent: request.headers.traceparent,
+      parent:
+        typeof request.headers.traceparent === "string"
+          ? request.headers.traceparent
+          : undefined,
     },
     (end) => {
       response.once("finish", () => end(response.statusCode));

@@ -27,7 +27,7 @@ test("request end and close emit one outcome, without path or payload", () => {
           path: "/finance-tracker/private",
           method: "POST",
           headers: { traceparent: parent },
-        } as Request,
+        } as unknown as Request,
         response as unknown as Response,
         () => {
           assert.ok(traceparent()?.startsWith(parent.slice(0, 36)));
@@ -36,6 +36,7 @@ test("request end and close emit one outcome, without path or payload", () => {
       response.emit(status === 499 ? "close" : "finish");
       response.emit("close");
       const fields = logs.mock.calls.at(-1)!.arguments[2];
+      assert.ok(fields);
       assert.equal(fields.operation, "finance-tracker.post");
       assert.equal(fields.status, status);
     }
