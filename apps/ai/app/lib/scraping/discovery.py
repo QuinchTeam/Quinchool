@@ -94,6 +94,8 @@ def prepare_documents(request: ScanRequest) -> PreparedScan:
             message=(
                 "Codex search failed on this board. Check CLI usage or import Google results."
                 if source in request.failed_sources
+                else "No additional details found. Saved jobs were left unchanged."
+                if request.refresh
                 else "No individual job links returned. Try importing Google results for this board."
             ),
         )

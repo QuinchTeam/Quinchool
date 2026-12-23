@@ -44,6 +44,7 @@ async def prepare_scan(
         {
             "operation": request.mode,
             "discovery": request.discovery,
+            "refresh": request.refresh,
             "inputCount": len(request.listings)
             if not request.search_text
             else request.search_text.count("https://"),
@@ -142,6 +143,8 @@ def _to_scanned_job(
         classification=classification,
         source=source,
         source_job_id=get_source_job_id(job.url, source),
+        employment_type=job.employment_type,
+        listing_updated_date=job.listing_updated_date,
         url=job.url,
         title=job.title,
         company=job.company,
@@ -180,6 +183,7 @@ def _complete(
             **counts,
             "operation": request.mode,
             "discovery": request.discovery,
+            "refresh": request.refresh,
             "documentCount": document_count,
             "durationMs": elapsed_ms(scan_started_at),
             "sourceIssueCount": len(source_issues),

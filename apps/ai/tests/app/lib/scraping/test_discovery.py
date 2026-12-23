@@ -117,3 +117,53 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         )
         self.assertFalse(full.search_results)
         self.assertEqual(full.jobs[0].classification, "MATCH")
+
+    async def test_enrichment_keeps_update_dates_distinct_and_fills_missing_facts(self):
+        now = datetime(2026, 12, 23, 8, tzinfo=UTC)
+        listing = {
+            "url": "https://www.onlinejobs.ph/jobseekers/job/test-123",
+            "content": "Title: Full Stack Developer\nEmployment type: Full Time\nUpdated: Dec 3, 2026\nRemote-friendly setup. Build with React, Vue.js, Flask and AWS.",
+        }
+        for mode in ("rule-based", "agentic"):
+            request = ScanRequest(
+                config=DEFAULT_JOB_SCRAPER_CONFIG,
+                mode=mode,
+                discovery="codex",
+                listings=[listing],
+            )
+            evidence = [
+                {
+                    "title": "Full Stack Developer",
+                    "postedText": "Dec 3, 2026",
+                    "workMode": "",
+                    "company": "",
+                    "location": "",
+                    "country": "",
+                    "level": "",
+                }
+            ]
+            job = (await scan_jobs(request, now, evidence=evidence)).jobs[0]
+            self.assertEqual(job.work_mode, "Remote")
+            self.assertEqual(job.employment_type, "Full Time")
+            self.assertEqual(job.listing_updated_date, "2026-12-03")
+            self.assertIsNone(job.posted_date)
+            self.assertIsNone(job.posted_text)
+            self.assertEqual(job.company, "Unknown")
+            self.assertTrue(
+                {"React", "Vue.js", "Flask", "AWS"}.issubset(job.matched_skills)
+            )
+
+    async def test_linkedin_headline_and_explicit_posting_date(self):
+        listing = {
+            "url": "https://www.linkedin.com/jobs/view/123",
+            "content": "Title: Example hiring Junior Software Engineer in Manila, Philippines | LinkedIn\nPosted: December 23, 2026\nHybrid React",
+        }
+        result = await scan_jobs(
+            ScanRequest(config=DEFAULT_JOB_SCRAPER_CONFIG, listings=[listing]),
+            datetime(2026, 12, 23, 8, tzinfo=UTC),
+        )
+        job = result.jobs[0]
+        self.assertEqual(job.title, "Junior Software Engineer")
+        self.assertEqual(job.company, "Example")
+        self.assertEqual(job.location, "Manila, Philippines")
+        self.assertEqual(job.posted_date, "2026-12-23")

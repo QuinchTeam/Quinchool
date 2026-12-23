@@ -195,6 +195,8 @@ DEFAULT_JOB_SCRAPER_CONFIG = JobScraperConfig(
 
 class JobBase(CamelModel):
     title: Text
+    employment_type: str | None = None
+    listing_updated_date: str | None = None
     company: Text
     location: Text
     country: Text
@@ -284,6 +286,7 @@ class Listing(CamelModel):
 
 class ScanRequest(CamelModel):
     discovery: Literal["listing", "google", "codex"] = "listing"
+    refresh: bool = False
     search_text: str = Field(default="", max_length=60_000)
     failed_sources: list[JobSource] = Field(default_factory=list, max_length=3)
 
@@ -329,6 +332,8 @@ class ScannedJob(CamelModel):
     classification: JobClassification
     source: JobSource
     source_job_id: str
+    employment_type: str | None = None
+    listing_updated_date: str | None = None
     url: str
     title: str
     company: str
