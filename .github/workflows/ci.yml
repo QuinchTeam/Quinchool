@@ -61,7 +61,7 @@ jobs:
         run: |
           pnpm db:generate
           pnpm --filter @quinchool/api test
-          node --test scripts/runner-connect.test.mjs
+          node --test scripts/runner-connect.test.mjs scripts/runner-search.test.mjs
       - name: Web checks
         if: matrix.check == 'web'
         run: |
