@@ -1,10 +1,10 @@
 # Deployment and rollback
 
-**Cutover pending.** The private Modal server is deployed. GitHub Actions
-verified its proxy token and rejection of anonymous requests. Both Workers
-passed startup checks in CI. The public domains still route to Cloud Run.
-The GitHub Actions workflow skips automatic deployments while
-`ENABLE_DEPLOYMENTS` is unset or false. No staging environment is assumed.
+**Production** runs on Cloudflare Workers and a private Modal server.
+Both public domains switched from Cloud Run on December 23, 2026.
+GitHub Actions releases `main` after CI passes. To pause automatic releases,
+apply Terraform with `enable_deployments = false`. The old Cloud Run services
+remain available for rollback. There is no staging environment.
 
 | Component         | Delivery                                                                                                                         | Runtime                                                                         |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -44,13 +44,26 @@ same environment. The deployment checks both anonymous and authenticated
 requests against the origin reported by Modal.
 
 For [Cloudflare delivery](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/),
-scope the **Edit Cloudflare Workers** template to the account and
-`quinchy.dev`. Include Queues Edit, Zone Read and R2 Storage Read.
+use an account token with Account Settings Read, Workers Scripts Write and
+Queues Write. Scope Zone Read and Workers Routes Write to `quinchy.dev`.
+DNS changes require separate operator access.
 Use a [separate R2 key pair](https://developers.cloudflare.com/r2/api/s3/tokens/)
 with Object Read & Write on `quinchool-state` for Terraform. Select its local
 AWS credentials profile with `AWS_PROFILE=quinchool-state`.
 
-## State migration
+## Terraform state
+
+The authoritative state is `terraform/production.tfstate` in the private
+`quinchool-state` bucket. Use the production root in `infra/terraform` and
+set `TF_VAR_ai_service_url` from the Modal Server origin. The GCS snapshot
+is a backup. Applying it would omit post-migration changes.
+
+### Completed migration
+
+These steps document the original migration. Routine releases use the
+existing R2 state. The migration preserved all 69 resources and their
+attributes. Terraform assigned a new lineage in R2 and the initial plan
+against the previous configuration reported no changes.
 
 1. Pause Terraform applies. Inventory all resources in the `quinchool`
    project, including those outside Terraform. Record DNS records, service
@@ -104,8 +117,10 @@ AWS credentials profile with `AWS_PROFILE=quinchool-state`.
    Include cancellation, duplicate delivery, device expiry and a scan with
    the browser closed. Review [telemetry](observability.md).
 4. Drain old scans, record the existing DNS targets and prepare the domain
-   transition. Resolve any conflicting DNS records through reviewed
-   infrastructure changes. Wrangler custom domains take traffic when deployed.
+   transition. Cloudflare [custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+   require removing conflicting CNAMEs first. Save the old records, confirm
+   the Worker is uploaded, then attach one hostname at a time. Wait for TLS
+   and a successful response from Cloudflare before switching the next host.
    Set `enable_deployments = true` through Terraform only when ready. Run
    **Deploy** with **ai_only** cleared. The workflow builds both bundles,
    deploys AI, checks readiness, runs `prisma migrate deploy`, then publishes

@@ -44,10 +44,10 @@ See [job scans and device pairing](docs/features/jobs-scraper.md) and
 
 ## Deployment
 
-The migration targets Cloudflare Workers for Web and API, private R2
-for uploads, Neon for Postgres and Modal for FastAPI with embedded Chromium.
-Only AI needs an application Dockerfile. The existing deployment stays
-available until cutover. See [deployment and rollback](docs/architecture/deployment.md)
+Cloudflare Workers serve Web and API. Private R2 stores uploads, Neon hosts
+Postgres, and Modal runs FastAPI with embedded Chromium. Only AI needs an
+application Dockerfile. GitHub Actions releases changes to `main` after CI
+passes. See [deployment and rollback](docs/architecture/deployment.md)
 for Terraform state, secrets and GitHub Actions, and
 [observability](docs/architecture/observability.md) for logs and traces.
 
