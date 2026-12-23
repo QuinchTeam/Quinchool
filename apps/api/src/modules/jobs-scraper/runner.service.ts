@@ -23,32 +23,33 @@ export class RunnerService {
     private readonly scans: JobsScraperService,
   ) {}
 
-  async pairing(userId: string) {
-    const code = randomBytes(16).toString("hex");
+  // Only the local runner knows the verifier behind the approved challenge.
+  async pairing(userId: string, challenge: string) {
     const expiresAt = new Date(Date.now() + 5 * 60_000);
     await this.prisma.$transaction([
       this.prisma.runnerDevice.deleteMany({
         where: { userId, tokenHash: null },
       }),
       this.prisma.runnerDevice.create({
-        data: { userId, pairingHash: digest(code), expiresAt, providers: [] },
+        data: { userId, pairingHash: challenge, expiresAt, providers: [] },
       }),
     ]);
-    return { code, expiresAt };
   }
 
-  async pair(code: string, name: string, providers: string[]) {
+  async pair(verifier: string, name: string, providers: string[]) {
     const token = randomBytes(32).toString("hex");
     const result = await this.prisma.runnerDevice.updateMany({
       where: {
-        pairingHash: digest(code),
+        pairingHash: digest(verifier),
         expiresAt: { gt: new Date() },
         tokenHash: null,
       },
       data: { pairingHash: null, tokenHash: digest(token), name, providers },
     });
     if (!result.count)
-      throw new UnauthorizedException("Invalid or expired pairing code.");
+      throw new UnauthorizedException(
+        "Connection approval expired. Start again.",
+      );
     return { token };
   }
 

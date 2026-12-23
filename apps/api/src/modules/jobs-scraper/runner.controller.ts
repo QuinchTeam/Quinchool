@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Header,
   Headers,
@@ -12,14 +13,17 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { z } from "zod";
+import { env } from "../../core/config/env";
 import { SessionGuard, UserId } from "../../core/auth/session.guard";
 import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
 import { runnerProvider } from "./jobs-scraper.contract";
 import { RunnerService } from "./runner.service";
 
 const poll = z.object({ providers: z.array(runnerProvider).min(1).max(3) });
+const proof = z.string().regex(/^[0-9a-f]{64}$/);
+const approval = z.object({ challenge: proof });
 const pairing = poll.extend({
-  code: z.string().regex(/^[0-9a-f]{32}$/),
+  verifier: proof,
   name: z.string().trim().min(1).max(80),
 });
 const progress = z.object({
@@ -45,8 +49,15 @@ export class RunnerController {
   @UseGuards(SessionGuard)
   @Header("Cache-Control", "no-store")
   @Post("pairings")
-  pairing(@UserId() userId: string) {
-    return this.runners.pairing(userId);
+  @HttpCode(204)
+  pairing(
+    @UserId() userId: string,
+    @Headers("origin") origin: string,
+    @Body(new ZodValidationPipe(approval)) input: z.infer<typeof approval>,
+  ) {
+    if (origin !== new URL(env.WEB_ORIGIN).origin)
+      throw new ForbiddenException("Approve pairing from Quinchool.");
+    return this.runners.pairing(userId, input.challenge);
   }
 
   @UseGuards(SessionGuard)
@@ -59,7 +70,7 @@ export class RunnerController {
   @Post()
   @Header("Cache-Control", "no-store")
   pair(@Body(new ZodValidationPipe(pairing)) input: z.infer<typeof pairing>) {
-    return this.runners.pair(input.code, input.name, input.providers);
+    return this.runners.pair(input.verifier, input.name, input.providers);
   }
 
   @Post("leases")
