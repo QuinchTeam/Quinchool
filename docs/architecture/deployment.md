@@ -1,108 +1,131 @@
-# Deploying to Google Cloud Run
+# Deployment and rollback
 
-Four services, all on Cloud Run:
+**Cutover pending.** The application code targets Workers and Modal. Production
+remains on Cloud Run until the replacement is verified and traffic changes.
+The GitHub Actions workflow skips automatic deployments while
+`ENABLE_DEPLOYMENTS` is unset or false. No staging environment is assumed.
 
-| Service              | Image                 | Public? | Talks to                  |
-| -------------------- | --------------------- | ------- | ------------------------- |
-| `quinchool-web`      | `apps/web/Dockerfile` | yes     | the API, from the browser |
-| `quinchool-api`      | `apps/api/Dockerfile` | yes     | NeonDB, the AI service    |
-| `quinchool-ai`       | `apps/ai/Dockerfile`  | no      | crawl4ai, LLM providers   |
-| `quinchool-crawl4ai` | `unclecode/crawl4ai`  | no      | the open web              |
+| Component         | Delivery                                                                                                                         | Runtime                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Web               | [vinext and the Cloudflare Vite plugin](https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/)             | Worker at `quinchool.quinchy.dev`                                               |
+| API               | Nest compiled with decorator metadata and [Workers HTTP](https://developers.cloudflare.com/workers/runtime-apis/nodejs/http/)    | Worker at `api.quinchool.quinchy.dev`                                           |
+| AI                | One [Modal image](https://modal.com/docs/cli/latest/image) per commit, built from [apps/ai/Dockerfile](../../apps/ai/Dockerfile) | [Authenticated Modal Server](https://modal.com/docs/guide/servers) on port 8080 |
+| Scans             | Queue binding `SCANS` and the API consumer                                                                                       | Neon stores criteria, leases and results                                        |
+| Uploads           | Worker binding `UPLOADS`                                                                                                         | Existing private R2 bucket `quinchool-uploads`                                  |
+| Subscription CLIs | [Paired local runner](../features/jobs-scraper.md)                                                                               | User's computer                                                                 |
 
-Only the two services the browser touches are public. The AI service and
-crawl4ai sit behind Cloud Run IAM, and their callers attach an ID token —
-`authorizationHeader()` in `apps/api/src/shared/clients/ai/ai-client.ts` and
-`_authorization_header()` in `apps/ai/app/lib/scraping/crawl4ai.py`. Both are
-no-ops against an `http://` URL, so local development is unchanged.
+Terraform owns infrastructure, the GitHub repository, protection against
+deleting main and non-secret Actions variables. Wrangler owns Worker code,
+bindings and custom domains. GitHub Actions builds and deploys both Workers,
+publishes AI and applies Prisma migrations. Local development keeps Next
+and Nest on Node. CI generates the [workerd Prisma client](https://www.prisma.io/docs/orm/reference/prisma-schema-reference)
+from the same schema, then compiles the API before Wrangler bundles it.
 
-## Who owns what
+## Credentials
 
-| Thing                                                                                                                                        | Owner                                          |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| APIs, Artifact Registry, secret names, service accounts, IAM, Workload Identity Federation, crawl4ai, domain mappings, GitHub repo variables | `infra/terraform/`                             |
-| Image, env vars, mounted secrets, sizing and OTel sidecar of `web`, `api`, `ai`                                                              | `.github/workflows/deploy.yml`, on every push  |
-| Secret values                                                                                                                                | By hand, `gcloud secrets versions add`         |
-| Database                                                                                                                                     | NeonDB, outside GCP; its URL is `database-url` |
+| Location                                 | Names and scope                                                                                                                                                         |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Actions secrets                          | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` for deployment and `CLOUDFLARE_DEPLOY_TOKEN` for Worker releases, routes and bindings                                            |
+| Actions secrets copied to the API Worker | `DATABASE_URL` (pooled Neon), the existing `BETTER_AUTH_SECRET`, `MODAL_PROXY_TOKEN` (the combined Modal proxy bearer value)                                            |
+| Actions migration step only              | `DIRECT_DATABASE_URL` for the same Neon database                                                                                                                        |
+| Modal secret named `quinchool-ai`        | [AI provider keys, permitted sources and Langfuse credentials](../../apps/ai/README.md). Use a separate inference token with no deployment access.                      |
+| Terraform environment                    | `CLOUDFLARE_API_TOKEN`, `GITHUB_TOKEN`, and dedicated state credentials `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`. Keep prior Google admin access during transition. |
 
-Terraform creates the three app services with a placeholder image and then
-ignores them (`ignore_changes = all`), so it never fights the deploy workflow.
+Use deployment-specific credentials. Never put provider tokens in Web,
+Terraform variables, queue messages or the repo. Keep the current signing
+secret and cookie domain so existing sessions survive. The API uses the
+private R2 binding, so it needs no object-storage key in production.
 
-## Running Terraform
+## State migration
 
-Needs `gcloud`, `terraform` (1.7+) and `gh`, all logged in.
+1. Pause Terraform applies. Inventory all resources in the `quinchool`
+   project, including those outside Terraform. Record DNS records, service
+   revisions, secrets required for rollback and billing ownership. Back up
+   the Neon database, necessary logs and existing state securely.
+2. In an initialized checkout of the previous revision, save
+   `terraform state pull` and `terraform state list` from
+   `gs://quinchool-tfstate/terraform`. Verify the backup before proceeding.
+   Do not initialize an empty replacement state against live resources.
+3. Use Terraform 1.10+ and the separate [bootstrap root](../../infra/terraform/bootstrap)
+   to create the private `quinchool-state` bucket. Import it first if it
+   already exists. Secure and back up this root's separate local state.
+   Give the backend credentials access only to this bucket. Keep state
+   outside the uploads bucket.
+4. In the initialized production directory, change only the backend and
+   Terraform minimum to those in [main.tf](../../infra/terraform/main.tf).
+   Keep the earlier resource definitions. Run [`terraform init -migrate-state`](https://developer.hashicorp.com/terraform/cli/commands/init).
+   Confirm the destination `terraform/production.tfstate`, inventory, lineage,
+   [R2 locking](https://developers.cloudflare.com/terraform/versioning-with-git/store-state-remotely/)
+   and a no-change plan before introducing the other changes.
+5. Apply the remaining configuration only after the private server origin
+   is known. Initialize both roots, regenerate and review provider lock files,
+   and set `TF_VAR_ai_service_url` to the returned HTTPS origin without a
+   trailing slash. Keep `enable_deployments = false` initially.
+   Review the import of the existing uploads bucket, the new queue and
+   GitHub variable changes. Stop if a plan would replace data or remove
+   live Google resources. Keep a record of the previous workflow variables
+   for rollback. Use saved reviewed plans for applies.
 
-```sh
-gcloud auth application-default login
-export GITHUB_TOKEN=$(gh auth token)
+## Release
 
-cd infra/terraform
-terraform init
-terraform plan
-terraform apply
-```
+1. Configure the Modal secret and delivery credentials. Run **Deploy** on
+   main with **ai_only** selected for initial provisioning. The server
+   starts with zero warm containers, one maximum container, and 3072 MiB
+   requested memory. Record its origin in Terraform. Confirm unauthenticated
+   calls fail and the proxy token works. The API retries only readiness
+   probes on cold-start 503s within the 300-second request deadline.
+2. Verify the CI bundles and measure both Workers against [free limits](https://developers.cloudflare.com/workers/platform/limits/).
+   Check compressed size, CPU for Better Auth and Prisma, and queue usage.
+   Verify Modal [budgets](https://modal.com/docs/guide/budgets), cold starts,
+   browser memory, model quotas and monthly cost. Scale-to-zero and credits
+   alone do not guarantee zero charges. Leave delivery disabled if the
+   workload exceeds the budget.
+   Use saved examples from all four boards to compare role matching, date
+   windows, missing fields and rejected jobs across strategies. Include
+   malformed output, revoked devices, quota failures and missing sources.
+   Compare latency, peak memory and verified matches with the earlier system.
+3. Verify the Web proxy redirects, CORS, shared sessions, sign-in, auth
+   callbacks, Neon transactions, avatar reads and writes, chat, résumé
+   generation and all three scan modes before ending rollback coverage.
+   Include cancellation, duplicate delivery, device expiry and a scan with
+   the browser closed. Review [telemetry](observability.md).
+4. Drain old scans, record the existing DNS targets and prepare the domain
+   transition. Resolve any conflicting DNS records through reviewed
+   infrastructure changes. Wrangler custom domains take traffic when deployed.
+   Set `enable_deployments = true` through Terraform only when ready. Run
+   **Deploy** with **ai_only** cleared. The workflow builds both bundles,
+   deploys AI, checks readiness, runs `prisma migrate deploy`, then publishes
+   API followed by Web. Later pushes to main use this path.
+5. Verify TLS, sessions, uploads and complete scans on the original domains.
+   Confirm a subsequent deployment uses no Google credentials and old
+   services no longer receive traffic.
 
-Read the plan before applying. Secrets, domain mappings and the state bucket
-have `prevent_destroy`, so a plan that would replace them fails instead.
+## Rollback and retirement
 
-State lives in the `quinchool-tfstate` GCS bucket. On a brand-new project,
-create it once before `terraform init`:
+If a release fails, pause delivery, stop new scans, drain the consumer and
+invalidate outstanding leases before restoring previous routes and revisions.
+Keep the additive database columns. For a later Worker-only regression,
+restore the compatible Worker versions and redeploy the matching Modal
+image by SHA. The previous application Dockerfiles and release workflow
+remain available in Git history.
 
-```sh
-gcloud storage buckets create gs://quinchool-tfstate \
-  --location=asia-southeast1 --uniform-bucket-level-access
-```
+After the rollback window, review a **separate** resource-specific retirement
+plan. Keep the Google provider and [legacy definitions](../../infra/terraform/gcp.tf)
+until their resources are accounted for. Never destroy the shared state.
 
-Then add every secret value, since the deploy fails if a mounted secret has no
-version. Create the ones you are not using with an empty value.
-
-```sh
-printf '%s' "<value>" | gcloud secrets versions add <name> --data-file=-
-```
-
-`better-auth-secret` should be 32+ random bytes: `openssl rand -base64 32`.
-
-## Notes
-
-`AI_SERVICE_URL` and `CRAWL4AI_URL` must be the service's own `run.app` URL,
-not a custom domain: it is the ID token audience Cloud Run checks against.
-Terraform reads them straight from the services.
-
-`API_URL` is used three ways — the web app's `NEXT_PUBLIC_API_URL` build arg,
-better-auth's `baseURL`, and the browser's fetch target — so a mismatch shows up
-as CORS or cookie failures rather than a build error.
-
-The two subdomains share a registrable domain, so the session cookie is
-same-site and `SameSite=Lax` still sends it. What it does _not_ do by default is
-reach the web app's middleware, which reads the cookie itself
-(`apps/web/src/proxy.ts`) — hence `COOKIE_DOMAIN`, which widens the cookie to
-the shared parent. Leave it unset locally.
-
-Domain mappings print DNS records on creation; add them at the DNS provider.
-They are not available in every region; where they are not, put a global
-external Application Load Balancer with a serverless NEG in front instead.
-
-`SENTRY_AUTH_TOKEN` is stored as the `sentry-auth-token` secret. The deployer
-reads it only during the web build to upload source maps; BuildKit mounts it as
-a secret so it never lands in image history.
-
-Migrations are not run from CI. The API container runs `prisma migrate deploy`
-at boot (`apps/api/Dockerfile`); concurrent instances are safe because
-`migrate deploy` takes an advisory lock.
-
-## Password reset email
-
-`sendResetPassword` in `apps/api/src/core/auth/better-auth.ts` still logs the
-reset link to stdout instead of sending it. In production that link lands in
-Cloud Logging, visible to anyone with log access. Wire up a real sender before
-letting users reach the forgot-password flow.
-
-## Smoke test before the first deploy
-
-Builds are the slowest thing to get wrong in CI, so build them locally first:
-
-```sh
-docker build -f apps/api/Dockerfile -t quinchool-api .
-docker build -f apps/ai/Dockerfile -t quinchool-ai .
-docker build -f apps/web/Dockerfile \
-  --build-arg NEXT_PUBLIC_API_URL=http://localhost:3001 -t quinchool-web .
-```
+1. Review deletion protection on domain mappings, secret names and the
+   old versioned state bucket individually. Remove old domain mappings,
+   invoker grants, then `quinchool-web`, `quinchool-api`, `quinchool-ai`
+   and `quinchool-crawl4ai`. Preserve the public Cloudflare routes.
+2. Retire the `quinchool` and `dockerhub` artifact repositories, old
+   secret versions and names, and the GCS object versions and bucket only
+   after restoring a verified R2 backup is possible.
+3. Revoke Workload Identity Federation and deployment and runtime grants,
+   then service accounts. Inspect APIs, sinks and billing separately.
+   Existing API resources use `disable_on_destroy = false`.
+4. When the state contains no Google resources, remove the legacy file,
+   provider, Google-only locals and lock entry. Verify a clean plan for
+   GitHub, the queue and R2. Confirm the project is dedicated to Quinchool
+   before any [project shutdown](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects).
+   Retire only this project's billing link and check the next statement.
+   Keep shared accounts and unrelated projects intact.

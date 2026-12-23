@@ -15,52 +15,41 @@ essential tools Quinch needs every day.
 handles stateless LLM, RAG, and scraping work. The request path is
 `web -> api -> ai`.
 
-| File            | Variable                                   | Purpose                                                               |
-| --------------- | ------------------------------------------ | --------------------------------------------------------------------- |
-| `apps/web/.env` | `NEXT_PUBLIC_API_URL`                      | API URL                                                               |
-| `apps/api/.env` | `AI_SERVICE_URL`                           | AI service URL                                                        |
-| `apps/api/.env` | `WEB_ORIGIN`                               | CORS origin                                                           |
-| `apps/api/.env` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Upload storage key (local Garage key is in `scripts/garage-init.mjs`) |
-| `apps/ai/.env`  | `GEMINI_API_KEY`                           | Gemini API key                                                        |
-
 ## Run
 
-```bash
+Use Node 22.23.4+, pnpm 10 and Python 3.12+. Follow [AI setup](apps/ai/README.md)
+to install the Python packages and Chromium. Set `DATABASE_URL` in both the
+root and `apps/api/.env` to the same local Postgres database. Compose uses
+port 5433, user and password `quinchool` and database `quinchool`. Set a
+private `BETTER_AUTH_SECRET` in `apps/api/.env`.
+
+```sh
 pnpm install
 pnpm infra
+pnpm db:generate
+pnpm exec prisma migrate deploy
 pnpm dev
 ```
 
-`pnpm infra` starts the Docker services and sets up Garage (bucket and local key); it is safe to rerun.
+`pnpm infra` starts Postgres with pgvector, the local OpenTelemetry Collector
+and Garage. It creates the bucket and local key. For local uploads set
+`S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` in `apps/api/.env` using the
+values in [garage-init.mjs](scripts/garage-init.mjs). The default Web and
+API origins are `http://localhost:3000` and `http://localhost:3001`. Nest
+contacts FastAPI at `http://127.0.0.1:8000`.
 
-Run one app with `pnpm dev:web`, `pnpm dev:api`, or `pnpm dev:ai`.
+Run one app with `pnpm dev:web`, `pnpm dev:api` or `pnpm dev:ai`.
+See [job scans and device pairing](docs/features/jobs-scraper.md) and
+[text providers](docs/features/text-generation.md).
 
-Set up the AI virtual environment once:
+## Deployment
 
-```bash
-cd apps/ai
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt
-```
-
-On macOS or Linux, change `dev:ai` to use `.venv/bin/python`.
-
-## Architecture
-
-### Infra
-
-| Area            | Tool                                                                                                     |
-| --------------- | -------------------------------------------------------------------------------------------------------- |
-| Package manager | **pnpm 10** workspaces (`apps/web`, `apps/api`, `packages/*`)                                            |
-| Hosting         | **Google Cloud Run**, one Docker image per app                                                           |
-| IaC             | **Terraform** (`infra/terraform`): GCP + GitHub Actions variables, see `docs/architecture/deployment.md` |
-| Database        | **Neon** (serverless Postgres)                                                                           |
-| File storage    | **Cloudflare R2** (private bucket `quinchool-uploads`, served through `apps/api`)                        |
-| CI/CD           | **GitHub Actions** (`ci.yml`, `deploy.yml`)                                                              |
-| Secrets         | **Google Secret Manager**; GitHub Actions variables for config                                           |
-| Local services  | Docker Compose: **pgvector** (Postgres 17), **Crawl4AI**, **Garage** (local R2), OTel Collector          |
-| Observability   | **OpenTelemetry** to the OTel Collector (`infra/otel-collector`)                                         |
-| Git hooks       | **Husky**                                                                                                |
+The migration targets Cloudflare Workers for Web and API, private R2
+for uploads, Neon for Postgres and Modal for FastAPI with embedded Chromium.
+Only AI needs an application Dockerfile. The existing deployment stays
+available until cutover. See [deployment and rollback](docs/architecture/deployment.md)
+for Terraform state, secrets and GitHub Actions, and
+[observability](docs/architecture/observability.md) for logs and traces.
 
 ### Web (`apps/web`)
 
@@ -84,7 +73,7 @@ On macOS or Linux, change `dev:ai` to use `.venv/bin/python`.
 | Framework  | **NestJS 11** on Express 5                             |
 | Database   | **Neon** (Postgres) + **Prisma 7** (`packages/prisma`) |
 | Auth       | **Better Auth**                                        |
-| Storage    | **AWS S3 SDK** to R2 / Garage                          |
+| Storage    | R2 binding in Workers, S3 SDK for Garage               |
 | Validation | **Zod**                                                |
 | Tests      | `node:test`                                            |
 
@@ -95,7 +84,7 @@ On macOS or Linux, change `dev:ai` to use `.venv/bin/python`.
 | Runtime     | **Python 3.12**               |
 | Framework   | **FastAPI** + Uvicorn         |
 | Config      | **pydantic-settings**         |
-| LLM         | **Gemini** via `google-genai` |
+| LLM         | Workers AI, Groq, OpenRouter  |
 | LLM tracing | **Langfuse**                  |
-| Scraping    | **Crawl4AI** service, `httpx` |
+| Scraping    | Crawl4AI SDK, Chromium, HTTPX |
 | Tests       | **pytest**                    |

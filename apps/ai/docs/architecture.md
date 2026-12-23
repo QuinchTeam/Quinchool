@@ -1,32 +1,19 @@
 # FastAPI architecture
 
-The service is stateless: it accepts JSON, performs scraping and AI work, and
-returns JSON. Database access and persistence do not belong here.
+`app/main.py` mounts feature routers and request telemetry. Each folder in
+`app/modules/` keeps its HTTP routes in `router.py`, wire models in
+`schemas.py`, and orchestration in `service.py`. Modules share infrastructure
+through `app/core/` and domain functions through `app/lib/`.
 
-## Directories
+- `chatbot` handles responses, summaries and titles. Nest owns conversation history and tool execution.
+- `resume` tailors the supplied profile and job information.
+- `text_generation` uses the ordered model catalog in `lib/llm/models.py`. Adapters in `lib/llm/providers.py` perform provider requests.
+- `jobs_scraper` accepts permitted text or obtains documents through `lib/scraping/crawl4ai.py`. Its strategies produce quoted facts. Matching and Manila date rules live in `lib/jobs_scraper/rules.py`.
 
-- `routes` = HTTP/API boundary. Define FastAPI routers, request handling,
-  dependencies, status codes, headers, and response/error mapping. Handlers
-  should call a service and remain thin.
-- `services` = application use cases and orchestration. Coordinate workflows
-  such as scrape, extract, classify, and assemble the response.
-- `validations` = validation and API data contracts. Keep Pydantic models,
-  enums, field constraints, aliases, and validators here.
-- `lib` = application-specific domain capabilities used by services. Organize
-  it by owning domain or capability, such as `llm/`, `scraping/`, and
-  `jobs_scraper/`; keep implementation details beside that owner.
-- `core` = app-wide infrastructure and configuration, such as settings,
-  logging, and exceptions shared across layers. Do not put feature workflows
-  here.
+The hosted scan streams newline-delimited progress and a terminal result or
+error. Agentic work uses two finite requests. The API stores prepared documents
+and sends them back with the runner's evidence for grading. FastAPI has no
+database connection, runner credentials or callbacks to other Quinchool apps.
 
-## Dependency direction
-
-`routes -> services -> lib`
-
-`validations` and `core` support those layers but must not depend on routes.
-`lib` must not import routes or services. Avoid controller layers, forwarding
-wrappers, database abstractions, and deep helper chains.
-
-Create `lib/shared/` only for genuinely domain-agnostic reusable code that
-cannot reasonably live in an existing capability. Do not create a generic
-`utils/` folder.
+[Deployment](../../../docs/architecture/deployment.md) covers image startup,
+authentication and rollback.

@@ -19,8 +19,9 @@ Each app has its own `AGENTS.md` which contains all info you need when working i
 
 ## Infrastructure, Outside, and Deployment
 
-- Infrastructure is code in `infra/terraform/` (GCP + GitHub Actions variables). Change infra there, never by hand; see `docs/architecture/deployment.md`.
-- Deploys run from GitHub Actions to Cloud Run. Production runs on Cloud Run; local apps run through `pnpm dev`, and local infrastructure runs in Docker. We don't have staging or previews; we push straight to main by default, creating PRs only for learning or when requested.
-- Production secrets is in Google Secret Manager and Non-secret deploy settings is in GitHub Actions variables. The Local `.env` files are for local development only.
-- Production datas are stored on our production NeonDB and Cache data on Redis Upstash (TBA). File uploads are stored in the private Cloudflare R2 bucket `quinchool-uploads` and served through `apps/api` routes, never made public. Locally we use Docker PostgreSQL, Redis (TBA) and Garage (S3-compatible stand-in for R2; `pnpm infra` starts it and creates the bucket and local key).
-- Production logs use Cloud Logging, traces use Cloud Trace, and metrics use Cloud Monitoring. Sentry handles detailed errors and replays; Langfuse handles LLM observations. Locally, the Docker OpenTelemetry Collector prints telemetry to Docker logs, and errors appear in console/Docker logs without being sent to Sentry.
+- Manage infrastructure through `infra/terraform/`. Follow [deployment and rollback](docs/architecture/deployment.md). The previous Cloud Run resources remain under Terraform until cutover is verified.
+- GitHub Actions deploys the Web and API Workers and the private Modal AI server. Worker routes and bindings live in Wrangler. There is no staging or preview environment. We push straight to main by default, creating PRs only for learning or when requested.
+- Use GitHub Actions secrets for delivery, Worker secrets for the API, and Modal secrets for AI. Local `.env` files are for development only. Provider CLI sign-ins remain on the paired computer.
+- Production uses Neon Postgres and the private `quinchool-uploads` R2 bucket. Serve uploads through the API only. The API owns scan state, queue processing, runner pairing and leases. AI owns every extraction strategy and validation.
+- Run apps with `pnpm dev`. Docker Compose starts PostgreSQL with pgvector, Garage and the local OpenTelemetry Collector via `pnpm infra`. Chromium runs inside AI.
+- See [observability](docs/architecture/observability.md) for Worker and Modal logs, Sentry, Langfuse and local telemetry.
