@@ -19,7 +19,7 @@ const COUNTS: Record<ScanStep, number | null> = {
   SAVING: 6,
 };
 
-// A running scan; the card only reads `scan` and `config.sources`.
+// Example scan state for the progress card.
 function mockState(step: ScanStep): JobScraperState {
   return {
     classificationCounts: { MATCH: 0, POTENTIAL: 0, REJECTED: 0 },
@@ -29,10 +29,6 @@ function mockState(step: ScanStep): JobScraperState {
       requiredTechnologies: [],
       excludedLevels: [],
       excludedTechnologies: [],
-      sources: ["LinkedIn", "JobStreet"],
-      timeRange: "TODAY",
-      customStartDate: null,
-      customEndDate: null,
       worldwideWorkModes: [],
       philippinesWorkModes: [],
     },
