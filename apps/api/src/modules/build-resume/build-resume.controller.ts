@@ -10,7 +10,6 @@ import {
 
 import { SessionGuard, UserId } from "../../core/auth/session.guard";
 import { getAiErrorResponse } from "../../shared/clients/ai/ai-client.errors";
-import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
 import {
   type BuildResumeValues,
   buildResumeSchema,
@@ -30,7 +29,7 @@ export class BuildResumeController {
   @HttpCode(200)
   async tailor(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(buildResumeSchema)) body: BuildResumeValues,
+    @Body({ schema: buildResumeSchema }) body: BuildResumeValues,
   ): Promise<TailoredResume> {
     try {
       return await this.buildResume.tailor(userId, body);

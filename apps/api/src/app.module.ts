@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
-import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
+import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
+import { validationPipe } from "./core/http/validation.pipe";
 import { ApiExceptionFilter } from "./core/http/exception.filter";
 import { ResponseInterceptor } from "./core/http/response.interceptor";
 
@@ -16,6 +17,7 @@ import { ObservabilityModule } from "./modules/observability/observability.modul
 
 @Module({
   providers: [
+    { provide: APP_PIPE, useValue: validationPipe },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
   ],

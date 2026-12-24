@@ -11,7 +11,6 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { SessionGuard, UserId } from "../../core/auth/session.guard";
-import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
 import {
   financeIdSchema,
   type LabelQuery,
@@ -44,7 +43,7 @@ export class FinanceTrackerController {
   @Get("summary")
   getSummary(
     @UserId() userId: string,
-    @Query(new ZodValidationPipe(summaryQuerySchema)) query: SummaryQuery,
+    @Query({ schema: summaryQuerySchema }) query: SummaryQuery,
   ) {
     return this.finance.getSummary(userId, query);
   }
@@ -52,7 +51,7 @@ export class FinanceTrackerController {
   @Post("wallets")
   createWallet(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(walletSchema)) input: WalletInput,
+    @Body({ schema: walletSchema }) input: WalletInput,
   ) {
     return this.finance.createWallet(userId, input);
   }
@@ -61,7 +60,7 @@ export class FinanceTrackerController {
   @HttpCode(204)
   reorderWallets(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(walletOrderSchema)) input: WalletOrder,
+    @Body({ schema: walletOrderSchema }) input: WalletOrder,
   ) {
     return this.finance.reorderWallets(userId, input.ids);
   }
@@ -69,8 +68,8 @@ export class FinanceTrackerController {
   @Put("wallets/:id")
   updateWallet(
     @UserId() userId: string,
-    @Param("id", new ZodValidationPipe(financeIdSchema)) id: string,
-    @Body(new ZodValidationPipe(walletSchema)) input: WalletInput,
+    @Param("id", { schema: financeIdSchema }) id: string,
+    @Body({ schema: walletSchema }) input: WalletInput,
   ) {
     return this.finance.updateWallet(userId, id, input);
   }
@@ -79,7 +78,7 @@ export class FinanceTrackerController {
   @HttpCode(204)
   deleteWallet(
     @UserId() userId: string,
-    @Param("id", new ZodValidationPipe(financeIdSchema)) id: string,
+    @Param("id", { schema: financeIdSchema }) id: string,
   ) {
     return this.finance.deleteWallet(userId, id);
   }
@@ -87,7 +86,7 @@ export class FinanceTrackerController {
   @Get("transactions")
   listTransactions(
     @UserId() userId: string,
-    @Query(new ZodValidationPipe(transactionQuerySchema)) query: TransactionQuery,
+    @Query({ schema: transactionQuerySchema }) query: TransactionQuery,
   ) {
     return this.finance.listTransactions(userId, query);
   }
@@ -95,7 +94,7 @@ export class FinanceTrackerController {
   @Post("transactions")
   createTransaction(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(transactionSchema)) input: TransactionInput,
+    @Body({ schema: transactionSchema }) input: TransactionInput,
   ) {
     return this.finance.saveTransaction(userId, input);
   }
@@ -103,7 +102,7 @@ export class FinanceTrackerController {
   @Post("transfers")
   createTransfer(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(transferSchema)) input: TransferInput,
+    @Body({ schema: transferSchema }) input: TransferInput,
   ) {
     return this.finance.createTransfer(userId, input);
   }
@@ -111,8 +110,8 @@ export class FinanceTrackerController {
   @Put("transactions/:id")
   updateTransaction(
     @UserId() userId: string,
-    @Param("id", new ZodValidationPipe(financeIdSchema)) id: string,
-    @Body(new ZodValidationPipe(transactionSchema)) input: TransactionInput,
+    @Param("id", { schema: financeIdSchema }) id: string,
+    @Body({ schema: transactionSchema }) input: TransactionInput,
   ) {
     return this.finance.saveTransaction(userId, input, id);
   }
@@ -121,7 +120,7 @@ export class FinanceTrackerController {
   @HttpCode(204)
   deleteTransaction(
     @UserId() userId: string,
-    @Param("id", new ZodValidationPipe(financeIdSchema)) id: string,
+    @Param("id", { schema: financeIdSchema }) id: string,
   ) {
     return this.finance.deleteTransaction(userId, id);
   }
@@ -129,7 +128,7 @@ export class FinanceTrackerController {
   @Get("labels")
   listLabels(
     @UserId() userId: string,
-    @Query(new ZodValidationPipe(labelQuerySchema)) query: LabelQuery,
+    @Query({ schema: labelQuerySchema }) query: LabelQuery,
   ) {
     return this.finance.listLabels(userId, query);
   }

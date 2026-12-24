@@ -10,7 +10,6 @@ import {
 
 import { SessionGuard } from "../../core/auth/session.guard";
 import { getAiErrorResponse } from "../../shared/clients/ai/ai-client.errors";
-import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
 import { enhancePrompt, generateText } from "./text-generation.service";
 import {
   type TextGenerationValues,
@@ -24,7 +23,7 @@ export class TextGenerationController {
   @Post("generations")
   @HttpCode(200)
   async generate(
-    @Body(new ZodValidationPipe(textGenerationSchema))
+    @Body({ schema: textGenerationSchema })
     body: TextGenerationValues,
   ) {
     try {
@@ -40,7 +39,7 @@ export class TextGenerationController {
   @Post("prompt-enhancements")
   @HttpCode(200)
   async enhance(
-    @Body(new ZodValidationPipe(textGenerationSchema))
+    @Body({ schema: textGenerationSchema })
     body: TextGenerationValues,
   ) {
     try {

@@ -10,7 +10,6 @@ import {
 import type { Request } from "express";
 import { env } from "../../core/config/env";
 import { SessionGuard, UserId } from "../../core/auth/session.guard";
-import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
 import {
   type WebTelemetry,
   webTelemetrySchema,
@@ -25,7 +24,7 @@ export class ObservabilityController {
   @UseGuards(SessionGuard)
   @HttpCode(204)
   async receive(
-    @Body(new ZodValidationPipe(webTelemetrySchema)) records: WebTelemetry,
+    @Body({ schema: webTelemetrySchema }) records: WebTelemetry,
     @UserId() userId: string,
   ) {
     await this.service.receive(records, userId);
@@ -34,7 +33,7 @@ export class ObservabilityController {
   @Post("web-public")
   @HttpCode(204)
   async receivePublic(
-    @Body(new ZodValidationPipe(webTelemetrySchema)) records: WebTelemetry,
+    @Body({ schema: webTelemetrySchema }) records: WebTelemetry,
     @Req() request: Request,
   ) {
     if (request.headers.origin !== new URL(env.WEB_ORIGIN).origin)

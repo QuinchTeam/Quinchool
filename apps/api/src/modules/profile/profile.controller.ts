@@ -16,7 +16,6 @@ import type { Response } from "express";
 
 import { SessionGuard, UserId } from "../../core/auth/session.guard";
 import { getObject } from "../../shared/clients/storage/storage-client";
-import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
 import {
   AVATAR_MAX_BYTES,
   type AvatarParams,
@@ -67,7 +66,7 @@ export class ProfileController {
   // file name makes the URL unguessable. @Res() skips the JSON envelope for raw bytes.
   @Get("avatars/:userId/:fileName")
   async getAvatar(
-    @Param(new ZodValidationPipe(avatarParamsSchema)) params: AvatarParams,
+    @Param({ schema: avatarParamsSchema }) params: AvatarParams,
     @Res() response: Response,
   ): Promise<void> {
     const object = await getObject(avatarKey(params.userId, params.fileName));

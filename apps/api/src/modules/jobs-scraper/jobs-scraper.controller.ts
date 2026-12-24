@@ -14,7 +14,6 @@ import {
 } from "@nestjs/common";
 
 import { SessionGuard, UserId } from "../../core/auth/session.guard";
-import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
 import { RunnerService } from "./runner.service";
 import { JobsScraperService } from "./jobs-scraper.service";
 import { JobsScraperRepository } from "./jobs-scraper.repository";
@@ -53,7 +52,7 @@ export class JobsScraperController {
   @Put("config")
   async saveConfig(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(jobScraperConfigSchema))
+    @Body({ schema: jobScraperConfigSchema })
     config: JobScraperConfig,
   ): Promise<JobScraperState> {
     await this.repository.saveConfig(userId, config);
@@ -63,8 +62,8 @@ export class JobsScraperController {
   @Patch("jobs/:id")
   async updateClassification(
     @UserId() userId: string,
-    @Param("id", new ZodValidationPipe(jobIdSchema)) id: string,
-    @Body(new ZodValidationPipe(classificationUpdateSchema))
+    @Param("id", { schema: jobIdSchema }) id: string,
+    @Body({ schema: classificationUpdateSchema })
     update: ClassificationUpdate,
   ): Promise<JobScraperState> {
     const updated = await this.repository.updateClassification(
@@ -88,7 +87,7 @@ export class JobsScraperController {
   @HttpCode(202)
   async scan(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(scanOptionsSchema)) options: ScanOptions,
+    @Body({ schema: scanOptionsSchema }) options: ScanOptions,
   ): Promise<JobScraperState> {
     const config = await this.repository.getConfig(userId);
 

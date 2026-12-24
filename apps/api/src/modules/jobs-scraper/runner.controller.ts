@@ -15,7 +15,6 @@ import {
 import { z } from "zod";
 import { env } from "../../core/config/env";
 import { SessionGuard, UserId } from "../../core/auth/session.guard";
-import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
 import { boardSearchStats, runnerProvider } from "./jobs-scraper.contract";
 import { RunnerService } from "./runner.service";
 
@@ -70,7 +69,7 @@ export class RunnerController {
   pairing(
     @UserId() userId: string,
     @Headers("origin") origin: string,
-    @Body(new ZodValidationPipe(approval)) input: z.infer<typeof approval>,
+    @Body({ schema: approval }) input: z.infer<typeof approval>,
   ) {
     if (origin !== new URL(env.WEB_ORIGIN).origin)
       throw new ForbiddenException("Approve pairing from Quinchool.");
@@ -86,7 +85,7 @@ export class RunnerController {
 
   @Post()
   @Header("Cache-Control", "no-store")
-  pair(@Body(new ZodValidationPipe(pairing)) input: z.infer<typeof pairing>) {
+  pair(@Body({ schema: pairing }) input: z.infer<typeof pairing>) {
     return this.runners.pair(input.verifier, input.name, input.providers);
   }
 
@@ -94,7 +93,7 @@ export class RunnerController {
   @HttpCode(200)
   claim(
     @Headers("authorization") header: string,
-    @Body(new ZodValidationPipe(poll)) input: z.infer<typeof poll>,
+    @Body({ schema: poll }) input: z.infer<typeof poll>,
   ) {
     return this.runners.claim(header, input.providers, input.webSearch);
   }
@@ -103,7 +102,7 @@ export class RunnerController {
   renew(
     @Headers("authorization") header: string,
     @Param("id") id: string,
-    @Body(new ZodValidationPipe(progress)) input: z.infer<typeof progress>,
+    @Body({ schema: progress }) input: z.infer<typeof progress>,
   ) {
     return this.runners.renew(header, id, input.lease, input.completed);
   }
@@ -113,7 +112,7 @@ export class RunnerController {
   discover(
     @Headers("authorization") header: string,
     @Param("id") id: string,
-    @Body(new ZodValidationPipe(discovery)) input: z.infer<typeof discovery>,
+    @Body({ schema: discovery }) input: z.infer<typeof discovery>,
   ) {
     return this.runners.discover(
       header,
@@ -129,7 +128,7 @@ export class RunnerController {
   submit(
     @Headers("authorization") header: string,
     @Param("id") id: string,
-    @Body(new ZodValidationPipe(submission)) input: z.infer<typeof submission>,
+    @Body({ schema: submission }) input: z.infer<typeof submission>,
   ) {
     return this.runners.submit(header, id, input.lease, input.evidence);
   }

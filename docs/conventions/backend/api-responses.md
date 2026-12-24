@@ -58,7 +58,7 @@ Cursor-paginated lists carry the next cursor instead:
 - Controllers return plain values. `ResponseInterceptor` (`src/core/http/response.interceptor.ts`) wraps them in `{ data }`.
 - To add `meta` or `links`, return `new ApiResponse(data, meta, links)` from `src/core/http/api-response.ts`.
 - Throw Nest exceptions with `{ code, message }`, e.g. `new NotFoundException({ code: "CHAT_NOT_FOUND", message: "Chat not found" })`. `ApiExceptionFilter` (`src/core/http/exception.filter.ts`) renders the `{ error }` body. An exception with no code gets one from its status (`NOT_FOUND`).
-- `ZodValidationPipe` returns `400 VALIDATION_FAILED` with one `details` entry per issue.
+- The global `StandardSchemaValidationPipe` returns `400 VALIDATION_FAILED` with one `details` entry per issue.
 - Errors from `apps/ai` come through as `AI_<CODE>` (e.g. `AI_RATE_LIMIT`), keeping the AI service's status and message.
 
 ## In `apps/web`

@@ -1,7 +1,6 @@
 import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
 
 import { SessionGuard, UserId } from "../../core/auth/session.guard";
-import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
 import {
   type CareerProfileValues,
   careerProfileSchema,
@@ -28,7 +27,7 @@ export class CareerProfileController {
   @Put("resume-layout")
   saveResumeLayout(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(resumeLayoutSchema)) layout: ResumeLayout,
+    @Body({ schema: resumeLayoutSchema }) layout: ResumeLayout,
   ): Promise<ResumeLayout> {
     return this.careerProfile.saveResumeLayout(userId, layout);
   }
@@ -36,7 +35,7 @@ export class CareerProfileController {
   @Put()
   save(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(careerProfileSchema))
+    @Body({ schema: careerProfileSchema })
     values: CareerProfileValues,
   ): Promise<CareerProfileValues> {
     return this.careerProfile.save(userId, values);

@@ -15,7 +15,6 @@ import {
 
 import { SessionGuard, UserId } from "../../core/auth/session.guard";
 import { getAiErrorResponse } from "../../shared/clients/ai/ai-client.errors";
-import { ZodValidationPipe } from "../../shared/pipes/zod-validation.pipe";
 import {
   chatIdSchema,
   type ChatbotRequest,
@@ -43,7 +42,7 @@ export class ChatbotController {
   @Get("chats/:id")
   getChat(
     @UserId() userId: string,
-    @Param("id", new ZodValidationPipe(chatIdSchema)) id: string,
+    @Param("id", { schema: chatIdSchema }) id: string,
   ) {
     return this.chats.getChat(userId, id);
   }
@@ -51,8 +50,8 @@ export class ChatbotController {
   @Patch("chats/:id")
   rename(
     @UserId() userId: string,
-    @Param("id", new ZodValidationPipe(chatIdSchema)) id: string,
-    @Body(new ZodValidationPipe(chatTitleSchema)) body: ChatTitle,
+    @Param("id", { schema: chatIdSchema }) id: string,
+    @Body({ schema: chatTitleSchema }) body: ChatTitle,
   ) {
     return this.chats.rename(userId, id, body.title);
   }
@@ -61,7 +60,7 @@ export class ChatbotController {
   @HttpCode(204)
   remove(
     @UserId() userId: string,
-    @Param("id", new ZodValidationPipe(chatIdSchema)) id: string,
+    @Param("id", { schema: chatIdSchema }) id: string,
   ) {
     return this.chats.remove(userId, id);
   }
@@ -69,7 +68,7 @@ export class ChatbotController {
   @Post("messages")
   async respond(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(chatbotRequestSchema)) body: ChatbotRequest,
+    @Body({ schema: chatbotRequestSchema }) body: ChatbotRequest,
   ): Promise<ChatTurn> {
     try {
       return await this.chats.send(userId, body);
@@ -84,7 +83,7 @@ export class ChatbotController {
   @Post("action-confirmations")
   async runAction(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(toolActionSchema)) body: ToolAction,
+    @Body({ schema: toolActionSchema }) body: ToolAction,
   ): Promise<ChatTurn> {
     try {
       return await this.chats.confirmAction(userId, body);
@@ -100,7 +99,7 @@ export class ChatbotController {
   @HttpCode(204)
   dismissAction(
     @UserId() userId: string,
-    @Body(new ZodValidationPipe(dismissActionSchema)) body: DismissAction,
+    @Body({ schema: dismissActionSchema }) body: DismissAction,
   ) {
     return this.chats.dismissAction(userId, body);
   }
