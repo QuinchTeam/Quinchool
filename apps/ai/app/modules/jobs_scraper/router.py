@@ -1,62 +1,73 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.routing import APIRoute
 
 from app.core.request_telemetry import record_failure
 from app.modules.jobs_scraper.schemas import (
     AgentSubmission,
     PreparedScan,
+    ScanComplete,
+    ScanEvent,
+    ScanFailure,
+    ScanProgress,
     ScanRequest,
     ScanResult,
     ScanStep,
 )
 from app.modules.jobs_scraper.service import prepare_scan, scan_jobs
 
-router = APIRouter(prefix="/jobs-scraper", tags=["jobs-scraper"])
+
+class ScanRoute(APIRoute):
+    def get_route_handler(self):
+        handle = super().get_route_handler()
+
+        async def respond(request: Request) -> Response:
+            response = await handle(request)
+            # Retain the existing NDJSON media type for the API client.
+            if response.headers.get("content-type") == "application/jsonl":
+                response.headers["content-type"] = "application/x-ndjson"
+            return response
+
+        return respond
+
+
+router = APIRouter(prefix="/jobs-scraper", tags=["jobs-scraper"], route_class=ScanRoute)
+
+
+# Validate before FastAPI commits the streaming response headers.
+async def _progress_request(
+    payload: ScanRequest, request: Request, response: Response
+) -> ScanRequest:
+    agentic = request.scope["route"].name == "task"
+    if agentic and payload.mode != "agentic":
+        raise HTTPException(422, "Expected an agentic scan.")
+    if not agentic and payload.mode == "agentic":
+        raise HTTPException(422, "Agentic scans need a paired runner.")
+    response.headers["X-Jobs-Scan-Id"] = payload.scan_id
+    return payload
 
 
 # Streams NDJSON so the API can show progress: {"type":"step",...} lines, then exactly one
 # {"type":"result"} or {"type":"error"} line. Failures arrive in-band because the 200 is already sent.
-@router.post("/scan")
-async def scan(request: ScanRequest) -> StreamingResponse:
-    if request.mode == "agentic":
-        raise HTTPException(422, "Agentic scans need a paired runner.")
-    return _progress_response(request)
-
-
-@router.post("/tasks")
-async def task(request: ScanRequest) -> StreamingResponse:
-    if request.mode != "agentic":
-        raise HTTPException(422, "Expected an agentic scan.")
-    return _progress_response(request)
-
-
-def _progress_response(request: ScanRequest) -> StreamingResponse:
+@router.post("/scan", name="scan")
+@router.post("/tasks", name="task")
+async def stream_scan(
+    request: Annotated[ScanRequest, Depends(_progress_request)],
+) -> AsyncIterator[ScanEvent]:
     scanned_at = request.scanned_at or datetime.now(UTC)
-
     if scanned_at.tzinfo is None:
         scanned_at = scanned_at.replace(tzinfo=UTC)
 
-    return StreamingResponse(
-        _stream_scan(request, scanned_at),
-        media_type="application/x-ndjson",
-        headers={"X-Jobs-Scan-Id": request.scan_id},
-    )
-
-
-async def _stream_scan(
-    request: ScanRequest, scanned_at: datetime
-) -> AsyncIterator[str]:
-    queue: asyncio.Queue[dict[str, object] | None] = asyncio.Queue()
+    queue: asyncio.Queue[ScanProgress | None] = asyncio.Queue()
 
     async def on_step(step: ScanStep, count: int | None) -> None:
-        await queue.put({"type": "step", "step": step, "count": count})
+        await queue.put(ScanProgress(step=step, count=count))
 
     async def run() -> ScanResult | PreparedScan:
         if request.mode == "agentic":
@@ -69,7 +80,7 @@ async def _stream_scan(
 
     try:
         # Repeating the latest step lets the API close the stream on cancellation.
-        latest: dict[str, object] = {"type": "step", "step": "SEARCHING", "count": None}
+        latest = ScanProgress(step="SEARCHING")
         while True:
             try:
                 event = await asyncio.wait_for(queue.get(), timeout=10)
@@ -78,7 +89,7 @@ async def _stream_scan(
             if event is None:
                 break
             latest = event
-            yield _line(event)
+            yield event
 
         try:
             result = task.result()
@@ -90,28 +101,20 @@ async def _stream_scan(
                 if request.discovery == "google":
                     message = "Paste a complete job URL followed by its title and snippet from a selected board."
             record_failure(error, status)
-            yield _line({"type": "error", "error": message, "status": status})
+            yield ScanFailure(error=message, status=status)
             return
         except Exception as error:
             record_failure(error, 500)
-            yield _line(
-                {"type": "error", "error": "The job scan failed.", "status": 500}
-            )
+            yield ScanFailure(error="The job scan failed.", status=500)
             # Re-raise so unexpected bugs still reach error reporting.
             raise
 
-        yield _line(
-            {"type": "result", "result": result.model_dump(by_alias=True, mode="json")}
-        )
+        yield ScanComplete(result=result)
     finally:
         # The API hung up (timeout or shutdown): stop discovery and extraction.
         if not task.done():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-
-
-def _line(event: dict[str, object]) -> str:
-    return json.dumps(event) + "\n"
 
 
 @router.post("/results")

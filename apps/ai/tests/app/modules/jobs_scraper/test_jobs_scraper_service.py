@@ -14,6 +14,7 @@ from app.modules.jobs_scraper.schemas import (
     DiscoveredJob,
     JobExtraction,
     OnScanStep,
+    PreparedScan,
     ScanResult,
 )
 from app.modules.jobs_scraper.service import classify_scanned_jobs
@@ -112,6 +113,7 @@ class JobsScraperTest(IsolatedAsyncioTestCase):
 
         events = [json.loads(line) for line in response.text.splitlines()]
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["content-type"], "application/x-ndjson")
         self.assertEqual(response.headers["X-Jobs-Scan-Id"], "scan-1")
         self.assertEqual(
             events[:2],
@@ -123,6 +125,46 @@ class JobsScraperTest(IsolatedAsyncioTestCase):
         self.assertEqual(events[2]["type"], "result")
         self.assertEqual(events[2]["result"]["scanId"], "scan-1")
         self.assertEqual(events[2]["result"]["documentCount"], 0)
+
+    async def test_task_stream_returns_prepared_documents(self) -> None:
+        prepared = PreparedScan(documents=[], source_issues=[])
+        with patch(
+            "app.modules.jobs_scraper.router.prepare_scan",
+            new=AsyncMock(return_value=prepared),
+        ):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                response = await client.post(
+                    "/jobs-scraper/tasks",
+                    json={
+                        "mode": "agentic",
+                        "scanId": "task-1",
+                        "config": self.config.model_dump(by_alias=True),
+                    },
+                )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["X-Jobs-Scan-Id"], "task-1")
+        self.assertEqual(response.headers["content-type"], "application/x-ndjson")
+        self.assertEqual(
+            response.json(),
+            {"type": "result", "result": {"documents": [], "sourceIssues": []}},
+        )
+
+    async def test_wrong_mode_fails_before_stream_starts(self) -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            for path, mode in [("scan", "agentic"), ("tasks", "rule-based")]:
+                response = await client.post(
+                    f"/jobs-scraper/{path}",
+                    json={
+                        "mode": mode,
+                        "config": self.config.model_dump(by_alias=True),
+                    },
+                )
+                self.assertEqual(response.status_code, 422)
+                self.assertNotIn("X-Jobs-Scan-Id", response.headers)
 
     async def test_scan_endpoint_maps_timeout(self) -> None:
         with patch(

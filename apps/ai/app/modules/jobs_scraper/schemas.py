@@ -255,3 +255,25 @@ class ScanResult(CamelModel):
     document_count: int
     jobs: list[ScannedJob]
     source_issues: list[JobSourceIssue]
+
+
+class ScanProgress(CamelModel):
+    type: Literal["step"] = "step"
+    step: ScanStep
+    count: int | None = None
+
+
+class ScanFailure(CamelModel):
+    type: Literal["error"] = "error"
+    error: str
+    status: int
+
+
+class ScanComplete(CamelModel):
+    type: Literal["result"] = "result"
+    result: ScanResult | PreparedScan
+
+
+ScanEvent = Annotated[
+    ScanProgress | ScanFailure | ScanComplete, Field(discriminator="type")
+]
