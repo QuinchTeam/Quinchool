@@ -22,12 +22,11 @@
     "test": "pnpm --filter @quinchool/web test"
   },
   "devDependencies": {
-    "@secretlint/secretlint-rule-preset-recommend": "13.0.7",
-    "concurrently": "^9.2.5",
+    "concurrently": "^10.1.0",
     "husky": "^9.1.7",
     "prisma": "^7.10.1",
-    "secretlint": "13.0.7",
-    "vite-plus": "1.11.1"
+    "secretlint": "15.1.0",
+    "vite-plus": "1.12.0"
   },
   "engines": {
     "node": ">=22.23.4"

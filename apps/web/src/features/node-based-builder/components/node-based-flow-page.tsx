@@ -84,7 +84,7 @@ function CanvasContent() {
         onConnect={onConnect}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        colorMode={colorMode}
+        forceColorMode={colorMode}
         proOptions={{ hideAttribution: true }}
         onDragOver={handleDragOver}
         onDrop={handleDrop}

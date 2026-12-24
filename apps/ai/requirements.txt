@@ -1,9 +1,9 @@
-fastapi
+fastapi==0.168.4
 uvicorn[standard]
 pydantic-settings
 httpx
-sentry-sdk>=2,<3
+sentry-sdk>=3.1,<4
 opentelemetry-sdk>=1.46,<2
 opentelemetry-exporter-otlp-proto-http>=1.46,<2
-crawl4ai==0.9.6
+crawl4ai==0.9.7
 beautifulsoup4>=4.12,<5

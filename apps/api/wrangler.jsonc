@@ -14,9 +14,9 @@
   "minify": true,
   // Nest's optional transport and validation packages are unused by Express and Zod.
   "alias": {
-    "@nestjs/microservices/microservices-module": "./optional-nest.cjs",
+    "@nestjs/microservices/microservices-module.js": "./optional-nest.cjs",
     "@nestjs/microservices": "./optional-nest.cjs",
-    "@nestjs/websockets/socket-module": "./optional-nest.cjs",
+    "@nestjs/websockets/socket-module.js": "./optional-nest.cjs",
     "class-transformer/storage": "./optional-nest.cjs",
     "class-transformer": "./optional-nest.cjs",
     "class-validator": "./optional-nest.cjs",

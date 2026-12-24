@@ -70,7 +70,7 @@ for Terraform state, secrets and GitHub Actions, and
 | Area       | Tool                                                   |
 | ---------- | ------------------------------------------------------ |
 | Runtime    | **Node 22**                                            |
-| Framework  | **NestJS 11** on Express 5                             |
+| Framework  | **NestJS 12** on Express 5                             |
 | Database   | **Neon** (Postgres) + **Prisma 7** (`packages/prisma`) |
 | Auth       | **Better Auth**                                        |
 | Storage    | R2 binding in Workers, S3 SDK for Garage               |

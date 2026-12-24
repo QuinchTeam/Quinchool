@@ -20,7 +20,8 @@ test("a browser batch keeps parent IDs, retries once anonymously and never expor
       sent.mock.calls[1][0],
       "http://localhost:3001/observability/web-public",
     );
-    const body = String(sent.mock.calls[0][1]?.body);
+    const body = sent.mock.calls[0][1]?.body;
+    assert.ok(typeof body === "string");
     assert.equal(body.includes("private"), false);
     const [child, parent] = JSON.parse(body);
     assert.equal(child.traceId, parent.traceId);

@@ -82,8 +82,14 @@ def instrument_app():
             environment="production",
             default_integrations=False,
             auto_enabling_integrations=False,
-            send_default_pii=False,
-            include_local_variables=False,
+            data_collection={
+                "user_info": False,
+                "cookies": {"mode": "off"},
+                "http_headers": {"request": {"mode": "off"}},
+                "http_bodies": [],
+                "url_query_params": {"mode": "off"},
+                "stack_frame_variables": False,
+            },
             auto_session_tracking=False,
             max_breadcrumbs=0,
         )

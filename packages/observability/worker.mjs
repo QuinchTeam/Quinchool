@@ -56,7 +56,14 @@ export function instrumentWorker(service, handler) {
       enabled: Boolean(env.SENTRY_DSN),
       environment: "production",
       defaultIntegrations: false,
-      sendDefaultPii: false,
+      dataCollection: {
+        userInfo: false,
+        cookies: false,
+        httpHeaders: false,
+        httpBodies: [],
+        urlQueryParams: false,
+        stackFrameVariables: false,
+      },
       beforeSend(event) {
         if (event.tags?.service !== contract.services[service]) return null;
         delete event.request;

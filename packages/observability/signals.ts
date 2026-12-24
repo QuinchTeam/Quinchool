@@ -1,11 +1,11 @@
 import {
   ROOT_CONTEXT,
+  SeverityNumber,
   SpanKind,
   SpanStatusCode,
   trace,
   type SpanContext,
 } from "@opentelemetry/api";
-import { SeverityNumber } from "@opentelemetry/api-logs";
 import { hrTimeToMilliseconds, millisToHrTime } from "@opentelemetry/core";
 import {
   ProtobufLogsSerializer,

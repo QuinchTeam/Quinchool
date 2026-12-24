@@ -10,9 +10,9 @@ import {
   Handle,
   type NodeTypes,
   Position,
+  useInternalNode,
   useNodeConnections,
   useReactFlow,
-  useStore,
 } from "@xyflow/react";
 import type { ReactNode } from "react";
 
@@ -99,15 +99,12 @@ function NodeInfoPopover({ id }: { id: string }) {
   const connections = useNodeConnections({ id });
 
   // Subscribe to the store; getNode() snapshots do not update while a node is dragged.
-  const nodeType = useStore((store) => store.nodeLookup.get(id)?.type ?? "—");
-  const position = useStore((store) => {
-    const node = store.nodeLookup.get(id);
-    if (!node) {
-      return "—";
-    }
-    const { x, y } = node.internals.positionAbsolute;
-    return `${Math.round(x)}, ${Math.round(y)}`;
-  });
+  const node = useInternalNode(id);
+  const nodeType = node?.type ?? "—";
+  const absolute = node?.internals.positionAbsolute;
+  const position = absolute
+    ? `${Math.round(absolute.x)}, ${Math.round(absolute.y)}`
+    : "—";
 
   // Self-loops intentionally appear in both neighbor lists.
   const incoming = connections

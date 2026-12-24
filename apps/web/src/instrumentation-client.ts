@@ -13,7 +13,14 @@ if (
     dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
     environment: "production",
     defaultIntegrations: false,
-    sendDefaultPii: false,
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      stackFrameVariables: false,
+    },
   });
 }
 

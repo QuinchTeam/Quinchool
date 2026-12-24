@@ -1,7 +1,5 @@
 import {
   addEdge,
-  applyEdgeChanges,
-  applyNodeChanges,
   type Edge,
   type Node,
   type OnConnect,
@@ -36,9 +34,9 @@ export const useFlowStore = create<FlowState>()((set) => ({
   edges: [],
   isRunning: false,
   onNodesChange: (changes) =>
-    set((state) => ({ nodes: applyNodeChanges(changes, state.nodes) })),
+    set((state) => ({ nodes: changes.applyTo(state.nodes) })),
   onEdgesChange: (changes) =>
-    set((state) => ({ edges: applyEdgeChanges(changes, state.edges) })),
+    set((state) => ({ edges: changes.applyTo(state.edges) })),
   onConnect: (connection) =>
     set((state) => ({
       edges: addEdge({ ...connection, type: REMOVABLE_EDGE_TYPE }, state.edges),
