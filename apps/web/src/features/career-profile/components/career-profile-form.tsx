@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Card } from "@/components/ui/card";
 import { FormErrors } from "@/components/shared/form-errors";
 import { InfoIcon } from "@phosphor-icons/react/dist/ssr/Info";
@@ -27,6 +28,16 @@ import {
   validationMessages,
 } from "@/features/career-profile/lib/validation-errors";
 
+const FormDevTool =
+  process.env.NODE_ENV === "development"
+    ? dynamic(
+        () => import("react-hook-form/devtools").then((mod) => mod.DevTool),
+        {
+          ssr: false,
+        },
+      )
+    : null;
+
 export function CareerProfileForm() {
   const { form, error, isLoading, isSaving, onSubmit, refetch } =
     useCareerProfileForm();
@@ -50,6 +61,7 @@ export function CareerProfileForm() {
 
   return (
     <Form {...form}>
+      {FormDevTool && <FormDevTool />}
       <form className="grid gap-10" noValidate onSubmit={onSubmit}>
         <FormErrors
           errors={errorMessages.map((message) => {
