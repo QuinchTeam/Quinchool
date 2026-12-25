@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ArrowClockwise";
 import { BriefcaseIcon } from "@phosphor-icons/react/dist/ssr/Briefcase";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/ssr/ListChecks";
@@ -10,14 +12,14 @@ import Link from "next/link";
 import { AppHeader } from "@/shared/components/layout/app-header";
 import { Button } from "@/shared/components/ui/button";
 import { AppIcon } from "@/shared/components/ui/icon";
-import {
-  useJobsScraper,
-  useScanStatus,
-} from "@/features/jobs-scraper/hooks/use-jobs-scraper";
+import { useCancelScan } from "@/features/jobs-scraper/hooks/use-jobs-scraper.mutation";
+import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper.query";
+import { useIsScanning } from "@/features/jobs-scraper/hooks/use-scan.selector";
 
 export function JobsScraperHeader() {
-  const { cancel, state } = useJobsScraper();
-  const { isScanning } = useScanStatus();
+  const { data: state } = useJobsScraper();
+  const cancel = useCancelScan();
+  const isScanning = useIsScanning(state?.scan);
   const activeId = state?.scan.id;
 
   return (
@@ -47,7 +49,11 @@ export function JobsScraperHeader() {
         <Button
           variant="outline"
           loading={cancel.isPending}
-          onClick={() => cancel.mutate(activeId)}
+          onClick={() =>
+            cancel.mutate(activeId, {
+              onError: (error) => toast.error(error.message),
+            })
+          }
         >
           Cancel scan
         </Button>

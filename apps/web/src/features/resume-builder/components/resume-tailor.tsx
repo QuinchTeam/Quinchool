@@ -1,7 +1,21 @@
 "use client";
 
 import { MagicWandIcon } from "@phosphor-icons/react/dist/ssr/MagicWand";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  buildResumeSchema,
+  type BuildResumeValues,
+} from "../schemas/build-resume";
+import {
+  Form,
+  FormField,
+  FormItem,
+  FormMessage,
+  FormLabel,
+  FormControl,
+} from "@/shared/components/ui/form";
 
 import {
   CareerProfileFallback,
@@ -11,23 +25,29 @@ import { ResumePdfPreview } from "@/features/resume-builder/components/resume-pd
 import {
   TextModelSelector,
   DEFAULT_TEXT_GENERATION_MODEL_ID,
-  type TextGenerationModelId,
 } from "@/features/text-generation";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { AppIcon } from "@/shared/components/ui/icon";
-import { Label } from "@/shared/components/ui/label";
+
 import { Textarea } from "@/shared/components/ui/textarea";
-import { useResumeBuilder } from "@/features/resume-builder/hooks/use-resume-builder";
+import { useTailorResume } from "@/features/resume-builder/hooks/use-resume.mutation";
 import { applyTailoredResume } from "@/features/resume-builder/tailoring/resume";
 
 export function ResumeTailor() {
-  const [jobRequirement, setJobRequirement] = useState("");
-  const [modelId, setModelId] = useState<TextGenerationModelId>(
-    DEFAULT_TEXT_GENERATION_MODEL_ID,
-  );
-  const { careerProfile, error, isLoading, refetch } = useCareerProfile();
-  const { buildResume } = useResumeBuilder(careerProfile);
+  const form = useForm<BuildResumeValues>({
+    resolver: zodResolver(buildResumeSchema),
+    defaultValues: {
+      jobRequirement: "",
+      modelId: DEFAULT_TEXT_GENERATION_MODEL_ID,
+    },
+  });
+  const jobRequirement = useWatch({
+    control: form.control,
+    name: "jobRequirement",
+  });
+  const { data: careerProfile, error, isLoading, refetch } = useCareerProfile();
+  const buildResume = useTailorResume(careerProfile);
   // Before tailoring, show identity and education but leave bullets and skills empty.
   const resumeProfile = useMemo(
     () =>
@@ -44,42 +64,59 @@ export function ResumeTailor() {
   return (
     <>
       <Card variant="minimal" className="w-full shrink-0 gap-4 xl:w-md">
-        <h2 className="font-semibold">Tailor to a job</h2>
-        <TextModelSelector
-          label="Model"
-          value={modelId}
-          onValueChange={setModelId}
-        />
-        <div className="grid gap-2">
-          <Label htmlFor="job-requirements">Job Requirements</Label>
-          <Textarea
-            id="job-requirements"
-            className="min-h-64"
-            placeholder="Paste the job description here."
-            value={jobRequirement}
-            onChange={(event) => setJobRequirement(event.target.value)}
-          />
-        </div>
-        <Button
-          type="button"
-          disabled={!jobRequirement.trim()}
-          loading={buildResume.isPending}
-          loadingText="Tailoring..."
-          onClick={() =>
-            buildResume.mutate({
-              jobRequirement: jobRequirement.trim(),
-              modelId,
-            })
-          }
-        >
-          <AppIcon icon={MagicWandIcon} />
-          Tailor Resume
-        </Button>
-        {buildResume.isError && (
-          <p className="text-sm text-destructive">
-            {buildResume.error.message}
-          </p>
-        )}
+        <Form {...form}>
+          <form
+            className="grid gap-4"
+            onSubmit={form.handleSubmit((values) => buildResume.mutate(values))}
+          >
+            <h2 className="font-semibold">Tailor to a job</h2>
+            <FormField
+              control={form.control}
+              name="modelId"
+              render={({ field }) => (
+                <FormItem>
+                  <TextModelSelector
+                    label="Model"
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="jobRequirement"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Job Requirements</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      className="min-h-64"
+                      placeholder="Paste the job description here."
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <Button
+              type="submit"
+              disabled={!jobRequirement.trim()}
+              loading={buildResume.isPending}
+              loadingText="Tailoring..."
+            >
+              <AppIcon icon={MagicWandIcon} />
+              Tailor Resume
+            </Button>
+            {buildResume.isError && (
+              <p className="text-sm text-destructive">
+                {buildResume.error.message}
+              </p>
+            )}
+          </form>
+        </Form>
       </Card>
       <ResumePdfPreview
         isLoading={isLoading || buildResume.isPending}

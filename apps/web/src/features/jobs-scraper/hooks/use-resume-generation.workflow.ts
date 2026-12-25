@@ -3,11 +3,11 @@
 import { toast } from "sonner";
 
 import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
-import { useJobsScraperStore } from "@/features/jobs-scraper/store/jobs-scraper-store";
-import { useJobResume } from "@/features/resume-builder";
+import { useJobsScraperStore } from "@/features/jobs-scraper/store/use-jobs-scraper.store";
+import { useResumeDownload } from "@/features/resume-builder";
 
-export function useGenerateResume() {
-  const { download, isLoading } = useJobResume();
+export function useResumeGeneration() {
+  const { download, isProfileLoading } = useResumeDownload();
   const generatingJobId = useJobsScraperStore((state) => state.generatingJobId);
   const setGeneratingJobId = useJobsScraperStore(
     (state) => state.setGeneratingJobId,
@@ -31,6 +31,7 @@ export function useGenerateResume() {
   return {
     generateResume,
     generatingJobId,
-    resumeDisabled: isLoading || generatingJobId !== null,
+    isProfileLoading,
+    isPending: generatingJobId !== null,
   };
 }

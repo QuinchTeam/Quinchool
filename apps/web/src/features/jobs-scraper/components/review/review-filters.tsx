@@ -1,15 +1,15 @@
 "use client";
 
 import { Button } from "@/shared/components/ui/button";
-import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
+import { useReviewCounts } from "@/features/jobs-scraper/hooks/use-jobs-scraper.query";
 import {
   REVIEW_FILTERS,
   useReviewFilter,
-} from "@/features/jobs-scraper/hooks/use-review-filter";
+} from "@/features/jobs-scraper/hooks/use-review-filter.param";
 import { JOB_CLASSIFICATION_LABELS } from "@/features/jobs-scraper/constants/jobs";
 
 export function ReviewFilters() {
-  const { state } = useJobsScraper();
+  const { data: counts } = useReviewCounts();
   const [filter, setFilter] = useReviewFilter();
 
   return (
@@ -24,8 +24,8 @@ export function ReviewFilters() {
           {item === "ALL" ? "All" : JOB_CLASSIFICATION_LABELS[item]}
           <span className="text-xs opacity-70">
             {item === "ALL"
-              ? (state?.savedJobCount ?? 0)
-              : (state?.classificationCounts[item] ?? 0)}
+              ? (counts?.savedJobCount ?? 0)
+              : (counts?.classificationCounts[item] ?? 0)}
           </span>
         </Button>
       ))}

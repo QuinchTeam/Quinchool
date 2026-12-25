@@ -4,7 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { useCareerProfile } from "@/features/career-profile/hooks/use-career-profile";
+import { useCareerProfile } from "@/features/career-profile/hooks/use-career-profile.query";
+import { useSaveCareerProfile } from "@/features/career-profile/hooks/use-career-profile.mutation";
 import { emptyCareerProfile } from "@/features/career-profile/schemas/defaults";
 import {
   validationFieldNames,
@@ -17,8 +18,8 @@ import {
 import { observeOperation } from "@/shared/observability/operation";
 
 export function useCareerProfileForm() {
-  const { careerProfile, error, isLoading, refetch, saveCareerProfile } =
-    useCareerProfile();
+  const { data: careerProfile, error, isLoading, refetch } = useCareerProfile();
+  const saveCareerProfile = useSaveCareerProfile();
   const form = useForm<CareerProfileValues>({
     resolver: zodResolver(careerProfileSchema),
     defaultValues: emptyCareerProfile(),
@@ -56,7 +57,7 @@ export function useCareerProfileForm() {
     form,
     error,
     isLoading,
-    isSaving: saveCareerProfile.isPending,
+    isPending: saveCareerProfile.isPending,
     onSubmit,
     refetch,
   };

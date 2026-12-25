@@ -7,7 +7,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { StringListInput } from "@/shared/components/forms/string-list-input";
-import { useAvailableSkills } from "@/features/career-profile/hooks/use-available-skills";
+import { useAvailableSkills } from "@/features/career-profile/hooks/use-available-skills.selector";
 import type { CareerProfileValues } from "@/features/career-profile/schemas/career-profile";
 import { normalizePastedText } from "@/features/career-profile/utils/normalize-pasted-text.pure";
 

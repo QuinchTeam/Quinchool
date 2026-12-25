@@ -1,5 +1,7 @@
 "use client";
 
+import { scanFeedback } from "@/features/jobs-scraper/hooks/jobs-scraper.query";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { FloppyDiskIcon } from "@phosphor-icons/react/dist/ssr/FloppyDisk";
@@ -14,7 +16,8 @@ import { Button } from "@/shared/components/ui/button";
 import { Form } from "@/shared/components/ui/form";
 import { AppIcon } from "@/shared/components/ui/icon";
 import { Skeleton } from "@/shared/components/ui/skeleton";
-import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
+import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper.query";
+import { useSaveScraperConfig } from "@/features/jobs-scraper/hooks/use-jobs-scraper.mutation";
 import {
   type JobScraperConfig,
   jobScraperConfigSchema,
@@ -30,7 +33,10 @@ import { LocationsSection } from "./locations-section";
 const FORM_ID = "job-scraper-settings";
 
 export function ScraperSettingsForm() {
-  const { error, isLoading, refetch, saveConfig, state } = useJobsScraper();
+  const query = useJobsScraper();
+  const { data: state, isLoading, refetch } = query;
+  const { error } = scanFeedback(query);
+  const saveConfig = useSaveScraperConfig();
   const form = useForm<JobScraperConfig>({
     resolver: zodResolver(jobScraperConfigSchema),
     values: state?.config,

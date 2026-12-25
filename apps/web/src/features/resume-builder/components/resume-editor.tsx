@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -9,26 +10,36 @@ import {
 } from "@/features/career-profile";
 import { ResumeContentToolbar } from "@/features/resume-builder/components/resume-content-toolbar";
 import { ResumePdfPreview } from "@/features/resume-builder/components/resume-pdf-preview";
-import {
-  type ResumeLayout,
-  useResumeLayout,
-} from "@/features/resume-builder/hooks/use-resume-layout";
+import { type ResumeLayout } from "@/features/resume-builder/api/resume-layout.api";
+import { useResumeLayout } from "@/features/resume-builder/hooks/use-resume-layout.query";
+import { useSaveResumeLayout } from "@/features/resume-builder/hooks/use-resume-layout.mutation";
 import { filterResumeContent } from "@/features/resume-builder/tailoring/resume";
-import { useResumeBuilderStore } from "@/features/resume-builder/store/resume-builder-store";
 
 export function ResumeEditor() {
-  const { careerProfile, error, isLoading, refetch } = useCareerProfile();
+  const { data: careerProfile, error, isLoading, refetch } = useCareerProfile();
   const resumeLayout = useResumeLayout();
+  const { mutate: save } = useSaveResumeLayout((error) =>
+    toast.error(error.message),
+  );
 
   if (error || (!isLoading && !careerProfile)) {
     return <CareerProfileFallback error={error} retry={() => void refetch()} />;
   }
 
-  return careerProfile && resumeLayout.layout ? (
+  if (resumeLayout.isLoadingError) {
+    return (
+      <CareerProfileFallback
+        error={resumeLayout.error}
+        retry={() => void resumeLayout.refetch()}
+      />
+    );
+  }
+
+  return careerProfile && resumeLayout.data ? (
     <ResumeBuilder
-      layout={resumeLayout.layout}
+      layout={resumeLayout.data}
       profile={careerProfile}
-      save={resumeLayout.save}
+      save={save}
     />
   ) : (
     <ResumePdfPreview isLoading profile={null} />
@@ -44,39 +55,30 @@ function ResumeBuilder({
   profile: CareerProfileValues;
   save: (layout: ResumeLayout) => void;
 }) {
-  // Load the saved layout before the toolbar first reads the store.
-  useState(() => useResumeBuilderStore.getState().load(layout));
-  const excluded = useResumeBuilderStore((state) => state.excluded);
-  const order = useResumeBuilderStore((state) => state.order);
+  // Use the saved layout until the first edit, then preserve the draft across refetches.
+  const [draft, setDraft] = useState<ResumeLayout>();
+  const current = draft ?? layout;
+  const excluded = useMemo(() => new Set(current.excluded), [current.excluded]);
   const resumeProfile = useMemo(
-    () => filterResumeContent(profile, excluded, order),
-    [profile, excluded, order],
+    () => filterResumeContent(profile, excluded, current.order),
+    [profile, excluded, current.order],
   );
 
-  // Autosave only user edits; the initial load happens before this subscribes.
+  // Autosave only user edits so loading or refreshing a saved layout never writes it back.
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const unsubscribe = useResumeBuilderStore.subscribe((state, previous) => {
-      if (
-        state.excluded === previous.excluded &&
-        state.order === previous.order
-      )
-        return;
-      clearTimeout(timer);
-      timer = setTimeout(
-        () => save({ excluded: [...state.excluded], order: state.order }),
-        600,
-      );
-    });
-    return () => {
-      unsubscribe();
-      clearTimeout(timer);
-    };
-  }, [save]);
+    if (!draft) return;
+    const timer = setTimeout(() => save(draft), 600);
+    return () => clearTimeout(timer);
+  }, [draft, save]);
 
   return (
     <>
-      <ResumeContentToolbar profile={profile} />
+      <ResumeContentToolbar
+        profile={profile}
+        excluded={excluded}
+        order={current.order}
+        onChange={setDraft}
+      />
       <ResumePdfPreview profile={resumeProfile} />
     </>
   );

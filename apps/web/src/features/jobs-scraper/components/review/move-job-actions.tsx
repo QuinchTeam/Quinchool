@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/shared/components/ui/button";
-import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
+import { useUpdateJobClassification } from "@/features/jobs-scraper/hooks/use-jobs-scraper.mutation";
 import {
   JOB_CLASSIFICATION_LABELS,
   JOB_CLASSIFICATIONS,
@@ -9,7 +9,7 @@ import {
 import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
 
 export function MoveJobActions({ job }: { job: SavedJob }) {
-  const { updateClassification } = useJobsScraper();
+  const updateClassification = useUpdateJobClassification();
 
   return (
     <div className="grid gap-2">

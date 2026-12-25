@@ -8,7 +8,7 @@ export const REVIEW_FILTERS = [
   "MATCH",
   "ALL",
 ] as const;
-export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
+type ReviewFilter = (typeof REVIEW_FILTERS)[number];
 
 // Filter lives in the URL so the filter bar and job list share it without props.
 export function useReviewFilter() {

@@ -15,11 +15,11 @@ import {
   FormMessage,
 } from "@/shared/components/ui/form";
 import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
-import {
-  useJobsScraper,
-  useScanStatus,
-} from "@/features/jobs-scraper/hooks/use-jobs-scraper";
-import { useRunners } from "@/features/jobs-scraper/hooks/use-runners";
+import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper.query";
+import { useIsScanning } from "@/features/jobs-scraper/hooks/use-scan.selector";
+import { useStartScan } from "@/features/jobs-scraper/hooks/use-jobs-scraper.mutation";
+import { useRevokeRunner } from "@/features/jobs-scraper/hooks/use-runners.mutation";
+import { useRunners } from "@/features/jobs-scraper/hooks/use-runners.query";
 import {
   scanOptions,
   type ScanOptions,
@@ -32,10 +32,12 @@ const agentNames: Record<string, string> = {
 };
 
 export function ScanOptionsForm() {
-  const { scan, state, cancel } = useJobsScraper();
-  const { isScanning } = useScanStatus();
-  const { devices, revoke } = useRunners();
-  const error = devices.error ?? revoke.error ?? cancel.error;
+  const { data: state } = useJobsScraper();
+  const scan = useStartScan();
+  const isScanning = useIsScanning(state?.scan);
+  const devices = useRunners();
+  const revoke = useRevokeRunner();
+  const error = devices.error ?? revoke.error;
   const form = useForm<ScanOptions>({
     resolver: zodResolver(scanOptions),
     defaultValues: { deviceId: "", providers: [] },

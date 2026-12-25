@@ -1,5 +1,7 @@
 "use client";
 
+import { scanFeedback } from "@/features/jobs-scraper/hooks/jobs-scraper.query";
+
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlass";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
@@ -9,16 +11,20 @@ import { ErrorState } from "@/shared/components/feedback/error-state";
 import { LoadingResults } from "@/features/jobs-scraper/components/loading-results";
 import { JobResults } from "@/features/jobs-scraper/components/job-results";
 import { ScanProgressCard } from "@/features/jobs-scraper/components/scan-progress-card";
+import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper.query";
 import {
-  useJobsScraper,
-  useScanStatus,
-} from "@/features/jobs-scraper/hooks/use-jobs-scraper";
+  useIsScanning,
+  useScanError,
+} from "@/features/jobs-scraper/hooks/use-scan.selector";
 
 import type { ListFilters } from "@/features/jobs-scraper/matching/criteria";
 
 export function JobsScraperResults(props: ListFilters) {
-  const { error, isLoading, refetch, state, reconnecting } = useJobsScraper();
-  const { error: scanError, isScanning } = useScanStatus();
+  const query = useJobsScraper();
+  const { data: state, isLoading, refetch } = query;
+  const { error, reconnecting } = scanFeedback(query);
+  const isScanning = useIsScanning(state?.scan);
+  const scanError = useScanError(state?.scan);
   const status = state?.scan.status;
   const previousStatus = useRef(status);
   const previousScan = useRef(state?.lastScannedAt);

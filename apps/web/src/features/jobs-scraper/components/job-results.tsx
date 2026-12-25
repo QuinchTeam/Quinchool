@@ -112,10 +112,15 @@ export function JobResults({
       />
 
       {matches.length > 0 ? (
-        <JobSection title="Developer jobs" jobs={matches} />
+        <JobSection
+          config={state.config}
+          title="Developer jobs"
+          jobs={matches}
+        />
       ) : null}
       {potentialJobs.length > 0 ? (
         <JobSection
+          config={state.config}
           title="Needs review"
           description="Relevant listings with one or more details to review."
           jobs={potentialJobs}

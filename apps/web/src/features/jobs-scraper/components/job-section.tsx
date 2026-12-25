@@ -1,18 +1,21 @@
 import { JobCard } from "@/features/jobs-scraper/components/shared/job-card";
-import { useGenerateResume } from "@/features/jobs-scraper/hooks/use-generate-resume";
+import { useResumeGeneration } from "@/features/jobs-scraper/hooks/use-resume-generation.workflow";
+import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
 import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
 
 export function JobSection({
+  config,
   description,
   jobs,
   title,
 }: {
+  config: JobScraperConfig;
   description?: string;
   jobs: SavedJob[];
   title: string;
 }) {
-  const { generateResume, generatingJobId, resumeDisabled } =
-    useGenerateResume();
+  const { generateResume, generatingJobId, isProfileLoading, isPending } =
+    useResumeGeneration();
 
   return (
     <section className="grid gap-3">
@@ -28,9 +31,10 @@ export function JobSection({
         {jobs.map((job) => (
           <JobCard
             key={job.id}
+            config={config}
             job={job}
             isGeneratingResume={generatingJobId === job.id}
-            resumeDisabled={resumeDisabled}
+            resumeDisabled={isProfileLoading || isPending}
             onGenerateResume={() => generateResume(job)}
           />
         ))}

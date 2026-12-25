@@ -19,7 +19,7 @@ import {
 import { normalizeTerm } from "@/features/jobs-scraper/matching/job-match.pure";
 import { JobMatchBadge } from "@/features/jobs-scraper/components/shared/job-match-badge";
 import { SourceLogo } from "@/features/jobs-scraper/components/shared/source-logo";
-import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
+import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
 import { JOB_CLASSIFICATION_LABELS } from "@/features/jobs-scraper/constants/jobs";
 import {
   formatAge,
@@ -35,6 +35,7 @@ const QUINCHBOT_HEADINGS: Record<SavedJob["classification"], string> = {
 };
 
 export function JobCard({
+  config,
   footer,
   isGeneratingResume = false,
   job,
@@ -42,6 +43,7 @@ export function JobCard({
   resumeDisabled = false,
   showClassification = false,
 }: {
+  config: JobScraperConfig;
   footer?: ReactNode;
   isGeneratingResume?: boolean;
   job: SavedJob;
@@ -49,8 +51,6 @@ export function JobCard({
   resumeDisabled?: boolean;
   showClassification?: boolean;
 }) {
-  // matchedSkills is the job's whole stack as the model read it, not only your matches.
-  const { state } = useJobsScraper();
   const company = job.company === "Unknown" ? null : job.company;
   const location =
     job.location !== "Unknown"
@@ -58,9 +58,8 @@ export function JobCard({
       : job.country !== "Unknown"
         ? job.country
         : null;
-  const requiredStack = new Set(
-    state?.config.requiredTechnologies.map(normalizeTerm),
-  );
+  // matchedSkills is the job's whole stack as the model read it, not only your matches.
+  const requiredStack = new Set(config.requiredTechnologies.map(normalizeTerm));
   // Matches first; toSorted is stable, so each group keeps the model's order.
   const stack = job.matchedSkills
     .map((skill) => ({
@@ -74,7 +73,7 @@ export function JobCard({
       <CardContent className="grid gap-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            {state ? <JobMatchBadge job={job} config={state.config} /> : null}
+            <JobMatchBadge job={job} config={config} />
             {job.isNew ? <Badge>New</Badge> : null}
             {showClassification ? (
               <Badge

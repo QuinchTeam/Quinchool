@@ -3,13 +3,14 @@
 import { useCareerProfile } from "@/features/career-profile";
 import { DEFAULT_TEXT_GENERATION_MODEL_ID } from "@/features/text-generation";
 import { applyTailoredResume } from "../tailoring/resume";
-import { useResumeBuilder } from "./use-resume-builder";
+import { useTailorResume } from "./use-resume.mutation";
 
-export function useJobResume() {
-  const { careerProfile, isLoading } = useCareerProfile();
-  const { buildResume } = useResumeBuilder(careerProfile);
+export function useResumeDownload() {
+  const { data: careerProfile, isLoading, error } = useCareerProfile();
+  const buildResume = useTailorResume(careerProfile);
 
   async function download(jobId: string) {
+    if (!careerProfile && error) throw error;
     if (!careerProfile) {
       throw new Error("Add your career profile before generating a resume.");
     }
@@ -22,5 +23,5 @@ export function useJobResume() {
     await downloadResumePdf(applyTailoredResume(careerProfile, tailored));
   }
 
-  return { download, isLoading };
+  return { download, isProfileLoading: isLoading };
 }

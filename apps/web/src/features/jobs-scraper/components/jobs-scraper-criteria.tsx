@@ -14,7 +14,7 @@ import {
 } from "@/shared/components/ui/sheet";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
-import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
+import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper.query";
 import { JOB_WORK_MODES } from "@/features/jobs-scraper/constants/jobs";
 import {
   emptyFilters,
@@ -25,7 +25,7 @@ import type { JobScraperState } from "@/features/jobs-scraper/types/jobs";
 import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
 
 export function JobsScraperCriteria(props: ListFilters) {
-  const { state } = useJobsScraper();
+  const { data: state } = useJobsScraper();
   const criteria = state ? (
     <FilterControls state={state} {...props} />
   ) : (

@@ -57,8 +57,13 @@ export function ResumePdfPreview({
   isLoading?: boolean;
   profile: CareerProfileValues | null;
 }) {
-  const [pdfError, setPdfError] = useState(false);
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{
+    profile: CareerProfileValues;
+    url: string | null;
+  }>();
+  if (preview && preview.profile !== profile) setPreview(undefined);
+  const pdfUrl = preview?.url;
+  const pdfError = pdfUrl === null;
   const [zoom, setZoom] = useState(1);
   // Round zoom steps to avoid floating-point values such as 0.7000000000000001.
   const stepZoom = (delta: number) =>
@@ -69,34 +74,21 @@ export function ResumePdfPreview({
   useEffect(() => {
     if (!profile) return;
 
-    const currentProfile = profile;
     let active = true;
-    let generatedUrl: string | null = null;
-
-    setPdfError(false);
-    setPdfUrl(null);
-
-    async function generatePdf() {
-      try {
-        const { blob } = await renderResumePdf(currentProfile);
-
-        generatedUrl = URL.createObjectURL(blob);
-
-        if (active) {
-          setPdfUrl(generatedUrl);
-        } else {
-          URL.revokeObjectURL(generatedUrl);
-        }
-      } catch {
-        if (active) setPdfError(true);
-      }
-    }
-
-    void generatePdf();
+    let url: string | undefined;
+    void renderResumePdf(profile)
+      .then(({ blob }) => {
+        if (!active) return;
+        url = URL.createObjectURL(blob);
+        setPreview({ profile, url });
+      })
+      .catch(() => {
+        if (active) setPreview({ profile, url: null });
+      });
 
     return () => {
       active = false;
-      if (generatedUrl) URL.revokeObjectURL(generatedUrl);
+      if (url) URL.revokeObjectURL(url);
     };
   }, [profile]);
 

@@ -6,31 +6,19 @@ import {
   applyTailoredResume,
   type TailoredResume,
 } from "@/features/resume-builder/tailoring/resume";
-import type { TextGenerationModelId } from "@/features/text-generation";
-import { apiUrl, readApiData, withCredentials } from "@/shared/clients/http";
-import { apiFetch, observeOperation } from "@/shared/observability/operation";
-
-export interface BuildResumeInput {
-  jobId?: string;
-  jobRequirement?: string;
-  modelId: TextGenerationModelId;
-}
+import {
+  requestTailoredResume,
+  type BuildResumeInput,
+} from "../api/resume.api";
+import { observeOperation } from "@/shared/observability/operation";
 
 const MAX_FIT_ATTEMPTS = 4;
 const MIN_FILL_RATIO = 0.82;
 
-async function fetchJson<T>(input: string, init?: RequestInit): Promise<T> {
-  const response = await apiFetch(input, {
-    ...withCredentials,
-    headers: { "Content-Type": "application/json" },
-    ...init,
-  });
-
-  return readApiData<T>(response, "Resume tailoring request failed");
-}
-
-export function useResumeBuilder(careerProfile?: CareerProfileValues | null) {
-  const buildResume = useMutation({
+export function useTailorResume(
+  careerProfile: CareerProfileValues | null | undefined,
+) {
+  return useMutation({
     mutationFn: (input: BuildResumeInput) =>
       observeOperation("resume-builder.tailor", async () => {
         const candidates: {
@@ -44,19 +32,13 @@ export function useResumeBuilder(careerProfile?: CareerProfileValues | null) {
         let renderedPageCount: number | undefined;
 
         for (let attempt = 0; attempt < MAX_FIT_ATTEMPTS; attempt += 1) {
-          const tailored = await fetchJson<TailoredResume>(
-            apiUrl("/build-resume/tailored-resumes"),
-            {
-              method: "POST",
-              body: JSON.stringify({
-                ...input,
-                fit,
-                previousResume,
-                renderedFillRatio,
-                renderedPageCount,
-              }),
-            },
-          );
+          const tailored = await requestTailoredResume({
+            ...input,
+            fit,
+            previousResume,
+            renderedFillRatio,
+            renderedPageCount,
+          });
 
           if (!careerProfile) return tailored;
 
@@ -85,8 +67,4 @@ export function useResumeBuilder(careerProfile?: CareerProfileValues | null) {
         ).tailored;
       }),
   });
-
-  return {
-    buildResume,
-  };
 }

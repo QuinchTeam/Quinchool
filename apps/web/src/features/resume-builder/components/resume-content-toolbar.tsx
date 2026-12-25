@@ -18,7 +18,7 @@ import {
   getResumeItemOrder,
   RESUME_CONTACT_FIELDS,
 } from "@/features/resume-builder/tailoring/resume";
-import { useResumeBuilderStore } from "@/features/resume-builder/store/resume-builder-store";
+import type { ResumeLayout } from "@/features/resume-builder/api/resume-layout.api";
 import { cn } from "@/shared/utils/cn";
 
 const CONTACT_LABELS: Record<(typeof RESUME_CONTACT_FIELDS)[number], string> = {
@@ -31,15 +31,37 @@ const CONTACT_LABELS: Record<(typeof RESUME_CONTACT_FIELDS)[number], string> = {
 
 export function ResumeContentToolbar({
   profile,
+  excluded,
+  order,
+  onChange,
 }: {
   profile: CareerProfileValues;
+  excluded: ReadonlySet<string>;
+  order: ResumeLayout["order"];
+  onChange: (layout: ResumeLayout) => void;
 }) {
-  const { excluded, order, reorder, reset, setIncluded, toggle } =
-    useResumeBuilderStore();
+  function setIncluded(ids: string[], included: string[]) {
+    const next = new Set(excluded);
+    for (const id of ids) {
+      if (included.includes(id)) next.delete(id);
+      else next.add(id);
+    }
+    onChange({ excluded: [...next], order });
+  }
+
+  function reorder(prefix: string, ids: string[]) {
+    onChange({
+      excluded: [...excluded],
+      order: {
+        ...order,
+        [prefix]: ids.map((id) => Number(id.split(":").at(-1))),
+      },
+    });
+  }
 
   const visibility = (id: string) => ({
     hidden: excluded.has(id),
-    onToggle: () => toggle(id),
+    onToggle: () => setIncluded([id], excluded.has(id) ? [id] : []),
   });
   const section = (key: string) => visibility(`section:${key}`);
   const entry = visibility;
@@ -94,7 +116,7 @@ export function ResumeContentToolbar({
           variant="ghost"
           size="sm"
           disabled={!excluded.size && !Object.keys(order).length}
-          onClick={reset}
+          onClick={() => onChange({ excluded: [], order: {} })}
         >
           <AppIcon icon={ArrowClockwiseIcon} />
           Reset

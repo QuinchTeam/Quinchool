@@ -16,7 +16,7 @@ import { ExperienceEditor } from "@/features/career-profile/components/experienc
 import { ProjectEditor } from "@/features/career-profile/components/project-editor";
 import { SkillGroupEditor } from "@/features/career-profile/components/skill-group-editor";
 import { CareerProfileField as Field } from "@/features/career-profile/components/career-profile-field";
-import { useCareerProfileForm } from "@/features/career-profile/hooks/use-career-profile-form";
+import { useCareerProfileForm } from "@/features/career-profile/hooks/use-career-profile.form";
 import {
   emptyEducation,
   emptyExperience,
@@ -39,7 +39,7 @@ const FormDevTool =
     : null;
 
 export function CareerProfileForm() {
-  const { form, error, isLoading, isSaving, onSubmit, refetch } =
+  const { form, error, isLoading, isPending, onSubmit, refetch } =
     useCareerProfileForm();
   const errorMessages = form.formState.submitCount
     ? validationMessages(form.formState.errors)
@@ -172,7 +172,7 @@ export function CareerProfileForm() {
           <Button
             type="submit"
             className="max-md:w-full"
-            loading={isSaving}
+            loading={isPending}
             loadingText="Saving..."
           >
             <AppIcon icon={FloppyDiskIcon} />

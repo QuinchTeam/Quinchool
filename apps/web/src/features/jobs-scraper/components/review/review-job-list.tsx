@@ -1,5 +1,7 @@
 "use client";
 
+import { scanFeedback } from "@/features/jobs-scraper/hooks/jobs-scraper.query";
+
 import { BriefcaseIcon } from "@phosphor-icons/react/dist/ssr/Briefcase";
 
 import { EmptyState } from "@/shared/components/feedback/empty-state";
@@ -7,11 +9,13 @@ import { ErrorState } from "@/shared/components/feedback/error-state";
 import { MoveJobActions } from "@/features/jobs-scraper/components/review/move-job-actions";
 import { JobCard } from "@/features/jobs-scraper/components/shared/job-card";
 import { JobCardSkeleton } from "@/features/jobs-scraper/components/shared/job-card-skeleton";
-import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
-import { useReviewFilter } from "@/features/jobs-scraper/hooks/use-review-filter";
+import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper.query";
+import { useReviewFilter } from "@/features/jobs-scraper/hooks/use-review-filter.param";
 
 export function ReviewJobList() {
-  const { error, isLoading, refetch, state } = useJobsScraper();
+  const query = useJobsScraper();
+  const { data: state, isLoading, refetch } = query;
+  const { error } = scanFeedback(query);
   const [filter] = useReviewFilter();
   const jobs =
     state?.jobs.filter(
@@ -24,7 +28,7 @@ export function ReviewJobList() {
   if (error) {
     return <ErrorState error={error} retry={() => void refetch()} />;
   }
-  if (jobs.length === 0) {
+  if (!state || jobs.length === 0) {
     return (
       <div className="min-h-96">
         <EmptyState
@@ -41,6 +45,7 @@ export function ReviewJobList() {
       {jobs.map((job) => (
         <JobCard
           key={job.id}
+          config={state.config}
           job={job}
           showClassification
           footer={<MoveJobActions job={job} />}
