@@ -1,7 +1,5 @@
 import { cn } from "@/shared/utils/cn";
 
-// 5x5 pixel grid; delay grows with distance from center so the wave ripples outward,
-// with a checkerboard offset for a dithered look.
 const DITHER_CELLS = Array.from({ length: 25 }, (_, index) => {
   const x = (index % 5) - 2;
   const y = Math.floor(index / 5) - 2;

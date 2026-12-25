@@ -68,6 +68,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5
+        if: matrix.check == 'web'
+        with:
+          python-version: "3.12"
       - name: API tests
         if: matrix.check == 'api'
         run: |
@@ -78,6 +82,7 @@ jobs:
         if: matrix.check == 'web'
         run: |
           pnpm check
+          node --test scripts/tests/lint/check-comments.test.mjs
           pnpm --filter @quinchool/web test
       - name: Bundle API Worker with Nest metadata
         if: matrix.check == 'api-worker'

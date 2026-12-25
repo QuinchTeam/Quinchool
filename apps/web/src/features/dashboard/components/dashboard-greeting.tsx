@@ -65,7 +65,6 @@ export function DashboardGreeting() {
 
   return (
     <header className="flex items-center justify-between gap-4">
-      {/* Mobile stacks the icon above full-width, wrapping text; desktop keeps one row. */}
       <div className="flex min-w-0 flex-col items-start gap-4 md:flex-row md:items-center">
         <DitherScene period={period} />
         <div className="grid min-w-0 gap-1">

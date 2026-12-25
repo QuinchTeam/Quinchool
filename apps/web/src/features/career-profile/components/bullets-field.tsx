@@ -35,7 +35,6 @@ export function BulletsField({
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Label>Bullets</Label>
-        {/* Mobile: the two actions split a full-width row. */}
         <div className="flex flex-wrap gap-2 max-md:w-full max-md:*:flex-1">
           <ImportBulletsDialog
             onImport={(bullets) => {

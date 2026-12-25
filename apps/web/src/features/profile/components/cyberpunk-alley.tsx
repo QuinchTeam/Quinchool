@@ -33,7 +33,6 @@ function paintCity(
   skyline: CanvasRenderingContext2D,
   morning: boolean,
 ): Scene {
-  // Sky pixels use skyPalette; switched to cityPalette once the sky is stamped.
   let palette = skyPalette;
   const random = randomSource();
   const rect = (x: number, y: number, w: number, h: number, shade: number) => {
@@ -98,7 +97,6 @@ function paintCity(
         9 * Math.exp(-(((x - 175) / 65) ** 2 + ((y - 310) / 95) ** 2)) +
         11 * Math.exp(-(((x - 318) / 55) ** 2 + ((y - 270) / 78) ** 2)) +
         6 * Math.exp(-(((x - 250) / 115) ** 2 + ((y - 440) / 140) ** 2));
-      // Morning spans the whole pale ramp: soft tint up top, near white at the horizon.
       const sunGlow =
         10 * Math.exp(-(((x - 303) / 70) ** 2 + ((y - 95) / 70) ** 2));
       const value = morning
@@ -198,13 +196,11 @@ function paintCity(
   ];
   const adRandom = randomSource();
 
-  // Flat elevation: towers continue below the frame; no ground or vanishing point.
   for (let layer = 0; layer < 3; layer++) {
     let x = -15;
     while (x < WIDTH) {
       const w = 17 + Math.floor(random() * (40 + layer * 17));
       const top = 170 + layer * 112 + Math.floor(random() * 195);
-      // Daylight haze lightens distant layers; at night the far layers sink darker.
       const shade =
         (morning ? 6 - layer * 2 : 2 + layer * 2) + Math.floor(random() * 2);
       const style = Math.floor(random() * 4);
@@ -291,7 +287,6 @@ function paintCity(
         );
         const glow = 12 + layer * 4 + Math.floor(adRandom() * 4);
         if (kind === 1) {
-          // Round projecting logo with a dark center and a single large glyph.
           rect(signX + 12, signY + 9, 16, 2, shade + 4);
           for (let dy = -12; dy <= 12; dy++) {
             const radius = Math.floor(Math.sqrt(144 - dy * dy));
@@ -307,7 +302,6 @@ function paintCity(
           }
           label(text[0], signX + 6, signY + 5, 13, glow);
         } else if (kind === 2) {
-          // Large product poster: illustration dominates, with a short Japanese caption.
           rect(signX - 1, signY - 1, signWidth + 2, signHeight + 2, shade + 3);
           rect(signX, signY, signWidth, signHeight, glow - 7);
           const center = Math.floor(signX + signWidth / 2);
@@ -346,7 +340,6 @@ function paintCity(
           for (let stripe = 3; stripe < signHeight - 3; stripe += 5)
             rect(signX + signWidth - 3, signY + stripe, 1, 2, glow - 4);
         } else if (kind === 3) {
-          // Borderless neon letters on a narrow hanging blade.
           rect(signX, signY, signWidth, signHeight, shade - 1);
           rect(signX, signY, 1, signHeight, glow - 4);
           Array.from(text).forEach((letter, index) =>
@@ -390,7 +383,6 @@ function paintCity(
   ctx.globalAlpha = 0.65;
   ctx.translate(0, HEIGHT);
   ctx.scale(1, 0.55);
-  // Street neon glow from below; daylight has none.
   for (const [x, radius, shade] of morning
     ? []
     : [
@@ -412,7 +404,6 @@ function paintCity(
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
   const litWindows: Pane[] = [];
-  // Nearby upper floors frame the distant city as front-facing facades.
   for (const [left, width] of [
     [0, 104],
     [376, 104],
@@ -504,7 +495,6 @@ function paintCity(
     rect(left + 3, 3, 98, 1, 10);
   }
 
-  // Exposed conduits, pipe clamps and narrow maintenance platforms.
   for (const x of [96, 379, 387]) {
     rect(x, 0, 4, HEIGHT, 3);
     rect(x + 1, 0, 1, HEIGHT, 16);
@@ -514,7 +504,6 @@ function paintCity(
     const direction = ((y - 41) / 85) % 2 === 0 ? 1 : -1;
     const stairX = (drop: number) =>
       108 + (direction === 1 ? drop : 85 - drop) * 0.56;
-    // Side elevation: each floor reverses the flight, with horizontal treads and vertical risers.
     for (let drop = 0; drop < 85; drop++) {
       const x = stairX(drop);
       rect(x, y + drop + 3, 2, 2, 12);
@@ -588,7 +577,6 @@ function paintCity(
     const x = 394 + Math.floor(balconyRandom() * 12);
     const y = floor * 85 + 48;
     const width = 43 + Math.floor(balconyRandom() * 19);
-    // The window above becomes a tall glass door that opens onto the balcony.
     const doorX = 388;
     const doorTop = y - 64;
     doors.push(doorTop);
@@ -609,7 +597,6 @@ function paintCity(
     rect(x + 4, y + 7, 3, 7, 11);
     rect(x + width - 7, y + 7, 3, 7, 11);
 
-    // At most two balconies hold one smoker each; the cigarette smoke animates in paintMotion.
     const occupied = balconyRandom() > 0.3 && smokers.length < 2;
     const coat = 10 + Math.floor(balconyRandom() * 12);
     if (occupied) {
@@ -622,7 +609,6 @@ function paintCity(
       rect(px, headY + 18, 2, y - headY - 18, 3);
       rect(px + 5, headY + 18, 2, y - headY - 18, 3);
       rect(px - 3, headY + 8, 2, 9, coat);
-      // Smoking arm: elbow out, forearm raised, hand at the mouth.
       rect(px + 7, headY + 7, 2, 5, coat);
       rect(px + 6, headY + 4, 2, 4, coat);
       rect(px + 6, headY + 3, 2, 2, 23);
@@ -631,7 +617,6 @@ function paintCity(
       smokerFloors.push(doorTop);
     }
 
-    // Railings sit in front of the residents, with hands resting on the top bar.
     rect(x, y - 13, width, 2, 20);
     rect(x, y - 5, width, 1, 10);
     for (let bar = x; bar <= x + width; bar += 7) rect(bar, y - 13, 1, 13, 14);
@@ -641,7 +626,6 @@ function paintCity(
     rect(x + width - 5, y - 19, 4, 3, 20);
   }
 
-  // Three spread-out lit windows get an animated resident.
   const windows = litWindows
     .filter((pane) => !(pane.x === 388 && doors.includes(pane.y)))
     // Keep residents off any floor that already has a smoker, so no floor shows two people.
@@ -732,7 +716,6 @@ function paintMorningMotion(
   bird: string,
   birds: boolean,
 ) {
-  // Dithered rays: slow rotating spokes that fade with distance from the sun, ordered by Bayer.
   ctx.fillStyle = sun;
   const pulse = 0.85 + 0.15 * Math.sin(time * 1.5);
   for (let dy = -72; dy <= 72; dy++) {
@@ -750,7 +733,6 @@ function paintMorningMotion(
     }
   }
   if (!birds) return;
-  // Each bird flies a short random arc, then rests off-screen before its next pass.
   ctx.save();
   ctx.fillStyle = bird;
   for (let i = 0; i < 5; i++) {
@@ -805,7 +787,6 @@ function paintMotion(
     ctx.fillRect(x, y, 1, 3);
   }
 
-  // Cigarette smoke: puffs rise, drift, widen and fade; the ember flickers.
   smokers.forEach((smoker, i) => {
     ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 5 + i * 2);
     ctx.fillStyle = palette[31];
@@ -829,7 +810,6 @@ function paintMotion(
   });
   ctx.globalAlpha = 1;
 
-  // Window residents: two pace across the room, one waves; frames are redrawn on top.
   ctx.fillStyle = palette[5];
   windows.forEach((pane, i) => {
     ctx.save();
@@ -935,8 +915,7 @@ export function CyberpunkAlley({ loading = false }: { loading?: boolean }) {
       );
       return `rgb(${channels.join(",")})`;
     });
-    // Daylit city: the same dark-to-white ramp, but a square-root curve lifts the low shades
-    // the facades use, so walls land near full primary instead of near black.
+    // A square-root curve keeps the daytime facades from turning nearly black.
     const dayPalette = Array.from({ length: 32 }, (_, level) => {
       const light = Math.sqrt(level / 31);
       const channels = [red, green, blue].map((channel) =>

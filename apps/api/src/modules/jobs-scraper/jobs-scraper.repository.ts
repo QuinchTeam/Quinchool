@@ -157,7 +157,7 @@ export class JobsScraperRepository {
     }
     const fresh = { userId, ...todaysJobs(new Date()) };
     const [jobs, counts, newJobCount] = await Promise.all([
-      // shortcut: the cap drops rejected jobs first; paginate when users outgrow it.
+      // Counts include every result even when the list reaches its cap.
       this.prisma.scrapedJob.findMany({
         where: fresh,
         orderBy: [

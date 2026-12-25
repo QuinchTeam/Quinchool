@@ -3,8 +3,7 @@ import { Global, Module } from "@nestjs/common";
 
 import { PrismaService } from "./prisma.service";
 
-// Workers cannot reuse sockets across requests. Each handler owns a client while
-// Nest and Better Auth keep the same injected reference for the isolate lifetime.
+// Worker sockets belong to one request even when Nest reuses the injected client.
 const current = new AsyncLocalStorage<PrismaService>();
 
 export async function withDatabase<T>(run: () => Promise<T>): Promise<T> {

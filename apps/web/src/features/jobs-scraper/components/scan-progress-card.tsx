@@ -22,22 +22,18 @@ const hash = (n: number) => {
 
 const BACKGROUND = 0.05;
 
-// Drifting interference waves, used as the card's moving dither background.
 const CARD_TEXTURE: DitherSceneFn = (x, y, t) =>
   0.04 +
   0.18 *
     (0.5 + 0.5 * Math.sin((x + y) * 18 - t * 1.5)) *
     (0.5 + 0.5 * Math.sin((x - y) * 9 + t * 0.8));
 
-// Records drop onto a growing stack, which clears once it holds four.
 const STACK_TOPS = [0.74, 0.6, 0.46, 0.32];
 const RECORD_HEIGHT = 0.1;
 const onRecord = (x: number, y: number, top: number, width: number) =>
   y > top && y < top + RECORD_HEIGHT && Math.abs(x - 0.5) < width / 2;
 
-// One dither scene per step; brightness 0..1 at normalized (x, y) and time t.
 const SCENES: Record<ScanStep, DitherSceneFn> = {
-  // Radar sweep: the beam circles the board, leaving a fading trail over the rings.
   SEARCHING: (x, y, t) => {
     const d = dist(x, y, 0.5, 0.5);
     if (d > 0.46) return BACKGROUND;
@@ -49,7 +45,6 @@ const SCENES: Record<ScanStep, DitherSceneFn> = {
     const ring = [0.15, 0.3, 0.45].some((r) => Math.abs(d - r) < 0.012);
     return Math.max(ring ? 0.45 : BACKGROUND, trail);
   },
-  // A page of text lines scrolls up while a highlight band reads down it.
   READING: (x, y, t) => {
     if (x < 0.18 || x > 0.82 || y < 0.08 || y > 0.92) return BACKGROUND;
     if (x < 0.2 || x > 0.8 || y < 0.1 || y > 0.9) return 0.5;
@@ -60,7 +55,6 @@ const SCENES: Record<ScanStep, DitherSceneFn> = {
     const band = Math.abs(y - (0.1 + ((t * 0.3) % 0.8))) < 0.04 ? 0.3 : 0;
     return (onLine ? 0.9 : 0.14) + band;
   },
-  // A pulsing core with orbiting dots and outward ripples: the AI thinking.
   ANALYZING: (x, y, t) => {
     const d = dist(x, y, 0.5, 0.5);
     if (d < 0.1 + 0.03 * Math.sin(t * 3)) return 1;
@@ -78,19 +72,16 @@ const SCENES: Record<ScanStep, DitherSceneFn> = {
     const ripple = (((d - t * 0.25) % 0.2) + 0.2) % 0.2;
     return ripple < 0.02 && d < 0.48 ? 0.4 * (1 - d) : BACKGROUND;
   },
-  // Result records drop in one at a time and settle onto a growing stack.
   SAVING: (x, y, t) => {
     const cycle = t % (STACK_TOPS.length + 1);
     const stacked = Math.floor(cycle);
     for (let i = 0; i < Math.min(stacked, STACK_TOPS.length); i++) {
-      // Each record has a brighter header strip, like a saved row.
       const top = STACK_TOPS[i] ?? 0;
       if (onRecord(x, y, top, 0.56 - i * 0.02)) return y < top + 0.03 ? 1 : 0.7;
     }
     if (stacked < STACK_TOPS.length) {
       const progress = cycle - stacked;
       const target = STACK_TOPS[stacked] ?? 0;
-      // Ease in so the record accelerates like it's falling.
       const top =
         -RECORD_HEIGHT + (target + RECORD_HEIGHT) * progress * progress;
       if (onRecord(x, y, top, 0.56 - stacked * 0.02)) return 0.95;
@@ -99,7 +90,6 @@ const SCENES: Record<ScanStep, DitherSceneFn> = {
   },
 };
 
-// Each label reads as upcoming, in progress, or finished.
 const STEPS: { id: ScanStep; label: string; active: string; done: string }[] = [
   { id: "SEARCHING", label: "Search", active: "Searching…", done: "Searched" },
   { id: "READING", label: "Read", active: "Reading…", done: "Read" },
@@ -188,7 +178,6 @@ export function ScanProgressCard({ state }: { state: JobScraperState }) {
                         "relative flex size-8 shrink-0 items-center justify-center rounded-full border-2 font-mono text-xs font-semibold transition-colors duration-500",
                         done &&
                           "border-primary bg-primary text-primary-foreground",
-                        // The ring itself is the spinner; the number inside stays still.
                         active && "border-primary/25 text-primary",
                         !done && !active && "text-muted-foreground",
                       )}

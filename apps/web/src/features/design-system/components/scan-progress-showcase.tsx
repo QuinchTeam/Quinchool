@@ -19,7 +19,6 @@ const COUNTS: Record<ScanStep, number | null> = {
   SAVING: 6,
 };
 
-// Example scan state for the progress card.
 function mockState(step: ScanStep): JobScraperState {
   return {
     classificationCounts: { MATCH: 0, POTENTIAL: 0, REJECTED: 0 },

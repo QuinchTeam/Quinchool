@@ -31,12 +31,7 @@ const BAYER = (() => {
 // Returns brightness from 0 to 1 at normalized (x, y) and time in seconds.
 export type DitherSceneFn = (x: number, y: number, t: number) => number;
 
-/* Sample the scene into six brightness levels using Bayer thresholds.
-   Paint alpha in the text color; reduced-motion users get one frame.
-   A low frame rate keeps the animation's stepped motion.
-   Pass a module-level scene so the effect doesn't restart every render.
-   pixelSize > 0 renders coarse CSS-pixel dots instead of device pixels, which keeps
-   large surfaces like a card background cheap; x and y normalize per axis. */
+// A new scene function on each render would restart the animation.
 export function DitherCanvas({
   className,
   pixelSize = 0,

@@ -32,7 +32,6 @@ export function JobsScraperCriteria(props: ListFilters) {
     <CriteriaLoading />
   );
 
-  // Mobile shows a button that opens the criteria in a sheet; md and up keep the card.
   return (
     <>
       <div className="max-md:hidden">

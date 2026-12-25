@@ -12,8 +12,7 @@ from app.lib.jobs_scraper.rules import (
     posted_today,
 )
 
-# Only accept dates next to posting labels. An unrelated date deeper in a
-# search result might be the application deadline or the page update time.
+# Unlabeled dates can be application deadlines or page updates.
 _LABEL = re.compile(
     r"""^[ \t#*>"']*(?:date[ _-]?(?:posted|published)|posting date|listing[ _-]?date|"""
     r"""(?:posted|published|listed)(?:[ _-]?(?:on|at|date|time))?|na-post noong|petsa ng pag-post)"""
@@ -61,8 +60,7 @@ def absolute_date(label: str) -> tuple[str | None, str | None]:
 
 
 def _snapshot_day(match: re.Match[str], now: datetime) -> str | None:
-    # "2 hours ago" spans a whole hour. Do not claim a time or a date if
-    # the possible interval overlaps midnight in Manila.
+    # Rounded ages can straddle two Manila dates near midnight.
     try:
         snapshot = datetime.fromisoformat(match[3])
         if not snapshot.tzinfo or snapshot > now:

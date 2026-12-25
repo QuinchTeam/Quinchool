@@ -85,8 +85,7 @@ def _structured(soup: BeautifulSoup) -> Iterator[Listing]:
 
 
 def _page(soup: BeautifulSoup) -> Listing | None:
-    # A saved job detail page can have no card wrapper or JSON-LD. Only use
-    # its own publication marker, never dates from related listing cards.
+    # A detail page can include newer dates from unrelated job cards.
     canonical = soup.select_one(
         'link[rel="canonical"][href], meta[property="og:url"][content]'
     )

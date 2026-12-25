@@ -13,8 +13,7 @@ from app.core.logging import log_event
 from app.lib.llm.errors import ProviderHttpError
 from app.modules.text_generation.schemas import TextGenerationProviderId
 
-# Input and output neurons per million tokens, including the JSON scraper.
-# https://developers.cloudflare.com/workers-ai/platform/pricing/
+# Input and output rates come from https://developers.cloudflare.com/workers-ai/platform/pricing/
 _NEURONS_PER_MILLION = {
     "@cf/openai/gpt-oss-120b": (31818, 68182),
     "@cf/openai/gpt-oss-20b": (18182, 27273),

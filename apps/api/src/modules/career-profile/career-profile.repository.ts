@@ -70,7 +70,7 @@ export class CareerProfileRepository {
         update: contact,
       });
 
-      // shortcut: replacing child rows changes IDs; preserve them if concurrent edits need stable identity.
+      // Child IDs change on every save and cannot identify entries across edits.
       await transaction.experience.deleteMany({
         where: { careerProfileId: profile.id },
       });

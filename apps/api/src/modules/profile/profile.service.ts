@@ -36,7 +36,7 @@ export class ProfileService {
     return image;
   }
 
-  // Best effort: a leftover object costs a few KB; failing the request over it would not be worth it.
+  // The new avatar is already committed when cleanup runs.
   private async deleteAvatar(imageUrl: string | null): Promise<void> {
     if (!imageUrl?.startsWith(AVATAR_URL_PREFIX)) return;
     const [userId, fileName] = imageUrl

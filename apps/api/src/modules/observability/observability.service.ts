@@ -9,7 +9,7 @@ import { Batch } from "@quinchool/observability/server";
 
 @Injectable()
 export class ObservabilityService {
-  // shortcut: quotas are per instance; use shared limits if abuse spans replicas.
+  // Each Worker instance has an independent quota window.
   private readonly windows = new Map<
     string,
     { count: number; until: number }

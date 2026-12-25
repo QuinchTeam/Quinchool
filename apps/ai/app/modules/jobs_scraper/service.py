@@ -126,8 +126,7 @@ def classify_scanned_jobs(
     scanned_at: datetime,
     descriptions: dict[str, str] | None = None,
 ) -> list[tuple[JobClassification, DiscoveredJob | PotentialJob, list[str]]]:
-    # Source and coding checks apply independently of personal preferences.
-    # Keep rejection reasons with each listing so the scan stays reviewable.
+    # Personal preferences affect ranking, never eligibility.
     candidates: list[tuple[DiscoveredJob | PotentialJob, JobClassification]] = [
         *((job, "MATCH") for job in result.jobs),
         *((job, "POTENTIAL") for job in result.potential_jobs),

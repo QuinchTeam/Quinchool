@@ -27,7 +27,6 @@ const PERIODS: Record<SummaryPeriod, string> = {
 };
 const STORAGE_KEY = "finance-tracker:summary-period";
 
-// shortcut: chart period is browser-local; use the API to sync it across devices.
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange);
   return () => window.removeEventListener("storage", onChange);
@@ -40,6 +39,7 @@ function readPeriod(): SummaryPeriod {
 
 function setPeriod(next: SummaryPeriod) {
   localStorage.setItem(STORAGE_KEY, next);
+  // Browsers only send native storage events to other tabs.
   window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
 }
 

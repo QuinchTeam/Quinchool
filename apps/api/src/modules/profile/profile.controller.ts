@@ -62,8 +62,7 @@ export class ProfileController {
     };
   }
 
-  // Public on purpose: <img> tags can't send our auth cookie cross-site, and the random
-  // file name makes the URL unguessable. @Res() skips the JSON envelope for raw bytes.
+  // Cross-site image requests can omit the session cookie, so public avatars use random filenames.
   @Get("avatars/:userId/:fileName")
   async getAvatar(
     @Param({ schema: avatarParamsSchema }) params: AvatarParams,

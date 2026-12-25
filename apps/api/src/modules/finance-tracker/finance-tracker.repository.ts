@@ -144,7 +144,7 @@ export class FinanceTrackerRepository {
   // Fill empty Manila-time buckets so gaps do not collapse the chart.
   summaryForUser(userId: string, period: SummaryQuery["period"]) {
     const bucket = SUMMARY_BUCKETS[period];
-    // shortcut: transfer detection depends on label names; use a flag if users can create matching labels.
+    // A manual label with a transfer prefix also excludes that transaction from totals.
     return this.prisma.$queryRaw<
       { bucket: string; income: string; expense: string }[]
     >`

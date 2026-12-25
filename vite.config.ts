@@ -38,6 +38,8 @@ export default defineConfig({
       "node scripts/lint/ruff.mjs check --fix",
       "node scripts/lint/ruff.mjs format",
     ],
+    "apps/**/{*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,jsonc,html,htm,py},Dockerfile}":
+      "node scripts/lint/check-comments.mjs",
     "*": "node node_modules/secretlint/bin/secretlint.js --no-glob --no-gitignore",
   },
 });

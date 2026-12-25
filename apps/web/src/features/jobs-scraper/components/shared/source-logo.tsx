@@ -37,7 +37,6 @@ function LinkedInMark() {
   );
 }
 
-// ponytail: hand-drawn approximation of the JobStreet dotted-arrow mark.
 const ARROW_DOTS: [cx: number, cy: number, r: number][] = [
   [5.5, 12, 0.55],
   [7.5, 12, 0.7],

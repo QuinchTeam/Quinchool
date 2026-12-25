@@ -31,8 +31,7 @@ const updated = new Intl.DateTimeFormat("en-PH", {
   timeZone: "Asia/Manila",
 });
 
-// Use a flex sibling; another SidebarProvider would share the nav cookie and shortcut.
-// On mobile the list opens as a sheet instead, so it never squeezes the conversation.
+// A second SidebarProvider would share the navigation cookie and keyboard shortcut.
 export function ChatListSidebar() {
   const { chatId: activeChatId } = useParams<{ chatId?: string }>();
   const isOpen = useChatbotStore((state) => state.isListOpen);

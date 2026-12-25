@@ -58,7 +58,6 @@ function DropdownMenuContent({
           )}
           {...props}
         >
-          {/* Same shell as Card: muted rim around an inner card panel. */}
           <div className="rounded-lg bg-card p-1">{children}</div>
         </MenuPrimitive.Popup>
       </MenuPrimitive.Positioner>

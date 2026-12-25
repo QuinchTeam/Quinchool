@@ -135,7 +135,6 @@ function UserAvatar({
   );
 }
 
-// Mobile top bar: logo on the left, Profile link and the menu that opens the nav sheet on the right.
 export function AppSidebarMobile() {
   const { setOpenMobile } = useSidebar();
   const { data: session, isPending } = useSession();
@@ -194,9 +193,7 @@ export function AppSidebar() {
     router.push("/auth/login");
   }
 
-  // On mobile this renders as a sheet holding only the nav; AppSidebarMobile covers logo and profile.
   return (
-    // The mobile sheet slides in from the right, next to the menu button that opens it.
     <Sidebar
       collapsible="icon"
       side={isMobile ? "right" : "left"}
@@ -310,7 +307,6 @@ export function AppSidebar() {
         </SidebarFooter>
       )}
       {isMobile && (
-        // Mobile sheet: Profile and Sign out pinned at the bottom, styled like the nav links.
         <SidebarFooter className="p-0">
           <SidebarMenu>
             <SidebarMenuItem>

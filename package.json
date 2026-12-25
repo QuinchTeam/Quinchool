@@ -16,9 +16,10 @@
     "runner:install": "node scripts/runner/install-runner.mjs",
     "infra:down": "docker compose down",
     "lint": "pnpm --filter @quinchool/web lint",
+    "lint:comments": "node scripts/lint/check-comments.mjs",
     "lint:tailwind": "pnpm --filter @quinchool/web lint:tailwind",
     "prepare": "husky && pnpm --filter @quinchool/observability build",
-    "check": "pnpm lint:tailwind && pnpm --filter @quinchool/web check",
+    "check": "pnpm lint:comments && pnpm lint:tailwind && pnpm --filter @quinchool/web check",
     "test": "pnpm --filter @quinchool/web test"
   },
   "devDependencies": {

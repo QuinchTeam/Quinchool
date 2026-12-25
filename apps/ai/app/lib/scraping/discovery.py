@@ -46,8 +46,7 @@ def normalize_job_url(url: str, source: JobSource) -> str:
 
 
 def copied_listings(text: str) -> list[Listing]:
-    # A rich clipboard paste gives one URL, title and snippet per block.
-    # Plain text can also contain a full URL followed by text on the same line.
+    # Plain text can put the URL and snippet on one line, unlike rich clipboard blocks.
     parts = re.split(r"(https://[^\s<>]+)", text, flags=re.IGNORECASE)
     listings = []
     for url, body in zip(parts[1::2], parts[2::2]):

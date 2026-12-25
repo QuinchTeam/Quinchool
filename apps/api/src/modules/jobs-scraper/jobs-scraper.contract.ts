@@ -259,8 +259,7 @@ export interface ScanStatus {
   stepCount: number | null;
 }
 
-// Search work consumes subscription allowance. An expired search belongs to
-// its original runner and must never be silently claimed a second time.
+// Reassigning an expired search could spend the subscription allowance twice.
 export function scanExpiry(
   scan: {
     scanDeadline: Date | null;

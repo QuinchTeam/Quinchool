@@ -89,9 +89,7 @@ export class ChatbotService {
     );
   }
 
-  /* FastAPI selects tools; Nest validates and executes them.
-     Reads feed the next pass; writes stop for user confirmation.
-     The step cap forces a final answer if reads keep chaining. */
+  // Reads can chain, but a proposed write must wait for user confirmation.
   private async runChain(
     { messages, modelId, summary, userId }: ChainInput,
     seed: ToolResult[],

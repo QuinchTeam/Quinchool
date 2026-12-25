@@ -145,7 +145,6 @@ export function JobCard({
           </div>
         ) : null}
 
-        {/* Everything the model wrote lives here: the summary and its verdict reasons. */}
         <div className="grid gap-3 rounded-md border border-primary/30 bg-primary/5 p-4">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-medium">
@@ -170,7 +169,6 @@ export function JobCard({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           {footer ?? <span />}
-          {/* Mobile stacks the actions full width. */}
           <div className="flex flex-wrap gap-2 max-md:w-full max-md:flex-col">
             {onGenerateResume ? (
               <Button

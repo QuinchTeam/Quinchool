@@ -52,7 +52,6 @@ const compact = new Intl.NumberFormat("en-PH", {
 const INCOME_FILL = "bg-emerald-600 dark:bg-emerald-400";
 const EXPENSE_FILL = "bg-rose-600 dark:bg-rose-400";
 
-// Plot income and expense against a shared zero baseline.
 // Dim future buckets so they do not look like missing historical data.
 export function CashFlowChart({ summary }: { summary: FinanceSummary }) {
   const max = Math.max(

@@ -21,7 +21,7 @@ _RELATIVE_POSTED = re.compile(
 
 
 def infer_posted_at(posted_text: str | None, scanned_at: datetime) -> str | None:
-    # ponytail: minutes/hours only; "2d ago" has no real time, so it stays date-only.
+    # Day-old labels do not establish a posting time.
     match = _RELATIVE_POSTED.search(posted_text or "")
     if not match:
         return None

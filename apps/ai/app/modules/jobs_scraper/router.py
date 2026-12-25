@@ -53,8 +53,7 @@ async def _progress_request(
     return payload
 
 
-# Streams NDJSON so the API can show progress: {"type":"step",...} lines, then exactly one
-# {"type":"result"} or {"type":"error"} line. Failures arrive in-band because the 200 is already sent.
+# After HTTP 200, only the terminal NDJSON record can report a scan failure.
 @router.post("/scan", name="scan")
 @router.post("/tasks", name="task")
 async def stream_scan(

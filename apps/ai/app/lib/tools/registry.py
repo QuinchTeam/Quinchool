@@ -7,24 +7,11 @@ from dataclasses import dataclass, field
 @dataclass(frozen=True)
 class Tool:
     name: str
-    """Namespaced as `<domain>.<operation>`, e.g. career_profile.add_item."""
-
     description: str
-    """One line. What it does and when to reach for it."""
-
     arguments: dict[str, str] = field(default_factory=dict)
-    """Argument name to a short spec. Rendered verbatim into the prompt."""
-
+    # Nest requires user confirmation before executing a proposed write.
     writes: bool = False
-    """True when the tool changes stored data.
-
-    Nest never runs a writing tool straight from a model decision; it asks the
-    user to confirm first. Declared here so the prompt can tell the model that
-    proposing a write is safe.
-    """
-
     examples: tuple[str, ...] = ()
-    """Optional argument payloads that show the model the expected shape."""
 
 
 class ToolRegistry:

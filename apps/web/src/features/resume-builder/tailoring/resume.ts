@@ -174,9 +174,7 @@ function pick<T>(
     .flatMap((index) => (index in items ? [items[index] as T] : []));
 }
 
-/* Apply section, entry, and item exclusions before ordering the resume.
-   Layout keys reference original profile indices, even after filtering.
-   See docs/features/resume-builder.md:83. */
+// Layout keys still refer to the original profile indices after exclusions.
 export function filterResumeContent(
   profile: CareerProfileValues,
   excluded: ReadonlySet<string>,
