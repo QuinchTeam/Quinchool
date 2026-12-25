@@ -5,9 +5,6 @@ import { LockKeyIcon } from "@phosphor-icons/react/dist/ssr/LockKey";
 import { SignInIcon } from "@phosphor-icons/react/dist/ssr/SignIn";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { WifiSlashIcon } from "@phosphor-icons/react/dist/ssr/WifiSlash";
-import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -20,7 +17,7 @@ import {
 } from "@/shared/components/ui/empty";
 import { AppIcon } from "@/shared/components/ui/icon";
 import { ApiError } from "@/shared/clients/http";
-import { signOut } from "@/shared/clients/auth";
+import { useSignOut } from "@/shared/hooks/use-session.mutation";
 
 export function ErrorState({
   error,
@@ -31,29 +28,8 @@ export function ErrorState({
   failureTitle?: string;
   retry: () => void;
 }) {
-  const client = useQueryClient();
-  const router = useRouter();
-  const [pending, setPending] = useState(false);
-  const [signOutError, setSignOutError] = useState("");
+  const signOut = useSignOut();
   const expired = error instanceof ApiError && error.status === 401;
-
-  async function loginAgain() {
-    setPending(true);
-    setSignOutError("");
-    try {
-      const result = await signOut();
-      if (result.error)
-        throw new Error(result.error.message ?? "Sign out failed.");
-      client.clear();
-      router.replace("/auth/login");
-    } catch (failure) {
-      setSignOutError(
-        failure instanceof Error ? failure.message : "Sign out failed.",
-      );
-    } finally {
-      setPending(false);
-    }
-  }
 
   const offline = !failureTitle && !(error instanceof ApiError);
   const title = expired
@@ -84,15 +60,17 @@ export function ErrorState({
           />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{signOutError || description}</EmptyDescription>
+        <EmptyDescription>
+          {signOut.error?.message || description}
+        </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button
           variant="outline"
           size="sm"
-          loading={pending}
+          loading={signOut.isPending}
           loadingText="Signing out..."
-          onClick={expired ? loginAgain : retry}
+          onClick={expired ? () => signOut.mutate() : retry}
         >
           <AppIcon icon={expired ? SignInIcon : ArrowClockwiseIcon} />
           {expired ? "Sign in again" : "Retry"}

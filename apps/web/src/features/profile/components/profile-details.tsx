@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+
 import { PaletteIcon } from "@phosphor-icons/react/dist/ssr/Palette";
 import { ChatCircleTextIcon } from "@phosphor-icons/react/dist/ssr/ChatCircleText";
 import { SignOutIcon } from "@phosphor-icons/react/dist/ssr/SignOut";
@@ -15,7 +15,9 @@ import { SentryFeedbackButton } from "@/features/profile/components/sentry-feedb
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
-import { signOut, useSession } from "@/shared/clients/auth";
+import { useSignOut } from "@/shared/hooks/use-session.mutation";
+import { toast } from "sonner";
+import { useSession } from "@/shared/clients/auth";
 import { AvatarUploader } from "@/features/profile/components/avatar-uploader";
 import { NameEditor } from "@/features/profile/components/name-editor";
 import { CyberpunkAlley } from "@/features/profile/components/cyberpunk-alley";
@@ -33,16 +35,11 @@ export function ProfileDetails() {
   const router = useRouter();
   const { data: session, isPending, refetch } = useSession();
   const user = session?.user;
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    try {
-      await signOut();
-      router.push("/auth/login");
-    } catch {
-      setSigningOut(false);
-    }
+  const signOut = useSignOut();
+  function handleSignOut() {
+    signOut.mutate(undefined, {
+      onError: (error) => toast.error(error.message),
+    });
   }
 
   if (isPending) return <ProfileSkeleton />;
@@ -145,8 +142,9 @@ export function ProfileDetails() {
             </p>
             <Button
               variant="outline"
-              loading={signingOut}
+              loading={signOut.isPending}
               loadingText="Signing out..."
+              disabled={signOut.isPending}
               onClick={handleSignOut}
             >
               <AppIcon icon={SignOutIcon} />

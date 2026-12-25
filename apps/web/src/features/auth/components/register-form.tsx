@@ -14,24 +14,25 @@ import {
   type RegisterValues,
   registerSchema,
 } from "@/features/auth/schemas/auth";
-import { signUp } from "@/shared/clients/auth";
+import { useSignUp } from "../hooks/use-auth.mutation";
 
 export function RegisterForm({ children }: { children: ReactNode }) {
   const router = useRouter();
   const initialEmail = useSearchParams().get("email") ?? "";
+  const mutation = useSignUp();
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: { name: "", email: initialEmail, password: "" },
   });
 
-  async function onSubmit(values: RegisterValues) {
-    const { error } = await signUp.email(values);
-    if (error) {
-      toast.error(error.message ?? "Could not create account");
-      return;
-    }
-    toast.success("Account created");
-    router.push("/");
+  function onSubmit(values: RegisterValues) {
+    mutation.mutate(values, {
+      onError: (error) => toast.error(error.message),
+      onSuccess: () => {
+        toast.success("Account created");
+        router.push("/");
+      },
+    });
   }
 
   return (
@@ -67,7 +68,7 @@ export function RegisterForm({ children }: { children: ReactNode }) {
           <Button
             type="submit"
             className="w-full"
-            loading={form.formState.isSubmitting}
+            loading={mutation.isPending}
             loadingText="Creating account..."
           >
             Create account

@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "@fontsource/geist-pixel/latin-400.css";
 import "./globals.css";
-import { TanstackQueryProvider } from "@/shared/providers/tanstack-query-provider";
-import { ThemeProvider } from "@/shared/providers/theme-provider";
+import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/shared/components/ui/sonner";
 import { TooltipProvider } from "@/shared/components/ui/tooltip";
 
@@ -41,12 +40,10 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <TanstackQueryProvider>
-            <TooltipProvider>
-              {children}
-              <Toaster position="top-center" />
-            </TooltipProvider>
-          </TanstackQueryProvider>
+          <TooltipProvider>
+            {children}
+            <Toaster position="top-center" />
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

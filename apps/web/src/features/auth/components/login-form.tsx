@@ -15,25 +15,26 @@ import {
   withEmail,
 } from "@/features/auth/components/auth-form-parts";
 import { type LoginValues, loginSchema } from "@/features/auth/schemas/auth";
-import { signIn } from "@/shared/clients/auth";
+import { useSignIn } from "../hooks/use-auth.mutation";
 
 export function LoginForm({ children }: { children: ReactNode }) {
   const router = useRouter();
   const initialEmail = useSearchParams().get("email") ?? "";
+  const mutation = useSignIn();
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: initialEmail, password: "" },
   });
   const email = useWatch({ control: form.control, name: "email" });
 
-  async function onSubmit(values: LoginValues) {
-    const { error } = await signIn.email(values);
-    if (error) {
-      toast.error(error.message ?? "Could not sign in");
-      return;
-    }
-    toast.success("Signed in");
-    router.push("/");
+  function onSubmit(values: LoginValues) {
+    mutation.mutate(values, {
+      onError: (error) => toast.error(error.message),
+      onSuccess: () => {
+        toast.success("Signed in");
+        router.push("/");
+      },
+    });
   }
 
   return (
@@ -67,7 +68,7 @@ export function LoginForm({ children }: { children: ReactNode }) {
           <Button
             type="submit"
             className="w-full"
-            loading={form.formState.isSubmitting}
+            loading={mutation.isPending}
             loadingText="Signing in..."
           >
             Sign in

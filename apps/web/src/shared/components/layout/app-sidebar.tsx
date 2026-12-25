@@ -14,7 +14,7 @@ import { WrenchIcon } from "@phosphor-icons/react/dist/ssr/Wrench";
 import { AppIcon, type AppIconProps } from "@/shared/components/ui/icon";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import {
   Avatar,
@@ -42,7 +42,9 @@ import {
   useSidebar,
 } from "@/shared/components/ui/sidebar";
 import { Skeleton } from "@/shared/components/ui/skeleton";
-import { signOut, useSession } from "@/shared/clients/auth";
+import { useSignOut } from "@/shared/hooks/use-session.mutation";
+import { toast } from "sonner";
+import { useSession } from "@/shared/clients/auth";
 import { initialsOf } from "@/shared/utils/initials";
 
 // Route matches can differ from href when a nav item owns sibling pages.
@@ -182,15 +184,16 @@ export function AppSidebarMobile() {
 }
 
 export function AppSidebar() {
-  const router = useRouter();
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const { data: session, isPending } = useSession();
   const user = session?.user;
 
-  async function handleSignOut() {
-    await signOut();
-    router.push("/auth/login");
+  const signOut = useSignOut();
+  function handleSignOut() {
+    signOut.mutate(undefined, {
+      onError: (error) => toast.error(error.message),
+    });
   }
 
   return (
@@ -296,6 +299,7 @@ export function AppSidebar() {
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="h-12 text-muted-foreground"
+                  disabled={signOut.isPending}
                   onClick={handleSignOut}
                 >
                   <AppIcon icon={SignOutIcon} className="size-6" />
@@ -323,6 +327,7 @@ export function AppSidebar() {
             <SidebarMenuItem>
               <SidebarMenuButton
                 className="text-muted-foreground"
+                disabled={signOut.isPending}
                 onClick={handleSignOut}
               >
                 <AppIcon icon={SignOutIcon} />

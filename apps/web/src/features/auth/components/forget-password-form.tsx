@@ -14,25 +14,23 @@ import {
   type ForgetPasswordValues,
   forgetPasswordSchema,
 } from "@/features/auth/schemas/auth";
-import { requestPasswordReset } from "@/shared/clients/auth";
+import { useRequestPasswordReset } from "../hooks/use-auth.mutation";
 
 export function ForgetPasswordForm({ children }: { children: ReactNode }) {
   const initialEmail = useSearchParams().get("email") ?? "";
+  const mutation = useRequestPasswordReset();
   const form = useForm<ForgetPasswordValues>({
     resolver: zodResolver(forgetPasswordSchema),
     defaultValues: { email: initialEmail },
   });
 
-  async function onSubmit(values: ForgetPasswordValues) {
-    const { error } = await requestPasswordReset({
-      email: values.email,
-      redirectTo: "/auth/update-password",
+  function onSubmit(values: ForgetPasswordValues) {
+    mutation.mutate(values, {
+      onError: (error) => toast.error(error.message),
+      onSuccess: () => {
+        toast.success("If that email exists, a reset link has been sent");
+      },
     });
-    if (error) {
-      toast.error(error.message ?? "Could not send reset link");
-      return;
-    }
-    toast.success("If that email exists, a reset link has been sent");
   }
 
   return (
@@ -53,7 +51,7 @@ export function ForgetPasswordForm({ children }: { children: ReactNode }) {
           <Button
             type="submit"
             className="w-full"
-            loading={form.formState.isSubmitting}
+            loading={mutation.isPending}
             loadingText="Sending..."
           >
             Send reset link

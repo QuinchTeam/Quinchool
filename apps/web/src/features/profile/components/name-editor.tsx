@@ -14,7 +14,7 @@ import {
   FormMessage,
 } from "@/shared/components/ui/form";
 import { Input } from "@/shared/components/ui/input";
-import { updateUser } from "@/shared/clients/auth";
+import { useUpdateProfileName } from "../hooks/use-profile.mutation";
 import { type ProfileNameValues, profileNameSchema } from "@/features/auth";
 
 // better-auth provides update-user; no custom API route is needed.
@@ -28,21 +28,21 @@ export function NameEditor({
   onSaved: () => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
+  const mutation = useUpdateProfileName();
   const form = useForm<ProfileNameValues>({
     resolver: zodResolver(profileNameSchema),
     values: { name },
   });
 
-  async function onSubmit(values: ProfileNameValues) {
-    const { error } = await updateUser({ name: values.name });
-
-    if (error) {
-      toast.error(error.message ?? "Could not update your name");
-      return;
-    }
-    toast.success("Name updated");
-    setIsEditing(false);
-    onSaved();
+  function onSubmit(values: ProfileNameValues) {
+    mutation.mutate(values, {
+      onError: (error) => toast.error(error.message),
+      onSuccess: () => {
+        toast.success("Name updated");
+        setIsEditing(false);
+        onSaved();
+      },
+    });
   }
 
   if (!isEditing) {
@@ -82,7 +82,7 @@ export function NameEditor({
           <Button
             type="submit"
             size="sm"
-            loading={form.formState.isSubmitting}
+            loading={mutation.isPending}
             loadingText="Saving..."
           >
             Save

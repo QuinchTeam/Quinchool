@@ -14,10 +14,8 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { AppIcon } from "@/shared/components/ui/icon";
 import { Spinner } from "@/shared/components/ui/spinner";
-import {
-  AVATAR_ACCEPT,
-  useAvatarUpload,
-} from "@/features/profile/hooks/use-avatar-upload";
+import { useUploadAvatar } from "@/features/profile/hooks/use-avatar.mutation";
+import { AVATAR_ACCEPT } from "../constants/avatar";
 import { initialsOf } from "@/shared/utils/initials";
 
 export function AvatarUploader({
@@ -30,7 +28,7 @@ export function AvatarUploader({
   onUploaded: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const upload = useAvatarUpload(() => {
+  const upload = useUploadAvatar(() => {
     onUploaded();
     toast.success("Profile picture updated");
   });

@@ -13,31 +13,32 @@ import {
   type UpdatePasswordValues,
   updatePasswordSchema,
 } from "@/features/auth/schemas/auth";
-import { resetPassword } from "@/shared/clients/auth";
+import { useResetPassword } from "../hooks/use-auth.mutation";
 
 export function UpdatePasswordForm() {
   const router = useRouter();
   const token = useSearchParams().get("token");
+  const mutation = useResetPassword();
   const form = useForm<UpdatePasswordValues>({
     resolver: zodResolver(updatePasswordSchema),
     defaultValues: { password: "" },
   });
 
-  async function onSubmit(values: UpdatePasswordValues) {
+  function onSubmit(values: UpdatePasswordValues) {
     if (!token) {
       toast.error("Missing or invalid reset token");
       return;
     }
-    const { error } = await resetPassword({
-      newPassword: values.password,
-      token,
-    });
-    if (error) {
-      toast.error(error.message ?? "Could not update password");
-      return;
-    }
-    toast.success("Password updated");
-    router.push("/auth/login");
+    mutation.mutate(
+      { newPassword: values.password, token },
+      {
+        onError: (error) => toast.error(error.message),
+        onSuccess: () => {
+          toast.success("Password updated");
+          router.push("/auth/login");
+        },
+      },
+    );
   }
 
   return (
@@ -59,7 +60,7 @@ export function UpdatePasswordForm() {
             type="submit"
             className="w-full"
             disabled={!token}
-            loading={form.formState.isSubmitting}
+            loading={mutation.isPending}
             loadingText="Updating..."
           >
             Update password
