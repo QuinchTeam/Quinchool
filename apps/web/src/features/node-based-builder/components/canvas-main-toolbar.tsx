@@ -3,20 +3,19 @@ import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
 import { AppIcon } from "@/shared/components/ui/icon";
 
 import { Button } from "@/shared/components/ui/button";
-import { useRunFlow } from "@/features/node-based-builder/hooks/use-run-flow";
-import { useFlowStore } from "@/features/node-based-builder/store/flow-store";
+import { useFlowExecution } from "@/features/node-based-builder/hooks/use-flow-execution.workflow";
+import { useFlowStore } from "@/features/node-based-builder/store/use-flow.store";
 
 export function CanvasMainToolbar() {
-  const isRunning = useFlowStore((state) => state.isRunning);
   const onClear = useFlowStore((state) => state.clear);
-  const onRun = useRunFlow();
+  const { runFlow, isPending } = useFlowExecution();
 
   return (
     <div className="flex items-center gap-2 rounded-xl border bg-card p-2 shadow-sm">
       <Button
-        loading={isRunning}
+        loading={isPending}
         loadingText="Running..."
-        onClick={onRun}
+        onClick={runFlow}
         size="sm"
         type="button"
       >
@@ -24,7 +23,7 @@ export function CanvasMainToolbar() {
         Run Flow
       </Button>
       <Button
-        disabled={isRunning}
+        disabled={isPending}
         onClick={onClear}
         size="icon-sm"
         type="button"

@@ -3,32 +3,21 @@
 import {
   Background,
   BackgroundVariant,
-  type ColorMode,
   Panel,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { useTheme } from "next-themes";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 
+// React Flow reads the page's light or dark class without waiting for hydration.
 import "@xyflow/react/dist/style.css";
 
-import { useFlowStore } from "@/features/node-based-builder/store/flow-store";
+import { useFlowStore } from "@/features/node-based-builder/store/use-flow.store";
 import { CanvasMainToolbar } from "./canvas-main-toolbar";
 import { CanvasNodeToolbar } from "./canvas-node-toolbar";
 import { edgeTypes } from "./edges";
 import { NODE_DRAG_MIME, type NodeCardType, nodeTypes } from "./nodes";
-
-// Wait for hydration before React Flow reads the system color mode.
-function useSsrSafeColorMode(): ColorMode {
-  const { resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
-
-  return mounted && resolvedTheme === "dark" ? "dark" : "light";
-}
 
 export function FlowCanvas() {
   return (
@@ -47,7 +36,6 @@ function Canvas() {
   const onConnect = useFlowStore((state) => state.onConnect);
   const spawnNode = useFlowStore((state) => state.spawnNode);
   const { screenToFlowPosition } = useReactFlow();
-  const colorMode = useSsrSafeColorMode();
 
   const handleSpawnAtCenter = useCallback(
     (type: NodeCardType) => {
@@ -92,7 +80,6 @@ function Canvas() {
         onConnect={onConnect}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        forceColorMode={colorMode}
         proOptions={{ hideAttribution: true }}
         onDragOver={handleDragOver}
         onDrop={handleDrop}

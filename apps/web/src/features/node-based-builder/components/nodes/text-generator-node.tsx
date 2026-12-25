@@ -6,7 +6,7 @@ import { type Node, type NodeProps, useReactFlow } from "@xyflow/react";
 
 import {
   TextModelSelector,
-  useTextGeneration,
+  useGenerateText,
   type TextGenerationModelId,
 } from "@/features/text-generation";
 import { Button } from "@/shared/components/ui/button";
@@ -30,7 +30,7 @@ export function TextGeneratorNode({
   data,
 }: NodeProps<TextGeneratorFlowNode>) {
   const { updateNodeData } = useReactFlow();
-  const generateText = useTextGeneration();
+  const generateText = useGenerateText();
 
   const runGeneration = () => {
     const prompt = data.prompt.trim();

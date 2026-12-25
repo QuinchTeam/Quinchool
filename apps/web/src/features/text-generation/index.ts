@@ -1,6 +1,6 @@
 export { TextGenerationForm } from "./components/text-generation-form";
 export { TextModelSelector } from "./components/text-model-selector";
-export { useTextGeneration } from "./hooks/use-text-generation";
+export { useGenerateText } from "./hooks/use-text.mutation";
 export {
   DEFAULT_TEXT_GENERATION_MODEL_ID,
   getBackupModelName,

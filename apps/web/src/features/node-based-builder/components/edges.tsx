@@ -12,7 +12,7 @@ import { useState } from "react";
 
 import { Button } from "@/shared/components/ui/button";
 
-import { REMOVABLE_EDGE_TYPE } from "../store/flow-store";
+import { REMOVABLE_EDGE_TYPE } from "../store/use-flow.store";
 
 function RemovableEdge({
   id,

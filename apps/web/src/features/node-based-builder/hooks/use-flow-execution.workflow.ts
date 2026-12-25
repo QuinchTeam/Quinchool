@@ -1,21 +1,20 @@
 "use client";
 
-import { useCallback } from "react";
-
 import type { EnhancerNodeData } from "@/features/node-based-builder/components/nodes/enhancer-node";
 import type { PromptNodeData } from "@/features/node-based-builder/components/nodes/prompt-node";
 import type { TextGeneratorNodeData } from "@/features/node-based-builder/components/nodes/text-generator-node";
-import { usePromptEnhancer } from "@/features/node-based-builder/hooks/use-prompt-enhancer";
-import { useFlowStore } from "@/features/node-based-builder/store/flow-store";
-import { useTextGeneration } from "@/features/text-generation";
+import { useEnhancePrompt } from "@/features/node-based-builder/hooks/use-prompt.mutation";
+import { useFlowStore } from "@/features/node-based-builder/store/use-flow.store";
+import { useGenerateText } from "@/features/text-generation";
 import { observeOperation } from "@/shared/observability/operation";
 
 // Runs every start node, then walks edges depth-first, piping each node's output into its targets.
-export function useRunFlow() {
-  const enhancePrompt = usePromptEnhancer();
-  const generateText = useTextGeneration();
+export function useFlowExecution() {
+  const enhancePrompt = useEnhancePrompt();
+  const generateText = useGenerateText();
 
-  const runFlow = useCallback(async () => {
+  const isPending = useFlowStore((state) => state.isRunning);
+  async function runFlow() {
     const { edges, isRunning, nodes, setActiveEdge, updateNode } =
       useFlowStore.getState();
     if (!nodes.length || isRunning) {
@@ -127,7 +126,7 @@ export function useRunFlow() {
       setActiveEdge();
       useFlowStore.setState({ isRunning: false });
     }
-  }, [enhancePrompt, generateText]);
+  }
 
-  return runFlow;
+  return { runFlow, isPending };
 }

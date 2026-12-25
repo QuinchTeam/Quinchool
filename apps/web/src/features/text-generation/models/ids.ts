@@ -7,7 +7,7 @@ export const TEXT_GENERATION_MODEL_IDS = {
   GPT_OSS_20B: "gpt-oss-20b",
 } as const;
 
-export const TEXT_GENERATION_PROVIDER_IDS = {
+const TEXT_GENERATION_PROVIDER_IDS = {
   CLOUDFLARE_WORKERS_AI: "cloudflare-workers-ai",
   OPENROUTER: "openrouter",
   GROQ: "groq",

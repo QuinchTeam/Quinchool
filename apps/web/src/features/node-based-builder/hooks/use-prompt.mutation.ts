@@ -2,8 +2,8 @@
 
 import { useMutation } from "@tanstack/react-query";
 
-import { enhancePrompt } from "@/features/node-based-builder/api/enhance-prompt";
+import { enhancePrompt } from "@/features/node-based-builder/api/enhance-prompt.api";
 
-export function usePromptEnhancer() {
+export function useEnhancePrompt() {
   return useMutation({ mutationFn: enhancePrompt });
 }

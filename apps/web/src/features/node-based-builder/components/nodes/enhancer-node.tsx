@@ -9,7 +9,7 @@ import {
   type TextGenerationModelId,
 } from "@/features/text-generation";
 import { Button } from "@/shared/components/ui/button";
-import { usePromptEnhancer } from "@/features/node-based-builder/hooks/use-prompt-enhancer";
+import { useEnhancePrompt } from "@/features/node-based-builder/hooks/use-prompt.mutation";
 
 import { NodeShell } from "./node-shell";
 
@@ -24,7 +24,7 @@ export type EnhancerFlowNode = Node<EnhancerNodeData, "enhancer">;
 
 export function EnhancerNode({ id, data }: NodeProps<EnhancerFlowNode>) {
   const { updateNodeData } = useReactFlow();
-  const enhancePrompt = usePromptEnhancer();
+  const enhancePrompt = useEnhancePrompt();
 
   const runEnhancer = () => {
     const prompt = data.prompt.trim();

@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 
 import { TextModelSelector } from "@/features/text-generation/components/text-model-selector";
 import { Button } from "@/shared/components/ui/button";
-import { useTextGeneration } from "@/features/text-generation/hooks/use-text-generation";
+import { useGenerateText } from "@/features/text-generation/hooks/use-text.mutation";
 import {
   Form,
   FormControl,
@@ -25,7 +25,7 @@ import {
 } from "@/features/text-generation/schemas/text-generation";
 
 export function TextGenerationForm() {
-  const generateText = useTextGeneration();
+  const generateText = useGenerateText();
   const backup = getBackupModelName(
     generateText.variables?.modelId,
     generateText.data?.modelId,

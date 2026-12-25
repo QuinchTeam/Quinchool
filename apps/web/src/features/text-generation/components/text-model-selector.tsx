@@ -89,7 +89,7 @@ export function TextModelSelector({
           <ComboboxEmpty>No model found.</ComboboxEmpty>
           <ComboboxList>
             {(model) => {
-              const providerCount = Object.keys(model.providerModels).length;
+              const providerCount = model.providerCount;
 
               return (
                 <ComboboxItem key={model.id} value={model}>
