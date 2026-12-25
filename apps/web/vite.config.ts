@@ -5,6 +5,7 @@ import staged from "../../.oxlintrc.staged.json";
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   lint: {
+    // Load the Web architecture rules for workspace lint and CI.
     jsPlugins: ["./scripts/lint/index.mjs"],
     ignorePatterns: [".next/**", "next-env.d.ts"],
     plugins: ["react", "nextjs", "typescript"],

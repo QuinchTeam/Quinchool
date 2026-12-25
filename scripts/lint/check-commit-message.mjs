@@ -6,6 +6,7 @@ if (!messageFile) {
   process.exit(1);
 }
 
+// Require a conventional commit type, an optional scope and a subject of at most 72 characters.
 const header = readFileSync(messageFile, "utf8").split(/\r?\n/, 1)[0];
 const match = header.match(
   /^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(?:\([^()\s]+\))?: (\S(?:.*\S)?)$/,

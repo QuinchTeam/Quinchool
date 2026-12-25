@@ -30,6 +30,7 @@ const controls = new Set([
 const primitives =
   /^(?:@base-ui|@radix-ui|radix-ui|@headlessui|@mui|@chakra-ui|react-day-picker|react-aria-components)(?:\/|$)/;
 
+// Keep primitive controls and third-party UI libraries behind the shared design system.
 export const sharedUi = {
   meta: {
     type: "problem",
@@ -46,6 +47,7 @@ export const sharedUi = {
       const source = node.source?.value;
       if (!source || node.importKind === "type" || node.exportKind === "type")
         return;
+      // Import a single server-compatible icon so route bundles skip the complete icon set.
       if (/^@phosphor-icons\/react(?:\/|$)/.test(source)) {
         if (
           node.specifiers?.length &&
@@ -59,6 +61,7 @@ export const sharedUi = {
         return;
       }
       if (inUi) return;
+      // Features can trigger notifications, but shared UI owns the renderer.
       if (source === "sonner") {
         if (node.specifiers?.every((spec) => spec.imported?.name === "toast"))
           return;
@@ -71,6 +74,7 @@ export const sharedUi = {
       ImportExpression: checkLibrary,
       ExportNamedDeclaration: checkLibrary,
       ExportAllDeclaration: checkLibrary,
+      // Use shared controls so interaction states and accessibility stay consistent.
       JSXOpeningElement(node) {
         const name = node.name.name;
         if (!inUi && controls.has(name))

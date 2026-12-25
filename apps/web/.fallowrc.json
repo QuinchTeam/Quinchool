@@ -1,7 +1,7 @@
 {
   "rules": {
-    "unused-exports": "warn",
-    "unused-types": "warn",
+    "unused-exports": "error",
+    "unused-types": "error",
     "circular-dependencies": "error",
     "unused-files": "error"
   }

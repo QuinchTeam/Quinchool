@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseSync } from "vite-plus";
 import { commentPolicy } from "./comment-policy.mjs";
 
+// Report each violation at its source line and fail the check if any comment violates policy.
 function check(file, comments) {
   const problem = commentPolicy();
   for (const comment of comments) {
@@ -13,6 +14,7 @@ function check(file, comments) {
   }
 }
 
+// Parse comments as syntax so URLs and strings cannot trigger comment rules.
 function scriptComments(file, source) {
   const json = file.endsWith(".jsonc");
   const input = json ? `(${source}\n)` : source;
@@ -33,6 +35,7 @@ function scriptComments(file, source) {
 }
 
 const files = process.argv.slice(2);
+// Without staged paths, check tracked and untracked app files that still exist.
 if (!files.length) {
   const tracked = execFileSync(
     "git",

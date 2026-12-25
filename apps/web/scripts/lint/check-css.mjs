@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { parse } from "postcss";
 import { commentPolicy } from "../../../../scripts/lint/comment-policy.mjs";
 
+// Require one block for each theme and base section in cascade order.
 const required = ["@theme inline", ":root", ".dark", "@layer base"];
 const order = [
   "@import",
@@ -18,6 +19,7 @@ function section(node) {
   return node.selector ?? `@${node.name}`;
 }
 
+// Group unique tokens by whitespace and pair each foreground with its surface.
 function tokenGroups(block) {
   const groups = [];
   const seen = new Set();
@@ -44,6 +46,7 @@ function tokenGroups(block) {
   return groups;
 }
 
+// Keep related tokens together so adding a variant cannot split a family.
 function checkGroup(block, groups, prefix) {
   const matches = (name) => name.startsWith(prefix);
   const found = groups.filter((group) => group.some(matches));
@@ -51,6 +54,7 @@ function checkGroup(block, groups, prefix) {
     throw block.error(`Keep ${prefix} tokens together in their own group.`);
 }
 
+// Light and dark modes must expose the same token groups in the same order.
 function checkTheme(theme, light, dark) {
   const groups = tokenGroups(light);
   if (!isDeepStrictEqual(groups, tokenGroups(dark)))
@@ -79,6 +83,7 @@ function checkTheme(theme, light, dark) {
     .filter((group) => group.length);
   if (!isDeepStrictEqual(colors, expected))
     throw theme.error("Match @theme color groups to :root in the same order.");
+  // Map each Tailwind color directly to the matching theme token.
   theme.walkDecls(/^--color-/, (node) => {
     const token = node.prop.replace(/^--color-/, "--");
     if (node.value !== `var(${token})`)
@@ -89,6 +94,7 @@ function checkTheme(theme, light, dark) {
 export function checkCss(css, file) {
   const root = parse(css, { from: file });
   const problem = commentPolicy();
+  // Apply the repository comment policy to CSS as well as source files.
   root.walkComments((node) => {
     const message = problem(
       node.source.start.line,
@@ -97,12 +103,14 @@ export function checkCss(css, file) {
     );
     if (message) throw node.error(message);
   });
+  // Keep SVG textures in public assets so CSS does not embed duplicate image data.
   root.walkDecls(/^background(?:-image)?$/, (node) => {
     if (/url\(\s*["']?data:image\/svg\+xml/i.test(node.value))
       throw node.error(
         "Store SVG backgrounds in public/textures/ and link by URL.",
       );
   });
+  // Autofill overrides must win over layered input styles.
   root.walkAtRules("layer", (layer) => {
     layer.walkRules(/:(?:-webkit-)?autofill\b/, (rule) => {
       throw rule.error(
@@ -112,6 +120,7 @@ export function checkCss(css, file) {
   });
   if (!/(^|\/)src\/app\/globals\.css$/.test(file)) return;
 
+  // Validate global stylesheet ordering, uniqueness and spacing without constraining local CSS.
   const blocks = new Map();
   let previous = "@import";
   for (const node of root.nodes) {

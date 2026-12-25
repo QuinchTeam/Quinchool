@@ -25,6 +25,7 @@ export default defineConfig({
       "**/dist-test/**",
     ],
   },
+  // Apply the same Web rules to staged files while leaving full-project analysis to CI.
   staged: {
     "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}": [
       "node node_modules/vite-plus/bin/vp lint --config .oxlintrc.staged.json --fix",
@@ -32,14 +33,18 @@ export default defineConfig({
     ],
     "*.{css,scss,html,json,jsonc,yaml,yml,md,mdx}":
       "node node_modules/vite-plus/bin/vp fmt",
+    // Check design tokens and CSS conventions whenever Web source changes.
     "apps/web/**/*.{css,js,jsx,mjs,cjs,ts,tsx,mts,cts,mdx}":
       "node apps/web/scripts/lint/check-tailwind-arbitrary.mjs",
+    // Lint and format Python with the project toolchain.
     "*.py": [
       "node scripts/lint/ruff.mjs check --fix",
       "node scripts/lint/ruff.mjs format",
     ],
+    // Check source comments across all apps before the commit.
     "apps/**/{*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,jsonc,html,htm,py},Dockerfile}":
       "node scripts/lint/check-comments.mjs",
+    // Scan every staged file for secrets, including files outside the app folders.
     "*": "node node_modules/secretlint/bin/secretlint.js --no-glob --no-gitignore",
   },
 });

@@ -22,6 +22,12 @@
       "files": ["apps/web/**"],
       "plugins": ["react", "nextjs", "typescript"],
       "rules": {
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "error",
+        "react/no-deriving-state-in-effects": "error",
+        "react/set-state-in-effect": "error",
+        "quinchool/server-state": "error",
+        "quinchool/hook-files": "error",
         "quinchool/features": "error",
         "quinchool/shared-ui": "error",
         "quinchool/module-constraints": "error"

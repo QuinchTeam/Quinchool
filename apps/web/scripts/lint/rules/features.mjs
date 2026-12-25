@@ -2,6 +2,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const src = fileURLToPath(new URL("../../../src/", import.meta.url));
+// Limit each shared folder to lower-level dependencies so UI and clients stay independent.
 const sharedDependencies = new Map([
   ["components", ["components", "hooks", "clients", "observability", "utils"]],
   ["providers", ["providers", "hooks", "clients", "observability", "utils"]],
@@ -25,6 +26,7 @@ const featureFolders = new Set([
   "pdf",
   "models",
 ]);
+// Keep domain calculations independent of React, transport and mutable stores.
 const independent = new Set([
   "schemas",
   "utils",
@@ -44,6 +46,7 @@ const sideEffects = new Set([
   "providers",
 ]);
 
+// Check ownership for relative imports, path aliases, lazy imports and re-exports.
 export const features = {
   meta: {
     type: "problem",
@@ -84,6 +87,7 @@ export const features = {
         context.report({ node, messageId, data: { name: name ?? source } });
       if (layer === "shared" && folder !== "shared") return report("shared");
       if (folder === "app" && layer !== "app") return report("app");
+      // Only consumers outside a feature use its public index. Internal modules import the owner directly.
       if (folder === "features") {
         if (inFeature && owner === name) {
           if (!rest.length || ["index", "index.ts"].includes(rest.join("/")))
@@ -92,6 +96,7 @@ export const features = {
         else if (!name || source !== "@/features/" + name)
           return report("public");
       }
+      // Shared code must work without app routes or feature knowledge.
       if (layer === "shared") {
         if (!sharedDependencies.get(owner)?.includes(name))
           return report("direction");
@@ -117,6 +122,7 @@ export const features = {
         if (owner === "clients" && path[0] === "http.ts" && name !== "utils")
           return report("direction");
       }
+      // Only runtime imports can introduce these side effects.
       if (node.importKind === "type" || node.exportKind === "type") return;
       const dependency = folder === "features" ? rest[0] : name;
       if (
@@ -134,6 +140,7 @@ export const features = {
     }
 
     return {
+      // Use responsibility folders and keep feature indexes at the feature root.
       Program(node) {
         if (
           parts
@@ -155,6 +162,7 @@ export const features = {
       ImportDeclaration: check,
       ImportExpression: check,
       ExportNamedDeclaration: check,
+      // Require explicit names so implementation details stay private.
       ExportAllDeclaration(node) {
         if (entry) context.report({ node, messageId: "named" });
         else check(node);

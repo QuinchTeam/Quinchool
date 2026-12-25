@@ -15,7 +15,7 @@ function example(file, code, messageId) {
     : { filename, code };
 }
 
-const hook = "features/jobs/hooks/use-jobs.ts";
+const hook = "features/jobs/hooks/use-jobs.query.ts";
 const page = "app/jobs/page.tsx";
 
 const types = "features/jobs/types/jobs.ts";
@@ -26,6 +26,11 @@ new RuleTester().run(
   plugin.rules["module-constraints"],
   {
     valid: [
+      example(
+        page,
+        'function App(props){ return <Theme {...props} defaultTheme="system"/> }',
+      ),
+      example(pure, "const normalize = value => format(value.trim())"),
       example(
         types,
         'import type { Job } from "./job"; export type Jobs = Job[]',
@@ -40,6 +45,17 @@ new RuleTester().run(
       example(page, 'const label = "use server"'),
     ],
     invalid: [
+      example(
+        page,
+        "function App(props){return <Theme {...props}/>}",
+        "forward",
+      ),
+      example(
+        page,
+        "function App({children,...props}){return <Theme {...props}>{children}</Theme>}",
+        "forward",
+      ),
+      example(pure, "const normalize = value => format(value)", "forward"),
       example(types, "export const value = 1", "types"),
       example(types, "export enum State { Open }", "types"),
       example(types, 'import "./effect"', "types"),

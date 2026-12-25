@@ -117,3 +117,19 @@ test("skips vendored shadcn primitives", () => {
     },
   );
 });
+
+test("distinguishes regex character classes from negative arbitrary utilities", () => {
+  withFixture(
+    {
+      "src/rule.mjs": "const word = /(?:-[a-z0-9]+)*/;",
+      "src/card.tsx": 'const classes = "hover:-mt-[2px]";',
+    },
+    (root) => {
+      assert.equal(check(root, ["src/rule.mjs"]).status, 0);
+      const result = check(root);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /-mt-\[2px\]/);
+      assert.doesNotMatch(result.stderr, /rule\.mjs/);
+    },
+  );
+});

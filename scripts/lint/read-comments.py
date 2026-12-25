@@ -17,6 +17,7 @@ class Comments(HTMLParser):
         self.comments.append((line, line + data.count("\n"), data))
 
 
+# Check Python comments and ordinary docstrings without treating string literals as comments.
 def python_comments(source):
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
         if token.type == tokenize.COMMENT:
@@ -43,6 +44,7 @@ def python_comments(source):
             yield doc.lineno, doc.end_lineno, text
 
 
+# Use the appropriate parser for each file type and preserve original line numbers.
 def read_comments(file):
     path = Path(file)
     source = path.read_text(encoding="utf-8")

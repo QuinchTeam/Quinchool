@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 const [command, ...files] = process.argv.slice(2);
 if (!files.length) process.exit(0);
 
+// Use the project Ruff installation so local and CI checks apply the same rules.
 const executable = fileURLToPath(
   new URL(
     process.platform === "win32"

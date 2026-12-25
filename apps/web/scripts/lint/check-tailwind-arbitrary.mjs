@@ -72,6 +72,7 @@ function findClosingBracket(line, start) {
   return -1;
 }
 
+// Reject custom property and utility values that bypass the shared token scale.
 function findArbitraryValues(line) {
   const matches = [];
 
@@ -96,6 +97,8 @@ function findArbitraryValues(line) {
     let start = i;
     if (isUtilityValue) {
       while (start > 0 && UTILITY_CHAR.test(line[start - 1])) start -= 1;
+      // A bare hyphen before a character class can appear in a regex. Tailwind values need a utility name.
+      if (start === i - 1) continue;
     }
 
     matches.push({ index: start, text: line.slice(start, close + 1) });
@@ -119,6 +122,7 @@ for (const file of files) {
     continue;
   }
 
+  // Validate CSS structure even if the file contains no Tailwind classes.
   if (posix.endsWith(".css")) {
     try {
       checkCss(text, posix);
@@ -130,6 +134,7 @@ for (const file of files) {
   }
 
   text.split(/\r?\n/).forEach((line, i) => {
+    // Only the marked line is exempt from the arbitrary value check.
     if (line.includes(ALLOW)) return;
     for (const match of findArbitraryValues(line)) {
       violations.push({

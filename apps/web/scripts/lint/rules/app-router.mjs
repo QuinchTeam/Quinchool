@@ -22,6 +22,7 @@ const specialFiles = new Set([
   "twitter-image",
 ]);
 
+// Reserve the route tree for Next.js entry points and keep data handlers in the API.
 export const appRouter = {
   meta: {
     type: "problem",
@@ -44,6 +45,7 @@ export const appRouter = {
           return context.report({ node, messageId: "placement" });
         if (name === "route")
           return context.report({ node, messageId: "route" });
+        // Only error boundaries need a client directive in the route tree.
         const boundary = name === "error" || name === "global-error";
         const client = node.body.find(
           (item) => item.directive === "use client",

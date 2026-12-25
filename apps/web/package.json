@@ -12,7 +12,7 @@
     "lint:tailwind": "node scripts/lint/check-tailwind-arbitrary.mjs",
     "fmt": "vp fmt",
     "check": "next typegen && vp check && pnpm check:graph",
-    "check:graph": "fallow dead-code --circular-deps --unused-files --unused-exports --unused-types --summary",
+    "check:graph": "fallow dead-code --circular-deps --unused-files --unused-exports --unused-types --unresolved-imports --fail-on-issues --summary",
     "test": "vp test"
   },
   "dependencies": {
