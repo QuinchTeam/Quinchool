@@ -73,7 +73,7 @@ jobs:
         run: |
           pnpm db:generate
           pnpm --filter @quinchool/api test
-          node --test scripts/runner-connect.test.mjs scripts/runner-search.test.mjs scripts/runner-lease.test.mjs
+          node --test scripts/tests/runner/*.test.mjs
       - name: Web checks
         if: matrix.check == 'web'
         run: |
@@ -82,7 +82,7 @@ jobs:
       - name: Bundle API Worker with Nest metadata
         if: matrix.check == 'api-worker'
         run: |
-          node scripts/worker-prisma.mjs
+          node scripts/deploy/worker-prisma.mjs
           pnpm --filter @quinchool/api build:worker
           pnpm --filter @quinchool/api exec wrangler deploy --dry-run
       - name: Check API startup in workerd

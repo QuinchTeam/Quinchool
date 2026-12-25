@@ -3,10 +3,15 @@ import { createServer } from "node:http";
 import { hostname } from "node:os";
 
 const host = "127.0.0.1";
-const port = 43821;
 
 // Only browser navigations reach this listener. No CORS, CLI commands or listing data.
-export function listenForPairing({ web, providers, paired, connect }) {
+export function listenForPairing({
+  web,
+  providers,
+  paired,
+  connect,
+  port = 43821,
+}) {
   const name = hostname().slice(0, 80);
   let pending;
   let connecting = false;
@@ -20,7 +25,7 @@ export function listenForPairing({ web, providers, paired, connect }) {
     );
     if (
       request.method !== "GET" ||
-      request.headers.host !== host + ":" + port ||
+      request.headers.host !== host + ":" + request.socket.localPort ||
       (request.headers["sec-fetch-dest"] &&
         request.headers["sec-fetch-dest"] !== "document")
     ) {

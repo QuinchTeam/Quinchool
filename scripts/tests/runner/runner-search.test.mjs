@@ -5,7 +5,7 @@ import {
   searchAgents,
   searchListings,
   searchPrompt,
-} from "./runner-search.mjs";
+} from "../../runner/runner-search.mjs";
 
 test("discovery uses selected boards and omits unrelated fields", () => {
   const prompt = searchPrompt({

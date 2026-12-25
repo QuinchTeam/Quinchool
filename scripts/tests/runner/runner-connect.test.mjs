@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import test from "node:test";
-import { listenForPairing } from "./runner-connect.mjs";
+import { listenForPairing } from "../../runner/runner-connect.mjs";
 
 test("only a matching local callback can redeem a pairing once", async (t) => {
   const web = "https://web.example";
   const approvals = [];
   const server = listenForPairing({
     web,
+    port: 0,
     providers: ["codex"],
     paired: () => false,
     connect: (proof) => approvals.push(proof),

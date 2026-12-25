@@ -16,7 +16,7 @@ const server = spawn(
     "8000",
   ],
   {
-    cwd: new URL("../apps/ai/", import.meta.url),
+    cwd: new URL("../../apps/ai/", import.meta.url),
     stdio: "inherit",
   },
 );

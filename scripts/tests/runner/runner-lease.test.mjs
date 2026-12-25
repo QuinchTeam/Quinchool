@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { keepLease, submitWithRetry } from "./runner-lease.mjs";
+import { keepLease, submitWithRetry } from "../../runner/runner-lease.mjs";
 
 test("a dropped heartbeat retries without cancelling running searches", async () => {
   const controller = new AbortController();

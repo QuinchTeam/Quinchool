@@ -34,7 +34,7 @@ pnpm dev
 `pnpm infra` starts Postgres with pgvector, the local OpenTelemetry Collector
 and Garage. It creates the bucket and local key. For local uploads set
 `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` in `apps/api/.env` using the
-values in [garage-init.mjs](scripts/garage-init.mjs). The default Web and
+values in [garage-init.mjs](scripts/dev/garage-init.mjs). The default Web and
 API origins are `http://localhost:3000` and `http://localhost:3001`. Nest
 contacts FastAPI at `http://127.0.0.1:8000`.
 

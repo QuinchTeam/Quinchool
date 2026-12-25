@@ -31,7 +31,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # Local S3 for uploads (production uses Cloudflare R2). scripts/garage-init.mjs,
+  # Local S3 for uploads (production uses Cloudflare R2). scripts/dev/garage-init.mjs,
   # run by `pnpm infra`, creates the layout, bucket and the fixed local key.
   garage:
     image: dxflrs/garage:v2.1.0

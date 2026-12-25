@@ -7,8 +7,8 @@ if (!files.length) process.exit(0);
 const executable = fileURLToPath(
   new URL(
     process.platform === "win32"
-      ? "../apps/ai/.venv/Scripts/ruff.exe"
-      : "../apps/ai/.venv/bin/ruff",
+      ? "../../apps/ai/.venv/Scripts/ruff.exe"
+      : "../../apps/ai/.venv/bin/ruff",
     import.meta.url,
   ),
 );

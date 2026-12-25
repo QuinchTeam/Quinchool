@@ -29,7 +29,7 @@ jobs:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
           SENTRY_DSN: ${{ vars.SENTRY_DSN }}
-        run: python3 scripts/check-otlp.py
+        run: python3 scripts/deploy/check-otlp.py
       - name: Check Cloudflare access before changing production
         if: ${{ !inputs.ai_only }}
         env:
@@ -60,7 +60,7 @@ jobs:
           QUINCHOOL_WORKER: "1"
         run: |
           pnpm install --frozen-lockfile
-          node scripts/worker-prisma.mjs
+          node scripts/deploy/worker-prisma.mjs
           pnpm --filter @quinchool/api build:worker
           pnpm --filter @quinchool/api exec wrangler deploy --dry-run
           pnpm --filter @quinchool/web build:worker
@@ -128,7 +128,7 @@ jobs:
           pnpm --filter @quinchool/api deploy:worker --secrets-file "$file" \
             --var "AI_SERVICE_URL:$AI_SERVICE_URL" --var "BETTER_AUTH_URL:$API_URL" \
             --var "WEB_ORIGIN:$WEB_URL" --var "COOKIE_DOMAIN:$COOKIE_DOMAIN"
-          bash scripts/check-worker.sh "$API_URL/health" | jq -e '(.data // .).status == "ok"'
+          bash scripts/deploy/check-worker.sh "$API_URL/health" | jq -e '(.data // .).status == "ok"'
       - name: Publish Web
         if: ${{ !inputs.ai_only }}
         env:
@@ -143,10 +143,10 @@ jobs:
           trap 'rm -f "$file"' EXIT
           jq -n '{OTEL_EXPORTER_OTLP_ENDPOINT: env.OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS: env.OTEL_EXPORTER_OTLP_HEADERS, SENTRY_DSN: env.SENTRY_DSN}' > "$file"
           pnpm --filter @quinchool/web deploy:worker --secrets-file "$file"
-          bash scripts/check-worker.sh "$WEB_URL/auth/login" | grep -i 'Quinchool' > /dev/null
+          bash scripts/deploy/check-worker.sh "$WEB_URL/auth/login" | grep -i 'Quinchool' > /dev/null
       - name: Verify a login page trace through the production telemetry relay
         if: ${{ !inputs.ai_only }}
         env:
           WEB_URL: ${{ vars.WEB_URL }}
           API_URL: ${{ vars.API_URL }}
-        run: node scripts/check-telemetry.mjs
+        run: node scripts/deploy/check-telemetry.mjs

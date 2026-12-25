@@ -35,8 +35,8 @@ export default defineConfig({
     "apps/web/**/*.{css,js,jsx,mjs,cjs,ts,tsx,mts,cts,mdx}":
       "node apps/web/scripts/check-tailwind-arbitrary.mjs",
     "*.py": [
-      "node scripts/ruff.mjs check --fix",
-      "node scripts/ruff.mjs format",
+      "node scripts/lint/ruff.mjs check --fix",
+      "node scripts/lint/ruff.mjs format",
     ],
     "*": "node node_modules/secretlint/bin/secretlint.js --no-glob --no-gitignore",
   },
