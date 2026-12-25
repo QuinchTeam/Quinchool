@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { IdentificationCardIcon } from "@phosphor-icons/react/dist/ssr/IdentificationCard";
 
 import { AppHeader } from "@/components/shared/app-header";
-import { CareerProfileForm } from "@/features/career-profile/components/career-profile-form";
+import { CareerProfileForm } from "@/features/career-profile";
 
 export const metadata: Metadata = { title: "Career Profile - Quinchool" };
 

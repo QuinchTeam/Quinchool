@@ -1,4 +1,4 @@
-export type DayPeriod = "morning" | "afternoon" | "evening" | "night";
+import type { DayPeriod } from "@/components/shared/dither-scene";
 
 export function dayPeriod(hour: number): DayPeriod {
   if (hour >= 5 && hour < 12) return "morning";

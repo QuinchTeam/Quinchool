@@ -9,7 +9,7 @@ import { InputGroup, InputGroupInput } from "@/components/ui/input-group";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { SortableList, useSortableItem } from "@/components/ui/sortable";
-import { chipBackspace } from "@/features/career-profile/lib/chip-backspace";
+import { chipBackspace } from "@/lib/chip-backspace";
 import { cn } from "@/lib/utils";
 
 function Chip({

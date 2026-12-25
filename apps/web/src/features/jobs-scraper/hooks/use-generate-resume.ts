@@ -2,37 +2,22 @@
 
 import { toast } from "sonner";
 
-import { useCareerProfile } from "@/features/career-profile/hooks/use-career-profile";
 import type { SavedJob } from "@/features/jobs-scraper/lib/types";
 import { useJobsScraperStore } from "@/features/jobs-scraper/store/jobs-scraper-store";
-import { useResumeBuilder } from "@/features/resume-builder/hooks/use-resume-builder";
-import { applyTailoredResume } from "@/features/resume-builder/lib/resume";
-import { DEFAULT_TEXT_GENERATION_MODEL_ID } from "@/lib/ai/text-generation/models";
+import { useJobResume } from "@/features/resume-builder";
 
 export function useGenerateResume() {
-  const { careerProfile, isLoading } = useCareerProfile();
-  const { buildResume } = useResumeBuilder(careerProfile);
+  const { download, isLoading } = useJobResume();
   const generatingJobId = useJobsScraperStore((state) => state.generatingJobId);
   const setGeneratingJobId = useJobsScraperStore(
     (state) => state.setGeneratingJobId,
   );
 
   async function generateResume(job: SavedJob) {
-    if (!careerProfile) {
-      toast.error("Add your career profile before generating a resume.");
-      return;
-    }
-
     setGeneratingJobId(job.id);
 
     try {
-      const tailored = await buildResume.mutateAsync({
-        jobId: job.id,
-        modelId: DEFAULT_TEXT_GENERATION_MODEL_ID,
-      });
-      const { downloadResumePdf } =
-        await import("@/features/resume-builder/lib/resume-pdf");
-      await downloadResumePdf(applyTailoredResume(careerProfile, tailored));
+      await download(job.id);
       toast.success(`Resume tailored for ${job.title} downloaded.`);
     } catch (error) {
       toast.error(

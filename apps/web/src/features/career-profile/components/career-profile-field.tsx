@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { StringListInput } from "@/features/career-profile/components/string-list-input";
+import { StringListInput } from "@/components/shared/string-list-input";
 import { useAvailableSkills } from "@/features/career-profile/hooks/use-available-skills";
 import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
 import { normalizePastedText } from "@/features/career-profile/lib/normalize-pasted-text";

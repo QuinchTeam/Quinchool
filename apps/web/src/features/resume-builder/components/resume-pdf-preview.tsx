@@ -9,7 +9,7 @@ import { AppIcon } from "@/components/ui/icon";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
+import type { CareerProfileValues } from "@/features/career-profile";
 import { resumeFileName } from "@/features/resume-builder/lib/resume";
 import { renderResumePdf } from "@/features/resume-builder/lib/resume-pdf";
 

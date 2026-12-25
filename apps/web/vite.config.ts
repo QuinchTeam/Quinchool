@@ -7,6 +7,7 @@ export default defineConfig({
     ignorePatterns: [".next/**", "next-env.d.ts"],
     plugins: ["react", "nextjs", "typescript"],
     rules: {
+      "quinchool/features": "error",
       "quinchool/shared-ui": "error",
     },
     overrides: [

@@ -3,11 +3,13 @@ import { ModeToggle } from "@/components/shared/mode-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { BasicsShowcase } from "@/features/design-system/components/basics-showcase";
-import { FormShowcase } from "@/features/design-system/components/form-showcase";
-import { DisplayShowcase } from "@/features/design-system/components/display-showcase";
-import { OverlaysShowcase } from "@/features/design-system/components/overlays-showcase";
-import { FeedbackShowcase } from "@/features/design-system/components/feedback-showcase";
+import {
+  BasicsShowcase,
+  FormShowcase,
+  DisplayShowcase,
+  OverlaysShowcase,
+  FeedbackShowcase,
+} from "@/features/design-system";
 
 const sections = [
   { id: "buttons", label: "Button" },

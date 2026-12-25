@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ResumeEditor } from "@/features/resume-builder/components/resume-editor";
+import { ResumeEditor } from "@/features/resume-builder";
 
 export const metadata: Metadata = { title: "Resume Builder - Quinchool" };
 

@@ -3,7 +3,10 @@
 import { MagicWandIcon } from "@phosphor-icons/react/dist/ssr/MagicWand";
 import { useMemo, useState } from "react";
 
-import { CareerProfileFallback } from "@/features/career-profile/components/career-profile-fallback";
+import {
+  CareerProfileFallback,
+  useCareerProfile,
+} from "@/features/career-profile";
 import { ResumePdfPreview } from "@/features/resume-builder/components/resume-pdf-preview";
 import { TextModelSelector } from "@/components/shared/text-model-selector";
 import { Button } from "@/components/ui/button";
@@ -11,7 +14,6 @@ import { Card } from "@/components/ui/card";
 import { AppIcon } from "@/components/ui/icon";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useCareerProfile } from "@/features/career-profile/hooks/use-career-profile";
 import { useResumeBuilder } from "@/features/resume-builder/hooks/use-resume-builder";
 import { DEFAULT_TEXT_GENERATION_MODEL_ID } from "@/lib/ai/text-generation/models";
 import type { TextGenerationModelId } from "@/lib/ai/text-generation/types";

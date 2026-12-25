@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { DashboardGreeting } from "@/features/dashboard/components/dashboard-greeting";
-import { DashboardStats } from "@/features/dashboard/components/dashboard-stats";
-import { JumpBackIn } from "@/features/dashboard/components/jump-back-in";
-import { NewJobMatches } from "@/features/dashboard/components/new-job-matches";
-import { RecentTransactions } from "@/features/dashboard/components/recent-transactions";
+import {
+  DashboardGreeting,
+  DashboardStats,
+  JumpBackIn,
+  NewJobMatches,
+  RecentTransactions,
+} from "@/features/dashboard";
 
 export const metadata: Metadata = { title: "Dashboard - Quinchool" };
 

@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import {
   AuthContainer,
   AuthHeader,
-} from "@/features/auth/components/auth-container";
-import { AuthEmailFooter } from "@/features/auth/components/auth-form-parts";
-import { LoginForm } from "@/features/auth/components/login-form";
+  AuthEmailFooter,
+  LoginForm,
+} from "@/features/auth";
 
 export const metadata: Metadata = { title: "Login - Quinchool" };
 

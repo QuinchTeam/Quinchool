@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ResumeTailor } from "@/features/resume-builder/components/resume-tailor";
+import { ResumeTailor } from "@/features/resume-builder";
 
 export const metadata: Metadata = { title: "Resume Tailor - Quinchool" };
 

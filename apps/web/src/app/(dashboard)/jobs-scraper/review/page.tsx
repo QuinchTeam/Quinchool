@@ -7,8 +7,7 @@ import Link from "next/link";
 import { AppHeader } from "@/components/shared/app-header";
 import { Button } from "@/components/ui/button";
 import { AppIcon } from "@/components/ui/icon";
-import { ReviewFilters } from "@/features/jobs-scraper/components/review/review-filters";
-import { ReviewJobList } from "@/features/jobs-scraper/components/review/review-job-list";
+import { ReviewFilters, ReviewJobList } from "@/features/jobs-scraper";
 
 export const metadata: Metadata = { title: "Jobs Scraper Review - Quinchool" };
 

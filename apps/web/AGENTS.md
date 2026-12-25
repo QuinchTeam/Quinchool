@@ -8,6 +8,14 @@
 - Preserve their established appearance: colors, typography, sizes, spacing, borders, radii, shadows, and interaction states. Use existing component props and variants for customization. Keep layout spacing in parent containers. When a new appearance is needed, always ask me first.
 - Use Phosphor icons with individual imports from `@phosphor-icons/react/dist/ssr/<IconName>` and the shared `AppIcon` component in `src/components/ui/icon.tsx`. Icons must always use duotone; Use regular icons only for: Check, Plus, Cross, Chevrons, Ellipsis/Dot, and Arrows.
 
+## Feature interfaces
+
+- Give each feature a small public interface in `src/features/<name>/index.ts`. Use explicit named exports, including `export type` for public types. Export only what a route or another feature needs.
+- Routes and other features import from `@/features/<name>`. Within a feature, import its implementation directly to avoid cycles through its own index. Keep dependencies one-way. Shared components, hooks and libraries cannot import features. Only routes may import from `src/app`.
+- Keep modules deep. Expose the operation the caller needs and keep its ordering, state, validation, providers and side effects inside the feature. For example, Jobs Scraper passes a job ID to `useJobResume().download`. Resume Builder owns profile lookup, tailoring and PDF download.
+- Keep route composition in `src/app`. Keep feature-specific form fields and provider setup inside the feature. Use `store/` for private feature state when needed.
+- The Oxlint rule `quinchool/features` checks source imports and exports. Review interface depth and dependency cycles manually. Mirrored tests may access their own feature internals.
+
 ## Adding Tests
 
 Tests live in a dedicated `tests/` folder at the same level as `src/`. The `tests/src/` tree mirrors `src/` exactly (`tests/src/features/<feature>/...`), containing only test files.

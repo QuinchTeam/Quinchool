@@ -15,10 +15,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { updateUser } from "@/lib/auth-client";
-import {
-  type ProfileNameValues,
-  profileNameSchema,
-} from "@/features/auth/validations/auth";
+import { type ProfileNameValues, profileNameSchema } from "@/lib/profile-name";
 
 // better-auth provides update-user; no custom API route is needed.
 export function NameEditor({

@@ -1,12 +1,6 @@
 import type { Metadata } from "next";
 
-import {
-  LevelsSection,
-  RolesSection,
-  TechnologiesSection,
-} from "@/features/jobs-scraper/components/settings/criteria-sections";
-import { LocationsSection } from "@/features/jobs-scraper/components/settings/locations-section";
-import { ScraperSettingsForm } from "@/features/jobs-scraper/components/settings/scraper-settings-form";
+import { ScraperSettingsForm } from "@/features/jobs-scraper";
 
 export const metadata: Metadata = {
   title: "Jobs Scraper Settings - Quinchool",
@@ -15,12 +9,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <main className="min-h-full">
-      <ScraperSettingsForm>
-        <LocationsSection />
-        <RolesSection />
-        <LevelsSection />
-        <TechnologiesSection />
-      </ScraperSettingsForm>
+      <ScraperSettingsForm />
     </main>
   );
 }

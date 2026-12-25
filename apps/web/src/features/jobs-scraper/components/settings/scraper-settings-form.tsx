@@ -20,13 +20,16 @@ import {
   jobScraperConfigSchema,
 } from "@/features/jobs-scraper/validations/job-scraper-config";
 
+import {
+  LevelsSection,
+  RolesSection,
+  TechnologiesSection,
+} from "./criteria-sections";
+import { LocationsSection } from "./locations-section";
+
 const FORM_ID = "job-scraper-settings";
 
-export function ScraperSettingsForm({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function ScraperSettingsForm() {
   const { error, isLoading, refetch, saveConfig, state } = useJobsScraper();
   const form = useForm<JobScraperConfig>({
     resolver: zodResolver(jobScraperConfigSchema),
@@ -90,7 +93,10 @@ export function ScraperSettingsForm({
               )}
               className="grid gap-6 lg:grid-cols-2"
             >
-              {children}
+              <LocationsSection />
+              <RolesSection />
+              <LevelsSection />
+              <TechnologiesSection />
             </form>
           </Form>
         )}

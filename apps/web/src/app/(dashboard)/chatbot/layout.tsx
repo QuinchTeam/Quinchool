@@ -1,4 +1,4 @@
-import { ChatListSidebar } from "@/features/chatbot/components/chat-list-sidebar";
+import { ChatListSidebar } from "@/features/chatbot";
 
 export default function ChatLayout({
   children,

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ChatConversation } from "@/features/chatbot/components/chat-conversation";
+import { ChatConversation } from "@/features/chatbot";
 
 // Visiting New chat creates no row until the first message is sent.
 export const metadata: Metadata = { title: "Chatbot - Quinchool" };

@@ -7,8 +7,8 @@ import {
   ScanDither,
   ScanProgressCard,
   type ScanStep,
-} from "@/features/jobs-scraper/components/scan-progress-card";
-import type { JobScraperState } from "@/features/jobs-scraper/lib/types";
+  type JobScraperState,
+} from "@/features/jobs-scraper";
 import { ShowcaseSection } from "@/features/design-system/components/showcase-section";
 
 const STEPS: ScanStep[] = ["SEARCHING", "READING", "ANALYZING", "SAVING"];

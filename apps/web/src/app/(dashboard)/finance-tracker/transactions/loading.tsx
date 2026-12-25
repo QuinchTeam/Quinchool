@@ -1,10 +1,7 @@
 import { AppHeader } from "@/components/shared/app-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  TextSkeleton,
-  TransactionsLoading,
-} from "@/features/finance-tracker/components/shared/finance-loading";
+import { TextSkeleton, TransactionsLoading } from "@/features/finance-tracker";
 
 export default function Loading() {
   return (

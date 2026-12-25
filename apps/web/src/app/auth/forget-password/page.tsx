@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import {
   AuthContainer,
   AuthHeader,
-} from "@/features/auth/components/auth-container";
-import { AuthEmailFooter } from "@/features/auth/components/auth-form-parts";
-import { ForgetPasswordForm } from "@/features/auth/components/forget-password-form";
+  AuthEmailFooter,
+  ForgetPasswordForm,
+} from "@/features/auth";
 
 export const metadata: Metadata = { title: "Forgot Password - Quinchool" };
 

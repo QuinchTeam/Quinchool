@@ -15,7 +15,7 @@ import {
   loadFinance,
   loadJobs,
 } from "@/features/dashboard/lib/load";
-import { formatMoney } from "@/features/finance-tracker/lib/format";
+import { formatMoney } from "@/features/finance-tracker";
 
 const lastScanned = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",

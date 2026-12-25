@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 
 import { LaptopIcon } from "@phosphor-icons/react/dist/ssr/Laptop";
-import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
-import { ConnectRunner } from "@/features/jobs-scraper/components/connect-runner";
+import { SectionCard, ConnectRunner } from "@/features/jobs-scraper";
 
 export const metadata: Metadata = {
   title: "Connect device - Quinchool",

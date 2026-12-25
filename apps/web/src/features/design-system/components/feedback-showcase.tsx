@@ -1,4 +1,4 @@
-import { DitherScene } from "@/features/dashboard/components/dither-scene";
+import { DitherScene } from "@/components/shared/dither-scene";
 import { BellIcon } from "@phosphor-icons/react/dist/ssr/Bell";
 import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
 import { HouseIcon } from "@phosphor-icons/react/dist/ssr/House";
@@ -33,8 +33,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { AuthDither } from "@/features/auth/components/auth-form-parts";
-import { AUTH_SCENES, type AuthScene } from "@/features/auth/lib/auth-scenes";
+import { AuthDither, AUTH_SCENES, type AuthScene } from "@/features/auth";
 import { ScanProgressShowcase } from "@/features/design-system/components/scan-progress-showcase";
 import { ShowcaseSection } from "@/features/design-system/components/showcase-section";
 

@@ -11,7 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { AppIcon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DitherScene } from "@/features/dashboard/components/dither-scene";
+import { DitherScene } from "@/components/shared/dither-scene";
 import {
   dayPeriod,
   GREETINGS,

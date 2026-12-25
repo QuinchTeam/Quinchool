@@ -31,6 +31,14 @@ function useSsrSafeColorMode(): ColorMode {
 }
 
 export function FlowCanvas() {
+  return (
+    <ReactFlowProvider>
+      <Canvas />
+    </ReactFlowProvider>
+  );
+}
+
+function Canvas() {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const nodes = useFlowStore((state) => state.nodes);
   const edges = useFlowStore((state) => state.edges);
@@ -105,5 +113,3 @@ export function FlowCanvas() {
     </div>
   );
 }
-
-export { ReactFlowProvider };

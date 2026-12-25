@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { AppHeader } from "@/components/shared/app-header";
-import { TextGenerationForm } from "@/features/text-generation/components/text-generation-form";
+import { TextGenerationForm } from "@/features/text-generation";
 
 export const metadata: Metadata = { title: "Text Generation - Quinchool" };
 

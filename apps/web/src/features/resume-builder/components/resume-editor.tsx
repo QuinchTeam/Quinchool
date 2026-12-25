@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { CareerProfileFallback } from "@/features/career-profile/components/career-profile-fallback";
-import { useCareerProfile } from "@/features/career-profile/hooks/use-career-profile";
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
+import {
+  CareerProfileFallback,
+  useCareerProfile,
+  type CareerProfileValues,
+} from "@/features/career-profile";
 import { ResumeContentToolbar } from "@/features/resume-builder/components/resume-content-toolbar";
 import { ResumePdfPreview } from "@/features/resume-builder/components/resume-pdf-preview";
 import {

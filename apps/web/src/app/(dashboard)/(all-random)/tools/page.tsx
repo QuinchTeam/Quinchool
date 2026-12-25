@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { WrenchIcon } from "@phosphor-icons/react/dist/ssr/Wrench";
 import { AppHeader } from "@/components/shared/app-header";
-import { ToolGrid } from "@/features/tools/components/tool-grid";
+import { ToolGrid } from "@/features/tools";
 
 export const metadata: Metadata = { title: "Tools - Quinchool" };
 

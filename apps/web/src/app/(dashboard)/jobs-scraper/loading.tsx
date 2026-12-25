@@ -1,5 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { LoadingResults } from "@/features/jobs-scraper/components/loading-results";
+import { LoadingResults } from "@/features/jobs-scraper";
 
 export default function Loading() {
   return (

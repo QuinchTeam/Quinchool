@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 
-import { chipBackspace } from "@/features/career-profile/lib/chip-backspace";
+import { chipBackspace } from "@/lib/chip-backspace";
 
 test("backspace reopens the last chip minus one character", () => {
   assert.deepEqual(chipBackspace(["React", "PostgreSQL"], false), {

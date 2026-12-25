@@ -1,5 +1,5 @@
 import type { TailorSelection } from "@/features/resume-builder/validations/build-resume";
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
+import type { CareerProfileValues } from "@/features/career-profile";
 
 // Arrays stay aligned with source entries, including entries with no selected content.
 export interface TailoredResume {

@@ -3,12 +3,9 @@ import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
 
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
-import type {
-  FinanceOverview,
-  Transaction,
-} from "@/features/finance-tracker/lib/types";
-import type { JobScraperState } from "@/features/jobs-scraper/lib/types";
+import type { CareerProfileValues } from "@/features/career-profile";
+import type { FinanceOverview, Transaction } from "@/features/finance-tracker";
+import type { JobScraperState } from "@/features/jobs-scraper";
 import { apiUrl, readApiData } from "@/lib/api";
 import { observeDomain, traceparent } from "@quinchool/observability/server";
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { UserCircleIcon } from "@phosphor-icons/react/dist/ssr/UserCircle";
 import { AppHeader } from "@/components/shared/app-header";
-import { ProfileDetails } from "@/features/profile/components/profile-details";
+import { ProfileDetails } from "@/features/profile";
 
 export const metadata: Metadata = { title: "Profile - Quinchool" };
 

@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import {
   AuthContainer,
   AuthHeader,
-} from "@/features/auth/components/auth-container";
-import { AuthFooter } from "@/features/auth/components/auth-form-parts";
-import { UpdatePasswordForm } from "@/features/auth/components/update-password-form";
+  AuthFooter,
+  UpdatePasswordForm,
+} from "@/features/auth";
 
 export const metadata: Metadata = { title: "Update Password - Quinchool" };
 

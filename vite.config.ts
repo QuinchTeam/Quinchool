@@ -16,6 +16,7 @@ export default defineConfig({
         files: ["apps/web/**"],
         plugins: ["react", "nextjs", "typescript"],
         rules: {
+          "quinchool/features": "error",
           "quinchool/shared-ui": "error",
         },
       },

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ChatConversation } from "@/features/chatbot/components/chat-conversation";
+import { ChatConversation } from "@/features/chatbot";
 
 export const metadata: Metadata = { title: "Chatbot - Quinchool" };
 

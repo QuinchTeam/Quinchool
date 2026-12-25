@@ -17,7 +17,7 @@ import {
   amountClassName,
   formatMoney,
   formatTransactionDate,
-} from "@/features/finance-tracker/lib/format";
+} from "@/features/finance-tracker";
 import { cn } from "@/lib/utils";
 
 export function RecentTransactions() {

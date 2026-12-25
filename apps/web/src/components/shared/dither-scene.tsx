@@ -4,7 +4,8 @@ import {
   DitherCanvas,
   type DitherSceneFn,
 } from "@/components/shared/dither-canvas";
-import type { DayPeriod } from "@/features/dashboard/lib/greeting";
+
+export type DayPeriod = "morning" | "afternoon" | "evening" | "night";
 
 const dist = (x: number, y: number, cx: number, cy: number) =>
   Math.hypot(x - cx, y - cy);

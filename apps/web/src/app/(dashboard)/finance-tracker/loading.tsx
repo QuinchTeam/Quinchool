@@ -6,7 +6,7 @@ import {
   TextSkeleton,
   TransactionsLoading,
   WalletsSkeleton,
-} from "@/features/finance-tracker/components/shared/finance-loading";
+} from "@/features/finance-tracker";
 
 export default function Loading() {
   return (

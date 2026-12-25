@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
+import type { CareerProfileValues } from "@/features/career-profile";
 import {
   applyTailoredResume,
   type TailoredResume,

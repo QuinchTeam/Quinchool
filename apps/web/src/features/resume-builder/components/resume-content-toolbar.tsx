@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { SortableCheckboxGroup } from "@/components/ui/checkbox-group";
 import { AppIcon } from "@/components/ui/icon";
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
+import type { CareerProfileValues } from "@/features/career-profile";
 import { EntryHeader } from "@/features/resume-builder/components/entry-header";
 import { PanelSection } from "@/features/resume-builder/components/panel-section";
 import {

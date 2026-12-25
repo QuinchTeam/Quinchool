@@ -1,4 +1,4 @@
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
+import type { CareerProfileValues } from "@/features/career-profile";
 import { resumeFileName } from "@/features/resume-builder/lib/resume";
 import { observeOperation } from "@/lib/observability/operation";
 

@@ -11,7 +11,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { StringListInput } from "@/features/career-profile/components/string-list-input";
+import { StringListInput } from "@/components/shared/string-list-input";
 import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
 import type { JobScraperConfig } from "@/features/jobs-scraper/validations/job-scraper-config";
 
