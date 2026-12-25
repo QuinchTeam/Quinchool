@@ -1,4 +1,4 @@
-import { financeEnvelopeRequest } from "./finance";
+import { financeEnvelopeRequest } from "./finance.api";
 import type {
   HistoryPeriod,
   Transaction,
@@ -29,9 +29,9 @@ function periodRange(period: HistoryPeriod, now = new Date()) {
 }
 
 function transactionsPath(
-  filters: TransactionFilters = {},
-  page = 1,
-  limit = 20,
+  filters: TransactionFilters,
+  page: number,
+  limit: number,
 ) {
   const params = new URLSearchParams({
     limit: String(limit),
@@ -51,10 +51,10 @@ function transactionsPath(
 }
 
 export async function requestTransactionPage(
-  filters: TransactionFilters = {},
-  page = 1,
-  limit = 20,
-  init: RequestInit = {},
+  filters: TransactionFilters,
+  page: number,
+  limit: number,
+  init: RequestInit,
 ): Promise<TransactionPage> {
   const { data, meta } = await financeEnvelopeRequest<
     Transaction[],

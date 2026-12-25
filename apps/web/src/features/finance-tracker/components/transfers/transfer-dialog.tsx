@@ -11,7 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/shared/components/ui/dialog";
-import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-wallets";
+import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-finance.query";
 import { TransferForm } from "./transfer-form";
 
 export function TransferDialog() {

@@ -8,7 +8,7 @@ import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
 import { AppIcon } from "@/shared/components/ui/icon";
 import { Button } from "@/shared/components/ui/button";
 import { useSortableItem } from "@/shared/components/ui/sortable";
-import { useDeleteWallet } from "@/features/finance-tracker/hooks/use-wallets";
+import { useDeleteWallet } from "@/features/finance-tracker/hooks/use-wallets.mutation";
 import { formatMoney } from "@/features/finance-tracker/utils/format";
 import { type Wallet } from "@/features/finance-tracker/types/finance";
 import { cn } from "@/shared/utils/cn";

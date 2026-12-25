@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { getSessionCookie } from "better-auth/cookies";
 import { headers } from "next/headers";
-import { FinanceScope } from "./shared/finance-scope";
+import { FinanceScope } from "../hooks/use-finance-scope.context";
 
 // Fetch sections client-side so a slow endpoint does not block the whole page.
 export async function FinanceSession({

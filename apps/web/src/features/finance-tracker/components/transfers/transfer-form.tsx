@@ -2,15 +2,15 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useId } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { DateTimePicker } from "@/shared/components/forms/date-time-picker";
 import { Button } from "@/shared/components/ui/button";
 import { Form } from "@/shared/components/ui/form";
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
-import { useCreateTransfer } from "@/features/finance-tracker/hooks/use-transactions";
-import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-wallets";
+import { useCreateTransfer } from "@/features/finance-tracker/hooks/use-transactions.mutation";
+import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-finance.query";
 import { toLocalDateTime } from "@/features/finance-tracker/utils/format";
 import {
   type TransferFormValues,
@@ -45,10 +45,9 @@ export function TransferForm({
     handleSubmit,
     register,
     setValue,
-    watch,
     formState: { errors },
   } = form;
-  const fromWalletId = watch("fromWalletId");
+  const fromWalletId = useWatch({ control, name: "fromWalletId" });
   const destinationWallets = wallets.filter(
     (wallet) => wallet.id !== fromWalletId,
   );

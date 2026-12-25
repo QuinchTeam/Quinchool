@@ -4,7 +4,7 @@ import { ArrowDownLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowDownLeft"
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowsLeftRight";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowUpRight";
 import { AppIcon } from "@/shared/components/ui/icon";
-import { useDeleteTransaction } from "@/features/finance-tracker/hooks/use-transactions";
+import { useDeleteTransaction } from "@/features/finance-tracker/hooks/use-transactions.mutation";
 import {
   amountClassName,
   formatMoney,

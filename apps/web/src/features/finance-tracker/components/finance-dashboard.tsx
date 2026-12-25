@@ -3,7 +3,7 @@
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { AppHeader } from "@/shared/components/layout/app-header";
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
-import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-wallets";
+import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-finance.query";
 import { formatMoney } from "@/features/finance-tracker/utils/format";
 import { BalanceSkeleton, WalletsSkeleton } from "./shared/finance-loading";
 import { EmptyState } from "@/shared/components/feedback/empty-state";

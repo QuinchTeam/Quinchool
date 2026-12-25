@@ -9,8 +9,8 @@ import { Button } from "@/shared/components/ui/button";
 import { Form } from "@/shared/components/ui/form";
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
-import { useSaveTransaction } from "@/features/finance-tracker/hooks/use-transactions";
-import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-wallets";
+import { useSaveTransaction } from "@/features/finance-tracker/hooks/use-transactions.mutation";
+import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-finance.query";
 import { toLocalDateTime } from "@/features/finance-tracker/utils/format";
 import {
   type TransactionFormValues,

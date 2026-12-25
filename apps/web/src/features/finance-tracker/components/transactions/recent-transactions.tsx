@@ -4,13 +4,13 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { AppIcon } from "@/shared/components/ui/icon";
 import Link from "next/link";
 import { Button } from "@/shared/components/ui/button";
-import { useTransactions } from "@/features/finance-tracker/hooks/use-transactions";
+import { useTransactions } from "@/features/finance-tracker/hooks/use-transactions.query";
 import { ErrorState } from "@/shared/components/feedback/error-state";
 import { TransactionsLoading } from "../shared/finance-loading";
 import { TransactionList } from "./transaction-list";
 
 export function RecentTransactions() {
-  const query = useTransactions({}, 1, 5);
+  const query = useTransactions({ limit: 5 });
   return (
     <section
       aria-labelledby="recent-transactions"

@@ -5,8 +5,8 @@ import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { AppIcon } from "@/shared/components/ui/icon";
 import Link from "next/link";
 import { Button } from "@/shared/components/ui/button";
-import { useTransactions } from "@/features/finance-tracker/hooks/use-transactions";
-import { useFinanceTrackerStore } from "@/features/finance-tracker/store/finance-tracker-store";
+import { useTransactions } from "@/features/finance-tracker/hooks/use-transactions.query";
+import { useFinanceTrackerStore } from "@/features/finance-tracker/store/use-finance-tracker.store";
 import { ErrorState } from "@/shared/components/feedback/error-state";
 import { HistoryFilters } from "./transactions/history-filters";
 import { HistoryPagination } from "./transactions/history-pagination";
@@ -18,7 +18,7 @@ export function TransactionHistory() {
   const filters = useFinanceTrackerStore((state) => state.filters);
   const page = useFinanceTrackerStore((state) => state.page);
   const setPage = useFinanceTrackerStore((state) => state.setPage);
-  const query = useTransactions(filters, page);
+  const query = useTransactions({ filters, page });
   const data = query.data;
 
   return (

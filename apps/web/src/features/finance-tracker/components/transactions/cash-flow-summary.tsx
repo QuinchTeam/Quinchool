@@ -9,7 +9,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@/shared/components/ui/toggle-group";
-import { useSummary } from "@/features/finance-tracker/hooks/use-transactions";
+import { useFinanceSummary } from "@/features/finance-tracker/hooks/use-finance.query";
 import {
   amountClassName,
   formatMoney,
@@ -49,7 +49,7 @@ export function CashFlowSummary() {
     readPeriod,
     (): SummaryPeriod => "year",
   );
-  const query = useSummary(period);
+  const query = useFinanceSummary(period);
   const data = query.data;
   const label = PERIODS[period];
   return (

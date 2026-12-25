@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/components/ui/select";
-import { useSaveWallet } from "@/features/finance-tracker/hooks/use-wallets";
+import { useSaveWallet } from "@/features/finance-tracker/hooks/use-wallets.mutation";
 import {
   WALLET_COLORS,
   WALLET_TYPES,

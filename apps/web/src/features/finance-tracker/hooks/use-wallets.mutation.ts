@@ -1,23 +1,14 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useFinanceScope } from "@/features/finance-tracker/components/shared/finance-scope";
-import { financeRequest } from "@/features/finance-tracker/api/finance";
-import {
-  financeKeys,
-  overviewOptions,
-} from "@/features/finance-tracker/hooks/queries";
-import type {
-  FinanceOverview,
-  WalletInput,
-} from "@/features/finance-tracker/types/finance";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFinanceScope } from "./use-finance-scope.context";
 
-export function useFinanceOverview() {
-  return useQuery(overviewOptions(useFinanceScope()));
-}
+import { financeRequest } from "../api/finance.api";
+import { financeKey, overviewOptions } from "./finance.query";
+import type { WalletInput } from "../types/finance";
 
 export function useSaveWallet() {
-  const userId = useFinanceScope();
+  const scope = useFinanceScope();
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, values }: { id?: string; values: WalletInput }) =>
@@ -25,26 +16,24 @@ export function useSaveWallet() {
         method: id ? "PUT" : "POST",
         body: JSON.stringify(values),
       }),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: financeKeys.all(userId) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: financeKey(scope) }),
   });
 }
 
 export function useDeleteWallet() {
-  const userId = useFinanceScope();
+  const scope = useFinanceScope();
   const client = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
       financeRequest<void>(`/wallets/${id}`, { method: "DELETE" }),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: financeKeys.all(userId) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: financeKey(scope) }),
   });
 }
 
 export function useReorderWallets() {
-  const userId = useFinanceScope();
+  const scope = useFinanceScope();
   const client = useQueryClient();
-  const queryKey = financeKeys.overview(userId);
+  const { queryKey } = overviewOptions(scope);
   return useMutation({
     mutationFn: (ids: string[]) =>
       financeRequest<void>("/wallets/order", {
@@ -53,10 +42,10 @@ export function useReorderWallets() {
       }),
     onMutate: async (ids) => {
       await client.cancelQueries({ queryKey });
-      const previous = client.getQueryData<FinanceOverview>(queryKey);
+      const previous = client.getQueryData(queryKey);
       if (previous) {
         const order = new Map(ids.map((id, index) => [id, index]));
-        client.setQueryData<FinanceOverview>(queryKey, {
+        client.setQueryData(queryKey, {
           ...previous,
           wallets: [...previous.wallets].sort(
             (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),

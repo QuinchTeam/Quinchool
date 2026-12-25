@@ -13,7 +13,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@/shared/components/ui/toggle-group";
-import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-wallets";
+import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-finance.query";
 import { formatMoney } from "@/features/finance-tracker/utils/format";
 import type { TransactionFormValues } from "@/features/finance-tracker/schemas/transactions";
 import { FinanceField } from "../shared/finance-field";

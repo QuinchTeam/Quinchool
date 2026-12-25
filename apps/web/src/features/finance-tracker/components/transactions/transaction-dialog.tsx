@@ -12,7 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/shared/components/ui/dialog";
-import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-wallets";
+import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-finance.query";
 import type { Transaction } from "@/features/finance-tracker/types/finance";
 import { TransactionForm } from "./transaction-form";
 

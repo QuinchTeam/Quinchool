@@ -26,12 +26,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/components/ui/select";
-import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-wallets";
+import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-finance.query";
 import type {
   HistoryPeriod,
   TransactionSort,
 } from "@/features/finance-tracker/types/finance";
-import { useFinanceTrackerStore } from "@/features/finance-tracker/store/finance-tracker-store";
+import { useFinanceTrackerStore } from "@/features/finance-tracker/store/use-finance-tracker.store";
 
 const TYPES = { ALL: "All types", INCOME: "Income", EXPENSE: "Expense" };
 const PERIODS: Record<HistoryPeriod | "ALL", string> = {

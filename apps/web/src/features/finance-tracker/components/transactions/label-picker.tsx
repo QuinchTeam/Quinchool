@@ -8,7 +8,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/shared/components/ui/combobox";
-import { useFinanceLabels } from "@/features/finance-tracker/hooks/use-labels";
+import { useTransactionLabels } from "@/features/finance-tracker/hooks/use-transactions.query";
 import type { TransactionType } from "@/features/finance-tracker/types/finance";
 
 export function LabelPicker({
@@ -28,7 +28,7 @@ export function LabelPicker({
   invalid: boolean;
   describedBy?: string;
 }) {
-  const labels = useFinanceLabels(type, value);
+  const labels = useTransactionLabels(type, value);
   const names = (labels.data ?? []).map((label) => label.name);
   const custom = value.trim();
   const isNew =

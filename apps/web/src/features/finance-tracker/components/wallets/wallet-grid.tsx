@@ -3,7 +3,7 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import { toast } from "sonner";
 import { SortableList } from "@/shared/components/ui/sortable";
-import { useReorderWallets } from "@/features/finance-tracker/hooks/use-wallets";
+import { useReorderWallets } from "@/features/finance-tracker/hooks/use-wallets.mutation";
 import type { Wallet } from "@/features/finance-tracker/types/finance";
 import { WalletCard } from "./wallet-card";
 
