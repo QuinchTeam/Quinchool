@@ -4,7 +4,7 @@ import { ArrowDownIcon } from "@phosphor-icons/react/dist/ssr/ArrowDown";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { AppIcon } from "@/shared/components/ui/icon";
-import * as React from "react";
+import type * as React from "react";
 import {
   type DayButton,
   DayPicker,
@@ -194,6 +194,10 @@ function Calendar({
   );
 }
 
+function focusDay(button: HTMLButtonElement | null) {
+  button?.focus();
+}
+
 function CalendarDayButton({
   className,
   day,
@@ -203,13 +207,9 @@ function CalendarDayButton({
 }: React.ComponentProps<typeof DayButton> & { locale?: Partial<Locale> }) {
   const defaultClassNames = getDefaultClassNames();
 
-  const ref = React.useRef<HTMLButtonElement>(null);
-  React.useEffect(() => {
-    if (modifiers.focused) ref.current?.focus();
-  }, [modifiers.focused]);
-
   return (
     <Button
+      ref={modifiers.focused ? focusDay : undefined}
       variant="ghost"
       size="icon"
       data-day={day.date.toLocaleDateString(locale?.code)}
@@ -235,4 +235,4 @@ function CalendarDayButton({
   );
 }
 
-export { Calendar, CalendarDayButton };
+export { Calendar };

@@ -37,18 +37,19 @@ export function DateTimePicker({
   describedBy?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const day = value.slice(0, 10) || format(new Date(), "yyyy-MM-dd");
+  const day = value.slice(0, 10);
   const time = value.slice(11, 16) || "00:00";
-  const date = value ? parse(day, "yyyy-MM-dd", new Date()) : undefined;
+  const date = value ? parse(day, "yyyy-MM-dd", 0) : undefined;
   const hour24 = Number(time.slice(0, 2));
   const minute = Number(time.slice(3, 5));
   const period = hour24 >= 12 ? "PM" : "AM";
   const hour12 = hour24 % 12 || 12;
 
   function setTime(hour: number, nextMinute: number, nextPeriod: string) {
+    const selectedDay = day || format(new Date(), "yyyy-MM-dd");
     const nextHour = (hour % 12) + (nextPeriod === "PM" ? 12 : 0);
     onChange(
-      `${day}T${String(nextHour).padStart(2, "0")}:${String(nextMinute).padStart(2, "0")}`,
+      `${selectedDay}T${String(nextHour).padStart(2, "0")}:${String(nextMinute).padStart(2, "0")}`,
     );
   }
 
@@ -100,7 +101,7 @@ export function DateTimePicker({
           }
         >
           <AppIcon icon={ClockIcon} />
-          {format(parse(time, "HH:mm", new Date()), "h:mm a")}
+          {hour12}:{time.slice(3, 5)} {period}
         </PopoverTrigger>
         <PopoverContent
           className="w-auto flex-row gap-1 p-2"

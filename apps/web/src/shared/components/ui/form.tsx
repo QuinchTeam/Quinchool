@@ -56,7 +56,6 @@ function useFormField() {
     id,
     name: fieldContext.name,
     formItemId: `${id}-form-item`,
-    formDescriptionId: `${id}-form-item-description`,
     formMessageId: `${id}-form-item-message`,
     ...fieldState,
   };
@@ -106,30 +105,16 @@ function FormControl({
 }: {
   children: React.ReactElement<Record<string, unknown>>;
 }) {
-  const { error, formItemId, formDescriptionId, formMessageId } =
-    useFormField();
+  const { error, formItemId, formMessageId } = useFormField();
 
   return cloneElement(children, {
     "data-slot": "form-control",
     id: formItemId,
     "aria-describedby": error
-      ? `${formDescriptionId} ${formMessageId}`
-      : formDescriptionId,
+      ? formMessageId
+      : children.props["aria-describedby"],
     "aria-invalid": !!error,
   });
-}
-
-function FormDescription({ className, ...props }: React.ComponentProps<"p">) {
-  const { formDescriptionId } = useFormField();
-
-  return (
-    <p
-      data-slot="form-description"
-      id={formDescriptionId}
-      className={cn("text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  );
 }
 
 function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
@@ -152,13 +137,4 @@ function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
   );
 }
 
-export {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  useFormField,
-};
+export { Form, FormControl, FormField, FormItem, FormLabel, FormMessage };

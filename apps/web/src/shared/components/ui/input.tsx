@@ -121,7 +121,6 @@ function DateInput({ className, type = "date", ...props }: TextInputProps) {
 }
 
 export { Input };
-export { InputBase, type TextInputProps } from "./input-base";
 
 export function HiddenFileInput(
   props: Omit<React.ComponentProps<"input">, "type" | "hidden" | "value">,
