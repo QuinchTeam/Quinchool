@@ -1,4 +1,4 @@
-name: "🧪 CI"
+name: CI
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   ai:
-    name: FastAPI checks
+    name: "🤖 AI Tests"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,11 +23,19 @@ jobs:
         working-directory: apps/ai
 
   application:
-    name: ${{ matrix.check }}
+    name: ${{ matrix.label }}
     strategy:
       fail-fast: false
       matrix:
-        check: [api, web, api-worker, web-worker]
+        include:
+          - check: api
+            label: "⚙️ API Tests"
+          - check: web
+            label: "🌐 Web Checks & Tests"
+          - check: api-worker
+            label: "📦 API Worker Build"
+          - check: web-worker
+            label: "📦 Web Worker Build"
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://test:test@localhost:5432/test
@@ -89,6 +97,7 @@ jobs:
           curl -fsS -o /dev/null -D - http://127.0.0.1:8787/ | grep -i '^location: .*auth/login'
 
   release:
+    name: CD
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_DEPLOYMENTS == 'true'
     needs: [ai, application]
     uses: ./.github/workflows/deploy.yml

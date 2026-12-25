@@ -96,7 +96,7 @@ against the previous configuration reported no changes.
 
 ## Release
 
-1. Configure the Modal secret and delivery credentials. Run **Deploy** on
+1. Configure the Modal secret and delivery credentials. Run **CD** on
    main with **ai_only** selected for initial provisioning. The server
    starts with zero warm containers, one maximum container, and 3072 MiB
    requested memory. Record its origin in Terraform. Confirm unauthenticated
@@ -123,7 +123,7 @@ against the previous configuration reported no changes.
    the Worker is uploaded, then attach one hostname at a time. Wait for TLS
    and a successful response from Cloudflare before switching the next host.
    Set `enable_deployments = true` through Terraform only when ready. Run
-   **Deploy** with **ai_only** cleared. The workflow builds both bundles,
+   **CD** with **ai_only** cleared. The workflow builds both bundles,
    deploys AI, checks readiness, runs `prisma migrate deploy`, then publishes
    API followed by Web. Each origin must return a Cloudflare response before
    the workflow proceeds. Later pushes to main release only after CI passes.
