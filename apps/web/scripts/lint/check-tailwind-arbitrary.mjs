@@ -3,6 +3,7 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { checkCss } from "./check-css.mjs";
 
 const ROOT = process.cwd();
 const SCAN_DIRS = ["src"];
@@ -10,8 +11,8 @@ const SOURCE_EXT = /\.(?:[cm]?[jt]sx?|mdx?|css)$/;
 
 const IGNORED = [
   "src/shared/components/ui/", // Vendored shadcn output.
-  "scripts/check-tailwind-arbitrary.mjs", // Contains forbidden syntax used in examples.
-  "scripts/check-tailwind-arbitrary.test.mjs",
+  "scripts/lint/check-tailwind-arbitrary.mjs", // Contains forbidden syntax used in examples.
+  "scripts/tests/lint/check-tailwind-arbitrary.test.mjs",
   "node_modules/",
   ".next/",
 ];
@@ -118,6 +119,16 @@ for (const file of files) {
     continue;
   }
 
+  if (posix.endsWith(".css")) {
+    try {
+      checkCss(text, posix);
+    } catch (error) {
+      if (error.name !== "CssSyntaxError") throw error;
+      console.error(error.toString());
+      process.exitCode = 1;
+    }
+  }
+
   text.split(/\r?\n/).forEach((line, i) => {
     if (line.includes(ALLOW)) return;
     for (const match of findArbitraryValues(line)) {
@@ -148,6 +159,7 @@ if (violations.length > 0) {
   process.exit(1);
 }
 
-console.log(
-  `✓ No Tailwind arbitrary values found (${files.length} files scanned).`,
-);
+if (!process.exitCode)
+  console.log(
+    `✓ CSS and Tailwind checks passed (${files.length} files scanned).`,
+  );

@@ -197,46 +197,17 @@
   image-rendering: pixelated;
 }
 
-/* Pixel dither: a 2px checkerboard across the whole element. */
 @utility dither {
   mask-image: repeating-conic-gradient(#000 0 25%, transparent 0 50%);
   mask-size: 4px 4px;
-}
-
-/* Flip the dither checkerboard so the pattern shimmers; pair with `dither`. */
-@keyframes dither-shift {
-  to {
-    mask-position: 0 4px;
-  }
 }
 
 @utility animate-dither {
   animation: dither-shift 0.6s steps(2) infinite;
 }
 
-/* One pixel of the thinking grid; stagger cells with animation-delay. */
-@keyframes dither-cell {
-  0%,
-  100% {
-    opacity: 0.1;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 @utility animate-dither-cell {
   animation: dither-cell 1.2s steps(4) infinite;
-}
-
-/* Primary text with a brighter primary highlight sweeping across. */
-@keyframes text-shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
 }
 
 @utility text-shimmer {
@@ -329,19 +300,8 @@
   );
 }
 
-@keyframes chat-title-fade {
-  0%,
-  15% {
-    --chat-fade-start: 0%;
-  }
-  85%,
-  100% {
-    --chat-fade-start: 5%;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  /* ponytail: short titles that never slide still get the 5% start fade at the end. */
+  /* The fade also applies to short titles because CSS cannot detect text overflow here. */
   .group:is(:hover, :focus-within) .chat-title-viewport {
     animation: chat-title-fade 3s ease-in-out infinite alternate;
   }
@@ -350,6 +310,43 @@
     /* End padding = fade width, so the last word clears the mask. */
     padding-inline-end: 10cqw;
     animation: chat-title-slide 3s ease-in-out infinite alternate;
+  }
+}
+
+/* Flip the dither checkerboard so the pattern shimmers; pair with `dither`. */
+@keyframes dither-shift {
+  to {
+    mask-position: 0 4px;
+  }
+}
+
+@keyframes dither-cell {
+  0%,
+  100% {
+    opacity: 0.1;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes text-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes chat-title-fade {
+  0%,
+  15% {
+    --chat-fade-start: 0%;
+  }
+  85%,
+  100% {
+    --chat-fade-start: 5%;
   }
 }
 

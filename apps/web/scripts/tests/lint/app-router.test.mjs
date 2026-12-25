@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { appRouter } from "./app-router.mjs";
+import { appRouter } from "../../lint/rules/app-router.mjs";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

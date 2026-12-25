@@ -10,7 +10,7 @@
     "**/dist/**",
     "**/dist-test/**"
   ],
-  "jsPlugins": ["./apps/web/scripts/web-lint.mjs"],
+  "jsPlugins": ["./apps/web/scripts/lint/index.mjs"],
   "overrides": [
     {
       "files": ["apps/web/src/app/**/*.{js,jsx,ts,tsx}"],

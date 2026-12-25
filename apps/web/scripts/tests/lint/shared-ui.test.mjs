@@ -1,13 +1,15 @@
 import { fileURLToPath } from "node:url";
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
-import plugin from "./web-lint.mjs";
+import plugin from "../../lint/index.mjs";
 
 RuleTester.describe = describe;
 RuleTester.it = it;
 
 function example(code, messageId, path = "features/example.tsx") {
-  const filename = fileURLToPath(new URL("../src/" + path, import.meta.url));
+  const filename = fileURLToPath(
+    new URL("../../../src/" + path, import.meta.url),
+  );
   return messageId
     ? { filename, code, errors: [{ messageId }] }
     : { filename, code };
@@ -38,6 +40,9 @@ new RuleTester().run("quinchool/shared-ui", plugin.rules["shared-ui"], {
       "shared/components/ui/button.tsx",
     ),
     example('import type { Props } from "@base-ui/react/button"'),
+    example('import type { Icon } from "@phosphor-icons/react/lib"'),
+    example('import { type Icon } from "@phosphor-icons/react/lib"'),
+    example('import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus"'),
   ],
   invalid: [
     example("<button />", "use", "app/global-error.tsx"),
@@ -52,5 +57,13 @@ new RuleTester().run("quinchool/shared-ui", plugin.rules["shared-ui"], {
     example('import { Button as B } from "@base-ui/react/button"', "library"),
     example('export { Dialog } from "@radix-ui/react-dialog"', "library"),
     example('export * from "react-day-picker"', "library"),
+    example('import { PlusIcon } from "@phosphor-icons/react"', "icon"),
+    example('export * from "@phosphor-icons/react/dist/ssr"', "icon"),
+    example('import("@phosphor-icons/react/dist/ssr/index")', "icon"),
+    example(
+      'import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus"',
+      "icon",
+      "shared/components/ui/button.tsx",
+    ),
   ],
 });

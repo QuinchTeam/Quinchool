@@ -1,7 +1,7 @@
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const src = fileURLToPath(new URL("../src/", import.meta.url));
+const src = fileURLToPath(new URL("../../../src/", import.meta.url));
 const sharedDependencies = new Map([
   ["components", ["components", "hooks", "clients", "observability", "utils"]],
   ["providers", ["providers", "hooks", "clients", "observability", "utils"]],

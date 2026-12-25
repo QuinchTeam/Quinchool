@@ -4,7 +4,7 @@ import staged from "./.oxlintrc.staged.json";
 
 export default defineConfig({
   lint: {
-    jsPlugins: ["./apps/web/scripts/web-lint.mjs"],
+    jsPlugins: ["./apps/web/scripts/lint/index.mjs"],
     ignorePatterns: [
       "**/.next/**",
       "**/next-env.d.ts",
@@ -33,7 +33,7 @@ export default defineConfig({
     "*.{css,scss,html,json,jsonc,yaml,yml,md,mdx}":
       "node node_modules/vite-plus/bin/vp fmt",
     "apps/web/**/*.{css,js,jsx,mjs,cjs,ts,tsx,mts,cts,mdx}":
-      "node apps/web/scripts/check-tailwind-arbitrary.mjs",
+      "node apps/web/scripts/lint/check-tailwind-arbitrary.mjs",
     "*.py": [
       "node scripts/lint/ruff.mjs check --fix",
       "node scripts/lint/ruff.mjs format",

@@ -1,7 +1,7 @@
 import { sep, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const src = fileURLToPath(new URL("../src/", import.meta.url));
+const src = fileURLToPath(new URL("../../../src/", import.meta.url));
 
 function typeOnly(node) {
   switch (node.type) {
@@ -29,6 +29,7 @@ export const moduleConstraints = {
       types:
         "Use only type declarations, import type and export type in types/.",
       server: "Add import 'server-only' to the server implementation.",
+      action: "Keep mutations in apps/api. Call them from a feature hook.",
       client: "Client modules cannot import server implementations.",
       pure: "Pass the clock, randomness or external data in as an argument.",
     },
@@ -64,6 +65,10 @@ export const moduleConstraints = {
         );
         if (server && !marker) context.report({ node, messageId: "server" });
         client = node.body.some((s) => s.directive === "use client");
+      },
+      ExpressionStatement(node) {
+        if (node.directive === "use server")
+          context.report({ node, messageId: "action" });
       },
       ImportDeclaration: checkClientImport,
       ImportExpression: checkClientImport,

@@ -5,7 +5,7 @@ import staged from "../../.oxlintrc.staged.json";
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   lint: {
-    jsPlugins: ["./scripts/web-lint.mjs"],
+    jsPlugins: ["./scripts/lint/index.mjs"],
     ignorePatterns: [".next/**", "next-env.d.ts"],
     plugins: ["react", "nextjs", "typescript"],
     // Reuse staged rules with globs relative to the Web workspace.

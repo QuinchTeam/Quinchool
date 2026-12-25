@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ui = fileURLToPath(
-  new URL("../src/shared/components/ui/", import.meta.url),
+  new URL("../../../src/shared/components/ui/", import.meta.url),
 );
 const controls = new Set([
   "button",
@@ -36,15 +36,29 @@ export const sharedUi = {
     messages: {
       use: "Use a shared control from @/shared/components/ui instead of <{{name}}>.",
       library: "Keep UI library {{source}} inside src/shared/components/ui.",
+      icon: "Import each icon from @phosphor-icons/react/dist/ssr/<IconName>.",
     },
   },
   create(context) {
-    if (resolve(context.filename).startsWith(ui)) return {};
+    const inUi = resolve(context.filename).startsWith(ui);
 
     function checkLibrary(node) {
       const source = node.source?.value;
       if (!source || node.importKind === "type" || node.exportKind === "type")
         return;
+      if (/^@phosphor-icons\/react(?:\/|$)/.test(source)) {
+        if (
+          node.specifiers?.length &&
+          node.specifiers.every(
+            (spec) => spec.importKind === "type" || spec.exportKind === "type",
+          )
+        )
+          return;
+        if (!/^@phosphor-icons\/react\/dist\/ssr\/[A-Z]\w*$/.test(source))
+          context.report({ node, messageId: "icon" });
+        return;
+      }
+      if (inUi) return;
       if (source === "sonner") {
         if (node.specifiers?.every((spec) => spec.imported?.name === "toast"))
           return;
@@ -54,11 +68,12 @@ export const sharedUi = {
 
     return {
       ImportDeclaration: checkLibrary,
+      ImportExpression: checkLibrary,
       ExportNamedDeclaration: checkLibrary,
       ExportAllDeclaration: checkLibrary,
       JSXOpeningElement(node) {
         const name = node.name.name;
-        if (controls.has(name))
+        if (!inUi && controls.has(name))
           context.report({ node, messageId: "use", data: { name } });
       },
     };

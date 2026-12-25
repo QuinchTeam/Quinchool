@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const CHECKER = resolve(
   dirname(fileURLToPath(import.meta.url)),
-  "check-tailwind-arbitrary.mjs",
+  "../../lint/check-tailwind-arbitrary.mjs",
 );
 
 function withFixture(files, run) {
@@ -64,6 +64,15 @@ test("scans stylesheet and module-script source", () => {
       assert.match(result.stderr, /mt-\[7px\]/);
     },
   );
+});
+
+test("checks staged global styles from the repository root", () => {
+  const path = "apps/web/src/app/globals.css";
+  withFixture({ [path]: ":root {}" }, (root) => {
+    const result = check(root, [path]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Missing @theme inline/);
+  });
 });
 
 test("allows arbitrary variants", () => {
