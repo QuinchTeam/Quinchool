@@ -6,6 +6,24 @@ GitHub Actions releases `main` after CI passes. To pause automatic releases,
 apply Terraform with `enable_deployments = false`. The old Cloud Run services
 remain available for rollback. There is no staging environment.
 
+## CI runners
+
+With `USE_BLACKSMITH=true`, each CI run first tries a small Blacksmith job.
+If it returns a runner label, all five checks use Blacksmith. If the probe
+fails, is blocked by the spending limit, or returns no label, the checks use
+GitHub-hosted Ubuntu runners. Each new workflow run tries Blacksmith again.
+Production deployment stays on GitHub and requires all five checks to pass.
+
+Install the [GitHub app](https://app.blacksmith.sh) for QuinchTeam/Quinchool.
+Set the [GitHub Actions spend limit](https://app.blacksmith.sh/settings/spend-limits)
+to $0 and choose **Block new work** before enabling the repository variable.
+
+The probe timeout covers execution, not queue time. If a probe stays queued
+or the allowance runs out after a successful probe, set `USE_BLACKSMITH=false`
+and rerun the entire workflow. Failed tests never trigger a runner switch.
+
+## Production services
+
 | Component         | Delivery                                                                                                                         | Runtime                                                                         |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Web               | [vinext and the Cloudflare Vite plugin](https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/)             | Worker at `quinchool.quinchy.dev`                                               |
