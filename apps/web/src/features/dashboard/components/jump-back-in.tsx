@@ -3,9 +3,9 @@ import { IdentificationCardIcon } from "@phosphor-icons/react/dist/ssr/Identific
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
 import Link from "next/link";
 
-import { Card, CardContent, CardTitle } from "@/components/ui/card";
-import { EmptyMedia } from "@/components/ui/empty";
-import { AppIcon, type AppIconProps } from "@/components/ui/icon";
+import { Card, CardContent, CardTitle } from "@/shared/components/ui/card";
+import { EmptyMedia } from "@/shared/components/ui/empty";
+import { AppIcon, type AppIconProps } from "@/shared/components/ui/icon";
 
 export function JumpBackIn() {
   return (

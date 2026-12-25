@@ -63,7 +63,7 @@ Cursor-paginated lists carry the next cursor instead:
 
 ## In `apps/web`
 
-- Read responses with `readApiData` or `readApiEnvelope` from `src/lib/api.ts`. A failed request throws `ApiError`, which has `status`, `code`, and `details`.
+- Read responses with `readApiData` or `readApiEnvelope` from `src/shared/clients/http.ts`. A failed request throws `ApiError`, which has `status`, `code`, and `details`.
 
 ## Error
 

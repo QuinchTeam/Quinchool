@@ -1,8 +1,8 @@
 "use client";
 
 import { useCareerProfile } from "@/features/career-profile";
-import { DEFAULT_TEXT_GENERATION_MODEL_ID } from "@/lib/ai/text-generation/models";
-import { applyTailoredResume } from "../lib/resume";
+import { DEFAULT_TEXT_GENERATION_MODEL_ID } from "@/features/text-generation";
+import { applyTailoredResume } from "../tailoring/resume";
 import { useResumeBuilder } from "./use-resume-builder";
 
 export function useJobResume() {
@@ -18,7 +18,7 @@ export function useJobResume() {
       jobId,
       modelId: DEFAULT_TEXT_GENERATION_MODEL_ID,
     });
-    const { downloadResumePdf } = await import("../lib/resume-pdf");
+    const { downloadResumePdf } = await import("../pdf/render");
     await downloadResumePdf(applyTailoredResume(careerProfile, tailored));
   }
 

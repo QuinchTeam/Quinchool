@@ -1,15 +1,17 @@
 "use client";
 
-import { Textarea } from "@/components/ui/textarea";
+import { Textarea } from "@/shared/components/ui/textarea";
 import { MagicWandIcon } from "@phosphor-icons/react/dist/ssr/MagicWand";
 import { type Node, type NodeProps, useReactFlow } from "@xyflow/react";
 
-import { TextModelSelector } from "@/components/shared/text-model-selector";
-import { Button } from "@/components/ui/button";
+import {
+  TextModelSelector,
+  type TextGenerationModelId,
+} from "@/features/text-generation";
+import { Button } from "@/shared/components/ui/button";
 import { usePromptEnhancer } from "@/features/node-based-builder/hooks/use-prompt-enhancer";
-import type { TextGenerationModelId } from "@/lib/ai/text-generation/types";
 
-import { NodeShell } from "./index";
+import { NodeShell } from "./node-shell";
 
 export type EnhancerNodeData = {
   enhancedPrompt: string;

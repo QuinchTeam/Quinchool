@@ -15,13 +15,15 @@ function example(code, messageId, path = "features/example.tsx") {
 
 new RuleTester().run("quinchool/shared-ui", plugin.rules["shared-ui"], {
   valid: [
-    example("<input />", null, "components/ui/input.tsx"),
-    example('import { Button } from "@/components/ui/button"; <Button />'),
+    example("<input />", null, "shared/components/ui/input.tsx"),
     example(
-      'import { Input as Field } from "@/components/ui/input"; <Field />',
+      'import { Button } from "@/shared/components/ui/button"; <Button />',
     ),
     example(
-      'import { ColorInput } from "@/components/ui/input"; <ColorInput />',
+      'import { Input as Field } from "@/shared/components/ui/input"; <Field />',
+    ),
+    example(
+      'import { ColorInput } from "@/shared/components/ui/input"; <ColorInput />',
     ),
     example('import { toast } from "sonner"; toast.success("Saved")'),
     example('import Link from "next/link"; <Link href="/" />'),
@@ -33,15 +35,15 @@ new RuleTester().run("quinchool/shared-ui", plugin.rules["shared-ui"], {
     example(
       'import { Button } from "@base-ui/react/button"',
       null,
-      "components/ui/button.tsx",
+      "shared/components/ui/button.tsx",
     ),
     example('import type { Props } from "@base-ui/react/button"'),
   ],
   invalid: [
     example("<button />", "use", "app/global-error.tsx"),
-    example("<input />", "use", "components/shared/search.tsx"),
+    example("<input />", "use", "shared/components/search.tsx"),
     example('<input type="range" />', "use"),
-    example("<textarea />", "use", "hooks/editor.tsx"),
+    example("<textarea />", "use", "shared/hooks/editor.tsx"),
     example("<select />", "use"),
     example("<label />", "use"),
     example("<table />", "use"),

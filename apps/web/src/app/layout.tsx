@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "@fontsource/geist-pixel/latin-400.css";
 import "./globals.css";
-import { TanstackQueryProvider } from "@/components/providers/tanstack-query-provider";
-import { ThemeProvider } from "@/components/shared/theme-provider";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { TanstackQueryProvider } from "@/shared/providers/tanstack-query-provider";
+import { ThemeProvider } from "@/shared/providers/theme-provider";
+import { Toaster } from "@/shared/components/ui/sonner";
+import { TooltipProvider } from "@/shared/components/ui/tooltip";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

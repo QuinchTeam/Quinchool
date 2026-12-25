@@ -1,14 +1,14 @@
 "use client";
 
 import { IdentificationCardIcon } from "@phosphor-icons/react/dist/ssr/IdentificationCard";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import Image from "next/image";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/shared/components/ui/badge";
 import { resolveToolAction } from "@/features/chatbot/components/tools/registry";
 import type { ChatbotActions } from "@/features/chatbot/hooks/use-chatbot";
-import type { DisplayMessage } from "@/features/chatbot/lib/types";
-import { getBackupModelName } from "@/lib/ai/text-generation/models";
+import type { DisplayMessage } from "@/features/chatbot/types/chat";
+import { getBackupModelName } from "@/features/text-generation";
 
 const markdownComponents: Components = {
   a: ({ node: _node, ...props }) => (

@@ -2,8 +2,8 @@
 
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import type { JobSourceIssue } from "@/features/jobs-scraper/lib/types";
+import { Button } from "@/shared/components/ui/button";
+import type { JobSourceIssue } from "@/features/jobs-scraper/types/jobs";
 
 const DISMISSED_SCAN_KEY = "jobs-scraper:dismissed-source-issues";
 

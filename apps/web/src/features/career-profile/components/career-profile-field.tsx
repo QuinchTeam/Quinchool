@@ -2,14 +2,14 @@
 
 import { type ComponentProps, useId } from "react";
 import { type FieldPathByValue, useController } from "react-hook-form";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { StringListInput } from "@/components/shared/string-list-input";
+import { Checkbox } from "@/shared/components/ui/checkbox";
+import { Input } from "@/shared/components/ui/input";
+import { Label } from "@/shared/components/ui/label";
+import { Textarea } from "@/shared/components/ui/textarea";
+import { StringListInput } from "@/shared/components/forms/string-list-input";
 import { useAvailableSkills } from "@/features/career-profile/hooks/use-available-skills";
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
-import { normalizePastedText } from "@/features/career-profile/lib/normalize-pasted-text";
+import type { CareerProfileValues } from "@/features/career-profile/schemas/career-profile";
+import { normalizePastedText } from "@/features/career-profile/utils/normalize-pasted-text.pure";
 
 type Values = CareerProfileValues;
 

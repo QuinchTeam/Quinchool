@@ -4,9 +4,9 @@ import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/ssr/ListChecks";
 import Link from "next/link";
 
-import { AppHeader } from "@/components/shared/app-header";
-import { Button } from "@/components/ui/button";
-import { AppIcon } from "@/components/ui/icon";
+import { AppHeader } from "@/shared/components/layout/app-header";
+import { Button } from "@/shared/components/ui/button";
+import { AppIcon } from "@/shared/components/ui/icon";
 import { ReviewFilters, ReviewJobList } from "@/features/jobs-scraper";
 
 export const metadata: Metadata = { title: "Jobs Scraper Review - Quinchool" };

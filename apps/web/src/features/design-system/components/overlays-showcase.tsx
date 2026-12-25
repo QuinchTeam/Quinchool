@@ -4,9 +4,9 @@ import { CreditCardIcon } from "@phosphor-icons/react/dist/ssr/CreditCard";
 import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
 import { SignOutIcon } from "@phosphor-icons/react/dist/ssr/SignOut";
 import { UserIcon } from "@phosphor-icons/react/dist/ssr/User";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
+} from "@/shared/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,15 +25,15 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from "@/shared/components/ui/dropdown-menu";
+import { Input } from "@/shared/components/ui/input";
+import { Label } from "@/shared/components/ui/label";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
-import { Separator } from "@/components/ui/separator";
+} from "@/shared/components/ui/popover";
+import { Separator } from "@/shared/components/ui/separator";
 import {
   Sheet,
   SheetClose,
@@ -44,12 +44,12 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@/components/ui/sheet";
+} from "@/shared/components/ui/sheet";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@/shared/components/ui/tooltip";
 import { ShowcaseSection } from "@/features/design-system/components/showcase-section";
 
 export function OverlaysShowcase() {

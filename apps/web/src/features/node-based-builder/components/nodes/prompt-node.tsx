@@ -1,10 +1,10 @@
 "use client";
 
-import { Textarea } from "@/components/ui/textarea";
+import { Textarea } from "@/shared/components/ui/textarea";
 import { ParagraphIcon } from "@phosphor-icons/react/dist/ssr/Paragraph";
 import { type Node, type NodeProps, useReactFlow } from "@xyflow/react";
 
-import { NodeShell } from "./index";
+import { NodeShell } from "./node-shell";
 
 export type PromptNodeData = {
   executionError?: string;

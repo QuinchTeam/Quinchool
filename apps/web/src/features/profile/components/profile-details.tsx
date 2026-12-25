@@ -8,14 +8,14 @@ import { SignOutIcon } from "@phosphor-icons/react/dist/ssr/SignOut";
 import {
   DitherCanvas,
   type DitherSceneFn,
-} from "@/components/shared/dither-canvas";
-import { AppIcon } from "@/components/ui/icon";
-import { ModeToggle } from "@/components/shared/mode-toggle";
-import { SentryFeedbackButton } from "@/components/shared/sentry-feedback-button";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { signOut, useSession } from "@/lib/auth-client";
+} from "@/shared/components/graphics/dither-canvas";
+import { AppIcon } from "@/shared/components/ui/icon";
+import { ModeToggle } from "@/shared/components/layout/mode-toggle";
+import { SentryFeedbackButton } from "@/features/profile/components/sentry-feedback-button";
+import { Badge } from "@/shared/components/ui/badge";
+import { Button } from "@/shared/components/ui/button";
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import { signOut, useSession } from "@/shared/clients/auth";
 import { AvatarUploader } from "@/features/profile/components/avatar-uploader";
 import { NameEditor } from "@/features/profile/components/name-editor";
 import { CyberpunkAlley } from "@/features/profile/components/cyberpunk-alley";

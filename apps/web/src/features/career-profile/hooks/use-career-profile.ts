@@ -1,9 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
-import { apiUrl, readApiData, withCredentials } from "@/lib/api";
-import { apiFetch, observeOperation } from "@/lib/observability/operation";
+import type { CareerProfileValues } from "@/features/career-profile/schemas/career-profile";
+import { apiUrl, readApiData, withCredentials } from "@/shared/clients/http";
+import { apiFetch, observeOperation } from "@/shared/observability/operation";
 
 const CAREER_PROFILE_KEY = ["career-profile"] as const;
 

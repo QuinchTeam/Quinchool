@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import { useApproveRunner } from "@/features/jobs-scraper/hooks/use-runners";
-import { useSession } from "@/lib/auth-client";
+import { useSession } from "@/shared/clients/auth";
 
 const stateKey = "quinchool:runner-connect";
 const local = "http://127.0.0.1:43821";

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test, vi } from "vite-plus/test";
 
 import { ChatConversation } from "@/features/chatbot/components/chat-conversation";
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@/shared/clients/http";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({}),

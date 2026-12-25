@@ -1,6 +1,6 @@
 import { FlowArrowIcon } from "@phosphor-icons/react/dist/ssr/FlowArrow";
 import { SparkleIcon } from "@phosphor-icons/react/dist/ssr/Sparkle";
-import { AppIcon, type AppIconProps } from "@/components/ui/icon";
+import { AppIcon, type AppIconProps } from "@/shared/components/ui/icon";
 import Link from "next/link";
 
 import {
@@ -8,7 +8,7 @@ import {
   CardContent,
   CardDescription,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/shared/components/ui/card";
 
 const tools: {
   description: string;

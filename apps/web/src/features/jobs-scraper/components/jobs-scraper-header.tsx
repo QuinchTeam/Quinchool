@@ -7,9 +7,9 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGl
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/ssr/SlidersHorizontal";
 import Link from "next/link";
 
-import { AppHeader } from "@/components/shared/app-header";
-import { Button } from "@/components/ui/button";
-import { AppIcon } from "@/components/ui/icon";
+import { AppHeader } from "@/shared/components/layout/app-header";
+import { Button } from "@/shared/components/ui/button";
+import { AppIcon } from "@/shared/components/ui/icon";
 import {
   useJobsScraper,
   useScanStatus,

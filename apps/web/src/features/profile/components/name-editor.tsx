@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import {
   Form,
   FormControl,
@@ -12,10 +12,10 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { updateUser } from "@/lib/auth-client";
-import { type ProfileNameValues, profileNameSchema } from "@/lib/profile-name";
+} from "@/shared/components/ui/form";
+import { Input } from "@/shared/components/ui/input";
+import { updateUser } from "@/shared/clients/auth";
+import { type ProfileNameValues, profileNameSchema } from "@/features/auth";
 
 // better-auth provides update-user; no custom API route is needed.
 export function NameEditor({

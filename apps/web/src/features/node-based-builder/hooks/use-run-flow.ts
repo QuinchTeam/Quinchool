@@ -7,8 +7,8 @@ import type { PromptNodeData } from "@/features/node-based-builder/components/no
 import type { TextGeneratorNodeData } from "@/features/node-based-builder/components/nodes/text-generator-node";
 import { usePromptEnhancer } from "@/features/node-based-builder/hooks/use-prompt-enhancer";
 import { useFlowStore } from "@/features/node-based-builder/store/flow-store";
-import { useTextGeneration } from "@/hooks/use-text-generation";
-import { observeOperation } from "@/lib/observability/operation";
+import { useTextGeneration } from "@/features/text-generation";
+import { observeOperation } from "@/shared/observability/operation";
 
 // Runs every start node, then walks edges depth-first, piping each node's output into its targets.
 export function useRunFlow() {

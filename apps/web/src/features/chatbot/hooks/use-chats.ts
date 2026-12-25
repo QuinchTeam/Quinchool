@@ -2,7 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { deleteChat, listChats, renameChat } from "@/features/chatbot/lib/api";
+import {
+  deleteChat,
+  listChats,
+  renameChat,
+} from "@/features/chatbot/api/chats";
 
 export const CHATS_KEY = ["chats"] as const;
 

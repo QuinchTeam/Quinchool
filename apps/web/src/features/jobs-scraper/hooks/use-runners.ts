@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiUrl, readApiData, withCredentials } from "@/lib/api";
-import { apiFetch } from "@/lib/observability/operation";
+import { apiUrl, readApiData, withCredentials } from "@/shared/clients/http";
+import { apiFetch } from "@/shared/observability/operation";
 
 interface Device {
   id: string;

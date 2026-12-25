@@ -1,13 +1,13 @@
 "use client";
 
-import { AppHeader } from "@/components/shared/app-header";
+import { AppHeader } from "@/shared/components/layout/app-header";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import { useTransactions } from "@/features/finance-tracker/hooks/use-transactions";
 import { useFinanceTrackerStore } from "@/features/finance-tracker/store/finance-tracker-store";
-import { ErrorState } from "@/components/shared/error-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
 import { HistoryFilters } from "./transactions/history-filters";
 import { HistoryPagination } from "./transactions/history-pagination";
 import { TransactionDialog } from "./transactions/transaction-dialog";

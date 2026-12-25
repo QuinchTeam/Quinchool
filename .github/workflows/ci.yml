@@ -51,7 +51,6 @@ jobs:
       - name: Web checks
         if: matrix.check == 'web'
         run: |
-          pnpm --filter @quinchool/web exec next typegen
           pnpm check
           pnpm --filter @quinchool/web test
       - name: Bundle API Worker with Nest metadata

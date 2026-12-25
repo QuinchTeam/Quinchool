@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 import { JobCardSkeleton } from "@/features/jobs-scraper/components/shared/job-card-skeleton";
 
 export function LoadingResults() {

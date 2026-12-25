@@ -4,13 +4,13 @@ import { type FormEvent, useState } from "react";
 
 import { ToolFormFields } from "@/features/chatbot/components/tools/tool-form-fields";
 import type { ToolActionProps } from "@/features/chatbot/components/tools/types";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
-} from "@/components/ui/card";
+} from "@/shared/components/ui/card";
 
 export function ToolActionForm({
   action,

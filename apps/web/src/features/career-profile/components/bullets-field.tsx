@@ -2,18 +2,18 @@
 
 import { PlusCircleIcon } from "@phosphor-icons/react/dist/ssr/PlusCircle";
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import { useFieldArray, useFormContext } from "react-hook-form";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/shared/components/ui/button";
+import { Label } from "@/shared/components/ui/label";
 import {
   DragHandle,
   SortableList,
   useSortableItem,
-} from "@/components/ui/sortable";
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
+} from "@/shared/components/ui/sortable";
+import type { CareerProfileValues } from "@/features/career-profile/schemas/career-profile";
 import { ImportBulletsDialog } from "@/features/career-profile/components/import-bullets-dialog";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn";
 import { CareerProfileField } from "@/features/career-profile/components/career-profile-field";
 
 type Values = CareerProfileValues;

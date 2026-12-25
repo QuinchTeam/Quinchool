@@ -63,9 +63,9 @@ zero bill. Keep free plans enabled and check account dashboards for actual usage
    [provider order and backup](../../apps/ai/app/lib/llm/models.py) and any
    [Workers AI rates](../../apps/ai/app/lib/llm/quota.py). Keep provider-specific
    HTTP and response logic in [providers.py](../../apps/ai/app/lib/llm/providers.py).
-2. Update [Web IDs](../../apps/web/src/lib/ai/text-generation/types.ts),
-   [model picker data](../../apps/web/src/lib/ai/text-generation/models.ts)
-   and [icons](../../apps/web/src/components/shared/model-icon.tsx).
+2. Update [Web IDs](../../apps/web/src/features/text-generation/models/ids.ts),
+   [model picker data](../../apps/web/src/features/text-generation/models/catalog.ts)
+   and [icons](../../apps/web/src/features/text-generation/components/model-icon.tsx).
 3. Confirm the model is usable on the intended account and review its quota
    before enabling it. Keep keys in [AI settings](../../apps/ai/README.md).
 

@@ -1,15 +1,17 @@
 "use client";
 
-import { Textarea } from "@/components/ui/textarea";
+import { Textarea } from "@/shared/components/ui/textarea";
 import { BrainIcon } from "@phosphor-icons/react/dist/ssr/Brain";
 import { type Node, type NodeProps, useReactFlow } from "@xyflow/react";
 
-import { TextModelSelector } from "@/components/shared/text-model-selector";
-import { Button } from "@/components/ui/button";
-import { useTextGeneration } from "@/hooks/use-text-generation";
-import type { TextGenerationModelId } from "@/lib/ai/text-generation/types";
+import {
+  TextModelSelector,
+  useTextGeneration,
+  type TextGenerationModelId,
+} from "@/features/text-generation";
+import { Button } from "@/shared/components/ui/button";
 
-import { NodeShell } from "./index";
+import { NodeShell } from "./node-shell";
 
 export type TextGeneratorNodeData = {
   executionError?: string;

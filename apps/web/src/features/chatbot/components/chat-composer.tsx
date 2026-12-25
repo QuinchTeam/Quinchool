@@ -1,16 +1,16 @@
 "use client";
 
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/ssr/PaperPlaneTilt";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import type { FormEvent, KeyboardEvent } from "react";
 
-import { TextModelSelector } from "@/components/shared/text-model-selector";
+import { TextModelSelector } from "@/features/text-generation";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-} from "@/components/ui/input-group";
+} from "@/shared/components/ui/input-group";
 import { useChatbotStore } from "@/features/chatbot/store/chatbot-store";
 
 export function ChatComposer({

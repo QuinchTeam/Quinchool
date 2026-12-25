@@ -3,34 +3,34 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
 import { useEffect, useId, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import {
   Card,
   CardAction,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { AppIcon } from "@/components/ui/icon";
+} from "@/shared/components/ui/card";
+import { Checkbox } from "@/shared/components/ui/checkbox";
+import { AppIcon } from "@/shared/components/ui/icon";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from "@/components/ui/input-group";
-import { Label } from "@/components/ui/label";
+} from "@/shared/components/ui/input-group";
+import { Label } from "@/shared/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/shared/components/ui/select";
 import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-wallets";
 import type {
   HistoryPeriod,
   TransactionSort,
-} from "@/features/finance-tracker/lib/types";
+} from "@/features/finance-tracker/types/finance";
 import { useFinanceTrackerStore } from "@/features/finance-tracker/store/finance-tracker-store";
 
 const TYPES = { ALL: "All types", INCOME: "Income", EXPENSE: "Expense" };

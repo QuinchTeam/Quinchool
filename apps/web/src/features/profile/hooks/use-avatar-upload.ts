@@ -2,8 +2,8 @@
 
 import { useMutation } from "@tanstack/react-query";
 
-import { apiUrl, readApiData, withCredentials } from "@/lib/api";
-import { apiFetch, observeOperation } from "@/lib/observability/operation";
+import { apiUrl, readApiData, withCredentials } from "@/shared/clients/http";
+import { apiFetch, observeOperation } from "@/shared/observability/operation";
 
 // Mirrors the API's limits so a bad file fails instantly instead of after the upload.
 export const AVATAR_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";

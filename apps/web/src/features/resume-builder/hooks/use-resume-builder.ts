@@ -5,10 +5,10 @@ import type { CareerProfileValues } from "@/features/career-profile";
 import {
   applyTailoredResume,
   type TailoredResume,
-} from "@/features/resume-builder/lib/resume";
-import type { TextGenerationModelId } from "@/lib/ai/text-generation/types";
-import { apiUrl, readApiData, withCredentials } from "@/lib/api";
-import { apiFetch, observeOperation } from "@/lib/observability/operation";
+} from "@/features/resume-builder/tailoring/resume";
+import type { TextGenerationModelId } from "@/features/text-generation";
+import { apiUrl, readApiData, withCredentials } from "@/shared/clients/http";
+import { apiFetch, observeOperation } from "@/shared/observability/operation";
 
 export interface BuildResumeInput {
   jobId?: string;
@@ -61,7 +61,7 @@ export function useResumeBuilder(careerProfile?: CareerProfileValues | null) {
           if (!careerProfile) return tailored;
 
           const { renderResumePdf } =
-            await import("@/features/resume-builder/lib/resume-pdf");
+            await import("@/features/resume-builder/pdf/render");
           const { fillRatio, pageCount } = await renderResumePdf(
             applyTailoredResume(careerProfile, tailored),
           );

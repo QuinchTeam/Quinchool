@@ -1,15 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Card } from "@/components/ui/card";
-import { FormErrors } from "@/components/shared/form-errors";
+import { Card } from "@/shared/components/ui/card";
+import { FormErrors } from "@/shared/components/feedback/form-errors";
 import { InfoIcon } from "@phosphor-icons/react/dist/ssr/Info";
-import { ErrorState } from "@/components/shared/error-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
 import { FloppyDiskIcon } from "@phosphor-icons/react/dist/ssr/FloppyDisk";
-import { AppIcon } from "@/components/ui/icon";
-import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
-import { Skeleton } from "@/components/ui/skeleton";
+import { AppIcon } from "@/shared/components/ui/icon";
+import { Button } from "@/shared/components/ui/button";
+import { Form } from "@/shared/components/ui/form";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 import { EducationEditor } from "@/features/career-profile/components/education-editor";
 import { EntryList } from "@/features/career-profile/components/entry-list";
 import { ExperienceEditor } from "@/features/career-profile/components/experience-editor";
@@ -22,11 +22,11 @@ import {
   emptyExperience,
   emptyProject,
   emptySkillGroup,
-} from "@/features/career-profile/lib/empty-career-profile";
+} from "@/features/career-profile/schemas/defaults";
 import {
   validationFieldLabel,
   validationMessages,
-} from "@/features/career-profile/lib/validation-errors";
+} from "@/features/career-profile/utils/validation-errors";
 
 const FormDevTool =
   process.env.NODE_ENV === "development"

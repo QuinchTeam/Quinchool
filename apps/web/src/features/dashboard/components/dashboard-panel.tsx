@@ -2,11 +2,11 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { Empty, EmptyContent, EmptyHeader } from "@/components/ui/empty";
-import { AppIcon } from "@/components/ui/icon";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/shared/components/ui/button";
+import { Card, CardContent, CardFooter } from "@/shared/components/ui/card";
+import { Empty, EmptyContent, EmptyHeader } from "@/shared/components/ui/empty";
+import { AppIcon } from "@/shared/components/ui/icon";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 
 export function DashboardPanel({
   children,

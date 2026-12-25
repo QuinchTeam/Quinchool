@@ -2,7 +2,7 @@ import { MapPinIcon } from "@phosphor-icons/react/dist/ssr/MapPin";
 
 import { CheckboxGroupField } from "@/features/jobs-scraper/components/settings/checkbox-group-field";
 import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
-import { JOB_WORK_MODES } from "@/features/jobs-scraper/lib/constants";
+import { JOB_WORK_MODES } from "@/features/jobs-scraper/constants/jobs";
 
 export function LocationsSection() {
   return (

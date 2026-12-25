@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import type { TransactionFilters } from "@/features/finance-tracker/lib/types";
+import type { TransactionFilters } from "@/features/finance-tracker/types/finance";
 
 interface FinanceTrackerState {
   filters: TransactionFilters;

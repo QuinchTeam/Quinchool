@@ -4,14 +4,14 @@ import type { RefObject } from "react";
 
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ArrowClockwise";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import {
   ChatAvatar,
   ChatMessage,
 } from "@/features/chatbot/components/chat-message";
 import { ChatThinking } from "@/features/chatbot/components/chat-thinking";
 import type { ChatbotActions } from "@/features/chatbot/hooks/use-chatbot";
-import type { DisplayMessage } from "@/features/chatbot/lib/types";
+import type { DisplayMessage } from "@/features/chatbot/types/chat";
 
 export function ChatMessages({
   action,

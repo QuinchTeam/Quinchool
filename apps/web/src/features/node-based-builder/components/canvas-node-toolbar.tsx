@@ -1,11 +1,11 @@
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/ssr/SquaresFour";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import {
   NODE_CARDS,
   NODE_DRAG_MIME,
   type NodeCardType,
 } from "@/features/node-based-builder/components/nodes";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 
 export function CanvasNodeToolbar({
   onSpawn,

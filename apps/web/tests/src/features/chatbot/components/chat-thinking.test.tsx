@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vite-plus/test";
 
 import { ChatThinking } from "@/features/chatbot/components/chat-thinking";
-import { THINKING_WORDS } from "@/features/chatbot/lib/thinking-words";
+import { THINKING_WORDS } from "@/features/chatbot/constants/thinking-words";
 
 test("offers more than 100 distinct thinking words", () => {
   assert.ok(THINKING_WORDS.length > 100);

@@ -97,7 +97,7 @@ test("allows an explicitly suppressed line", () => {
 test("skips vendored shadcn primitives", () => {
   withFixture(
     {
-      "src/components/ui/button.tsx": 'const classes = "w-[240px]";',
+      "src/shared/components/ui/button.tsx": 'const classes = "w-[240px]";',
       "src/page.tsx": 'const classes = "w-60";',
     },
     (root) => {

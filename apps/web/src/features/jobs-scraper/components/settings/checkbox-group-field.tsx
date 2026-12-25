@@ -5,9 +5,9 @@ import { useFormContext } from "react-hook-form";
 import {
   CheckboxGroup,
   CheckboxGroupItem,
-} from "@/components/ui/checkbox-group";
-import { FormField, FormItem, FormMessage } from "@/components/ui/form";
-import type { JobScraperConfig } from "@/features/jobs-scraper/validations/job-scraper-config";
+} from "@/shared/components/ui/checkbox-group";
+import { FormField, FormItem, FormMessage } from "@/shared/components/ui/form";
+import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
 
 export function CheckboxGroupField({
   label,

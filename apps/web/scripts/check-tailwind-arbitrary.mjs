@@ -9,7 +9,7 @@ const SCAN_DIRS = ["src"];
 const SOURCE_EXT = /\.(?:[cm]?[jt]sx?|mdx?|css)$/;
 
 const IGNORED = [
-  "src/components/ui/", // Vendored shadcn output.
+  "src/shared/components/ui/", // Vendored shadcn output.
   "scripts/check-tailwind-arbitrary.mjs", // Contains forbidden syntax used in examples.
   "scripts/check-tailwind-arbitrary.test.mjs",
   "node_modules/",

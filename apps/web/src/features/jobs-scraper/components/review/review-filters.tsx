@@ -1,12 +1,12 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
 import {
   REVIEW_FILTERS,
   useReviewFilter,
 } from "@/features/jobs-scraper/hooks/use-review-filter";
-import { JOB_CLASSIFICATION_LABELS } from "@/features/jobs-scraper/lib/constants";
+import { JOB_CLASSIFICATION_LABELS } from "@/features/jobs-scraper/constants/jobs";
 
 export function ReviewFilters() {
   const { state } = useJobsScraper();

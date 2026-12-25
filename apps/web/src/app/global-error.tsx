@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import {
   captureOperationError,
   pageDomain,
-} from "@/lib/observability/operation";
+} from "@/shared/observability/operation";
 
 export default function GlobalError({
   error,

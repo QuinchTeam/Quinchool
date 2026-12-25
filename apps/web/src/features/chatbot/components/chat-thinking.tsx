@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-import { DitherLoader } from "@/components/ui/dither-loader";
+import { DitherLoader } from "@/shared/components/ui/dither-loader";
 import { ChatAvatar } from "@/features/chatbot/components/chat-message";
-import { THINKING_WORDS } from "@/features/chatbot/lib/thinking-words";
+import { THINKING_WORDS } from "@/features/chatbot/constants/thinking-words";
 
 export function ChatThinking() {
   const [wordIndex, setWordIndex] = useState(0);

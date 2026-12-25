@@ -5,28 +5,28 @@ import { InfoIcon } from "@phosphor-icons/react/dist/ssr/Info";
 import { MapPinIcon } from "@phosphor-icons/react/dist/ssr/MapPin";
 import { RobotIcon } from "@phosphor-icons/react/dist/ssr/Robot";
 import { SparkleIcon } from "@phosphor-icons/react/dist/ssr/Sparkle";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import type { ReactNode } from "react";
 
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/shared/components/ui/badge";
+import { Button, buttonVariants } from "@/shared/components/ui/button";
+import { Card, CardContent } from "@/shared/components/ui/card";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { normalizeTerm } from "@/features/jobs-scraper/lib/job-match";
+} from "@/shared/components/ui/tooltip";
+import { normalizeTerm } from "@/features/jobs-scraper/matching/job-match.pure";
 import { JobMatchBadge } from "@/features/jobs-scraper/components/shared/job-match-badge";
 import { SourceLogo } from "@/features/jobs-scraper/components/shared/source-logo";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
-import { JOB_CLASSIFICATION_LABELS } from "@/features/jobs-scraper/lib/constants";
+import { JOB_CLASSIFICATION_LABELS } from "@/features/jobs-scraper/constants/jobs";
 import {
   formatAge,
   formatDate,
   formatDateTime,
-} from "@/features/jobs-scraper/lib/date";
-import type { SavedJob } from "@/features/jobs-scraper/lib/types";
+} from "@/features/jobs-scraper/utils/dates";
+import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
 
 const QUINCHBOT_HEADINGS: Record<SavedJob["classification"], string> = {
   MATCH: "Summary",

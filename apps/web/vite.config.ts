@@ -1,4 +1,6 @@
 import { defineConfig } from "vite-plus";
+import type { OxlintConfig } from "vite-plus/lint";
+import staged from "../../.oxlintrc.staged.json";
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
@@ -6,16 +8,11 @@ export default defineConfig({
     jsPlugins: ["./scripts/web-lint.mjs"],
     ignorePatterns: [".next/**", "next-env.d.ts"],
     plugins: ["react", "nextjs", "typescript"],
-    rules: {
-      "quinchool/features": "error",
-      "quinchool/shared-ui": "error",
-    },
-    overrides: [
-      {
-        files: ["src/app/**/*.{js,jsx,ts,tsx}"],
-        rules: { "quinchool/app-router": "error" },
-      },
-    ],
+    // Reuse staged rules with globs relative to the Web workspace.
+    overrides: staged.overrides.map((override) => ({
+      ...override,
+      files: override.files.map((file) => file.replace(/^apps\/web\//, "")),
+    })) as OxlintConfig["overrides"],
     options: { typeAware: true, typeCheck: true },
   },
   fmt: {

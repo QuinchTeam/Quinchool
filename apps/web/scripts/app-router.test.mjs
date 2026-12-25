@@ -33,10 +33,14 @@ new RuleTester().run("quinchool/app-router", appRouter, {
   valid: [
     ...serverFiles.map((file) => fixture(file, composed)),
     ...boundaries.map((file) => fixture(file, client + composed)),
-    fixture("widget", client + wrapper),
+    fixture("opengraph-image", "export default function Image() {}"),
+    { filename: "src/app/robots.ts", code: "export default () => ({})" },
     fixture("page", wrapper),
   ],
   invalid: [
+    fixture("widget", client + wrapper, "placement"),
+    fixture("_components/sidebar", wrapper, "placement"),
+    fixture("helpers", "export const value = 1", "placement"),
     ...serverFiles.map((file) => fixture(file, client + composed, "client")),
     ...boundaries.map((file) => fixture(file, composed, "boundary")),
     {

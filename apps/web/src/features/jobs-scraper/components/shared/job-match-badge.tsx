@@ -1,16 +1,16 @@
 import { InfoIcon } from "@phosphor-icons/react/dist/ssr/Info";
-import { badgeVariants } from "@/components/ui/badge";
-import { AppIcon } from "@/components/ui/icon";
+import { badgeVariants } from "@/shared/components/ui/badge";
+import { AppIcon } from "@/shared/components/ui/icon";
 import {
   Popover,
   PopoverContent,
   PopoverDescription,
   PopoverTitle,
   PopoverTrigger,
-} from "@/components/ui/popover";
-import { getJobMatch } from "@/features/jobs-scraper/lib/job-match";
-import type { SavedJob } from "@/features/jobs-scraper/lib/types";
-import type { JobScraperConfig } from "@/features/jobs-scraper/validations/job-scraper-config";
+} from "@/shared/components/ui/popover";
+import { getJobMatch } from "@/features/jobs-scraper/matching/job-match.pure";
+import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
+import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
 
 export function JobMatchBadge({
   job,

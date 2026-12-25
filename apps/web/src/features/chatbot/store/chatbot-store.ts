@@ -1,7 +1,9 @@
 import { create } from "zustand";
 
-import { DEFAULT_TEXT_GENERATION_MODEL_ID } from "@/lib/ai/text-generation/models";
-import type { TextGenerationModelId } from "@/lib/ai/text-generation/types";
+import {
+  DEFAULT_TEXT_GENERATION_MODEL_ID,
+  type TextGenerationModelId,
+} from "@/features/text-generation";
 
 interface ChatbotState {
   modelId: TextGenerationModelId;

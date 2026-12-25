@@ -11,13 +11,13 @@ import {
   getChat,
   runToolAction,
   sendChatMessage,
-} from "@/features/chatbot/lib/api";
+} from "@/features/chatbot/api/chats";
 import type {
   ChatTurn,
   DisplayMessage,
   PendingToolAction,
-} from "@/features/chatbot/lib/types";
-import { ApiError } from "@/lib/api";
+} from "@/features/chatbot/types/chat";
+import { ApiError } from "@/shared/clients/http";
 
 function isMissingChat(error: unknown) {
   return (

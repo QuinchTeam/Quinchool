@@ -1,10 +1,10 @@
 import type { Icon } from "@phosphor-icons/react/lib";
 import type { ReactNode } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
-import { AppIcon } from "@/components/ui/icon";
+import { EmptyState } from "@/shared/components/feedback/empty-state";
+import { AppIcon } from "@/shared/components/ui/icon";
 import { VisibilityToggle } from "@/features/resume-builder/components/visibility-toggle";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn";
 
 export function PanelSection({
   children,

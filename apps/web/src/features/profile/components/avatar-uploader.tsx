@@ -1,20 +1,24 @@
 "use client";
 
-import { HiddenFileInput } from "@/components/ui/input";
+import { HiddenFileInput } from "@/shared/components/ui/input";
 import { CameraIcon } from "@phosphor-icons/react/dist/ssr/Camera";
 import Image from "next/image";
 import { useRef } from "react";
 import { toast } from "sonner";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { AppIcon } from "@/components/ui/icon";
-import { Spinner } from "@/components/ui/spinner";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/shared/components/ui/avatar";
+import { Button } from "@/shared/components/ui/button";
+import { AppIcon } from "@/shared/components/ui/icon";
+import { Spinner } from "@/shared/components/ui/spinner";
 import {
   AVATAR_ACCEPT,
   useAvatarUpload,
 } from "@/features/profile/hooks/use-avatar-upload";
-import { initialsOf } from "@/lib/utils";
+import { initialsOf } from "@/shared/utils/initials";
 
 export function AvatarUploader({
   image,

@@ -6,9 +6,9 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/shared/components/ui/card";
 import { AuthDither } from "@/features/auth/components/auth-form-parts";
-import type { AuthScene } from "@/features/auth/lib/auth-scenes";
+import type { AuthScene } from "@/features/auth/scenes/auth-scenes";
 
 export function AuthHeader({
   title,

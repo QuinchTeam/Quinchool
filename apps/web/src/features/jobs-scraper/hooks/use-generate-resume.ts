@@ -2,7 +2,7 @@
 
 import { toast } from "sonner";
 
-import type { SavedJob } from "@/features/jobs-scraper/lib/types";
+import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
 import { useJobsScraperStore } from "@/features/jobs-scraper/store/jobs-scraper-store";
 import { useJobResume } from "@/features/resume-builder";
 

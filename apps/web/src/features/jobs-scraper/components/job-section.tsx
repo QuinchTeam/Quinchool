@@ -1,6 +1,6 @@
 import { JobCard } from "@/features/jobs-scraper/components/shared/job-card";
 import { useGenerateResume } from "@/features/jobs-scraper/hooks/use-generate-resume";
-import type { SavedJob } from "@/features/jobs-scraper/lib/types";
+import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
 
 export function JobSection({
   description,

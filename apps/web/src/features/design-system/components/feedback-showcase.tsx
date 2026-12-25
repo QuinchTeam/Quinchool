@@ -1,11 +1,11 @@
-import { DitherScene } from "@/components/shared/dither-scene";
+import { DitherScene } from "@/shared/components/graphics/dither-scene";
 import { BellIcon } from "@phosphor-icons/react/dist/ssr/Bell";
 import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
 import { HouseIcon } from "@phosphor-icons/react/dist/ssr/House";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlass";
 import { UserIcon } from "@phosphor-icons/react/dist/ssr/User";
-import { AppIcon } from "@/components/ui/icon";
-import { Button } from "@/components/ui/button";
+import { AppIcon } from "@/shared/components/ui/icon";
+import { Button } from "@/shared/components/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -13,9 +13,9 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty";
-import { DitherLoader } from "@/components/ui/dither-loader";
-import { Separator } from "@/components/ui/separator";
+} from "@/shared/components/ui/empty";
+import { DitherLoader } from "@/shared/components/ui/dither-loader";
+import { Separator } from "@/shared/components/ui/separator";
 import {
   Sidebar,
   SidebarContent,
@@ -30,9 +30,9 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
-} from "@/components/ui/sidebar";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
+} from "@/shared/components/ui/sidebar";
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import { Spinner } from "@/shared/components/ui/spinner";
 import { AuthDither, AUTH_SCENES, type AuthScene } from "@/features/auth";
 import { ScanProgressShowcase } from "@/features/design-system/components/scan-progress-showcase";
 import { ShowcaseSection } from "@/features/design-system/components/showcase-section";

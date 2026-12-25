@@ -1,7 +1,9 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ui = fileURLToPath(new URL("../src/components/ui/", import.meta.url));
+const ui = fileURLToPath(
+  new URL("../src/shared/components/ui/", import.meta.url),
+);
 const controls = new Set([
   "button",
   "input",
@@ -32,8 +34,8 @@ export const sharedUi = {
   meta: {
     type: "problem",
     messages: {
-      use: "Use a shared control from @/components/ui instead of <{{name}}>.",
-      library: "Keep UI library {{source}} inside src/components/ui.",
+      use: "Use a shared control from @/shared/components/ui instead of <{{name}}>.",
+      library: "Keep UI library {{source}} inside src/shared/components/ui.",
     },
   },
   create(context) {

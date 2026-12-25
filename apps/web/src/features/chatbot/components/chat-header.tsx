@@ -4,22 +4,22 @@ import { SidebarIcon } from "@phosphor-icons/react/dist/ssr/Sidebar";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { AppIcon } from "@/components/ui/icon";
-import { Input } from "@/components/ui/input";
+import { AppIcon } from "@/shared/components/ui/icon";
+import { Input } from "@/shared/components/ui/input";
 import {
   Form,
   FormControl,
   FormField,
   FormItem,
   FormMessage,
-} from "@/components/ui/form";
+} from "@/shared/components/ui/form";
 import { useChats } from "@/features/chatbot/hooks/use-chats";
 import {
   chatTitleSchema,
   type ChatTitle,
-} from "@/features/chatbot/validations/chatbot";
+} from "@/features/chatbot/schemas/chatbot";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import { useChatbotStore } from "@/features/chatbot/store/chatbot-store";
 
 export function ChatHeader({

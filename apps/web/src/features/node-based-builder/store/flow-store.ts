@@ -8,11 +8,34 @@ import {
 } from "@xyflow/react";
 import { create } from "zustand";
 
-import { REMOVABLE_EDGE_TYPE } from "@/features/node-based-builder/components/edges";
-import {
-  createNodeData,
-  type NodeCardType,
-} from "@/features/node-based-builder/components/nodes";
+import type { NodeCardType } from "../components/nodes";
+import type { EnhancerNodeData } from "../components/nodes/enhancer-node";
+import type { PromptNodeData } from "../components/nodes/prompt-node";
+import type { TextGeneratorNodeData } from "../components/nodes/text-generator-node";
+import { DEFAULT_TEXT_GENERATION_MODEL_ID } from "@/features/text-generation";
+
+export const REMOVABLE_EDGE_TYPE = "removable";
+
+type NodeData = PromptNodeData | EnhancerNodeData | TextGeneratorNodeData;
+
+function createNodeData(type: NodeCardType): NodeData {
+  switch (type) {
+    case "prompt":
+      return { text: "" };
+    case "enhancer":
+      return {
+        enhancedPrompt: "",
+        modelId: DEFAULT_TEXT_GENERATION_MODEL_ID,
+        prompt: "",
+      };
+    case "textGenerator":
+      return {
+        generatedText: "",
+        modelId: DEFAULT_TEXT_GENERATION_MODEL_ID,
+        prompt: "",
+      };
+  }
+}
 
 let nodeCounter = 0;
 

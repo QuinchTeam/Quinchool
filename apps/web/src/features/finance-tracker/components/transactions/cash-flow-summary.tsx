@@ -1,19 +1,22 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
+import { Card } from "@/shared/components/ui/card";
 import { ArrowDownLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowDownLeft";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowUpRight";
 import { useSyncExternalStore } from "react";
-import { AppIcon } from "@/components/ui/icon";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { AppIcon } from "@/shared/components/ui/icon";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/shared/components/ui/toggle-group";
 import { useSummary } from "@/features/finance-tracker/hooks/use-transactions";
 import {
   amountClassName,
   formatMoney,
-} from "@/features/finance-tracker/lib/format";
-import type { SummaryPeriod } from "@/features/finance-tracker/lib/types";
+} from "@/features/finance-tracker/utils/format";
+import type { SummaryPeriod } from "@/features/finance-tracker/types/finance";
 import { CashFlowSkeleton } from "../shared/finance-loading";
-import { ErrorState } from "@/components/shared/error-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
 import { CashFlowChart } from "./cash-flow-chart";
 
 const PERIODS: Record<SummaryPeriod, string> = {

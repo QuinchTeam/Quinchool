@@ -5,16 +5,16 @@ import type { FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { useCareerProfile } from "@/features/career-profile/hooks/use-career-profile";
-import { emptyCareerProfile } from "@/features/career-profile/lib/empty-career-profile";
+import { emptyCareerProfile } from "@/features/career-profile/schemas/defaults";
 import {
   validationFieldNames,
   validationMessages,
-} from "@/features/career-profile/lib/validation-errors";
+} from "@/features/career-profile/utils/validation-errors";
 import {
   type CareerProfileValues,
   careerProfileSchema,
-} from "@/features/career-profile/validations/career-profile";
-import { observeOperation } from "@/lib/observability/operation";
+} from "@/features/career-profile/schemas/career-profile";
+import { observeOperation } from "@/shared/observability/operation";
 
 export function useCareerProfileForm() {
   const { careerProfile, error, isLoading, refetch, saveCareerProfile } =

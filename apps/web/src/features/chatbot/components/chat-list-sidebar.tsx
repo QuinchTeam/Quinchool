@@ -4,27 +4,27 @@ import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Disclosure } from "@/components/ui/disclosure";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/components/ui/button";
+import { Disclosure } from "@/shared/components/ui/disclosure";
+import { Input } from "@/shared/components/ui/input";
 import {
   Sheet,
   SheetBody,
   SheetContent,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
+} from "@/shared/components/ui/sheet";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useChats } from "@/features/chatbot/hooks/use-chats";
 import { useChatbotStore } from "@/features/chatbot/store/chatbot-store";
-import type { ChatSummary } from "@/features/chatbot/lib/types";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/utils";
+import type { ChatSummary } from "@/features/chatbot/types/chat";
+import { useIsMobile } from "@/shared/hooks/use-mobile";
+import { cn } from "@/shared/utils/cn";
 
 const updated = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",

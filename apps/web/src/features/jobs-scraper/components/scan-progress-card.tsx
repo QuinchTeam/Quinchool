@@ -5,10 +5,10 @@ import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
 import {
   DitherCanvas,
   type DitherSceneFn,
-} from "@/components/shared/dither-canvas";
-import { Card } from "@/components/ui/card";
-import type { JobScraperState } from "@/features/jobs-scraper/lib/types";
-import { cn } from "@/lib/utils";
+} from "@/shared/components/graphics/dither-canvas";
+import { Card } from "@/shared/components/ui/card";
+import type { JobScraperState } from "@/features/jobs-scraper/types/jobs";
+import { cn } from "@/shared/utils/cn";
 
 export type ScanStep = "SEARCHING" | "READING" | "ANALYZING" | "SAVING";
 

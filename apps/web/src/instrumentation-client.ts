@@ -2,8 +2,8 @@ import { init } from "@sentry/browser";
 import {
   captureOperationError,
   pageDomain,
-} from "./lib/observability/operation";
-import { flushTelemetry } from "./lib/observability/telemetry";
+} from "./shared/observability/operation";
+import { flushTelemetry } from "./shared/observability/telemetry";
 
 if (
   process.env.NODE_ENV === "production" &&

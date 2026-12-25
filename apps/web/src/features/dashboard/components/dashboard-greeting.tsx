@@ -7,19 +7,23 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { AppIcon } from "@/components/ui/icon";
-import { Skeleton } from "@/components/ui/skeleton";
-import { DitherScene } from "@/components/shared/dither-scene";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/shared/components/ui/avatar";
+import { Button } from "@/shared/components/ui/button";
+import { AppIcon } from "@/shared/components/ui/icon";
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import { DitherScene } from "@/shared/components/graphics/dither-scene";
 import {
   dayPeriod,
   GREETINGS,
   greetingMessage,
   manilaClock,
-} from "@/features/dashboard/lib/greeting";
-import { useSession } from "@/lib/auth-client";
-import { initialsOf } from "@/lib/utils";
+} from "@/features/dashboard/utils/greeting";
+import { useSession } from "@/shared/clients/auth";
+import { initialsOf } from "@/shared/utils/initials";
 
 const today = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "full",

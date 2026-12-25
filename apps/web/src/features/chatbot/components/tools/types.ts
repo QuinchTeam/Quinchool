@@ -1,4 +1,4 @@
-import type { PendingToolAction } from "@/features/chatbot/lib/types";
+import type { PendingToolAction } from "@/features/chatbot/types/chat";
 
 export interface ToolActionProps {
   action: PendingToolAction;

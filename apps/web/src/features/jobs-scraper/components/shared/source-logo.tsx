@@ -1,4 +1,4 @@
-import type { SavedJob } from "@/features/jobs-scraper/lib/types";
+import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
 
 // Inline brand marks: no static files, so the auth proxy never redirects them.
 export function SourceLogo({ source }: { source: SavedJob["source"] }) {

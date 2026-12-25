@@ -5,13 +5,13 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/ssr/DownloadSimpl
 import { MagnifyingGlassMinusIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlassMinus";
 import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlassPlus";
 import { PrinterIcon } from "@phosphor-icons/react/dist/ssr/Printer";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/shared/components/ui/button";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 import type { CareerProfileValues } from "@/features/career-profile";
-import { resumeFileName } from "@/features/resume-builder/lib/resume";
-import { renderResumePdf } from "@/features/resume-builder/lib/resume-pdf";
+import { resumeFileName } from "@/features/resume-builder/tailoring/resume";
+import { renderResumePdf } from "@/features/resume-builder/pdf/render";
 
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2;

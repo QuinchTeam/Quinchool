@@ -4,23 +4,25 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useId } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { ColorInput, Input } from "@/components/ui/input";
+import { Button } from "@/shared/components/ui/button";
+import { ColorInput, Input } from "@/shared/components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/shared/components/ui/select";
 import { useSaveWallet } from "@/features/finance-tracker/hooks/use-wallets";
-import { WALLET_COLORS } from "@/features/finance-tracker/lib/format";
-import { walletSchema } from "@/features/finance-tracker/lib/schema";
 import {
+  WALLET_COLORS,
   WALLET_TYPES,
+} from "@/features/finance-tracker/constants/wallets";
+import { walletSchema } from "@/features/finance-tracker/schemas/transactions";
+import {
   type Wallet,
   type WalletInput,
-} from "@/features/finance-tracker/lib/types";
+} from "@/features/finance-tracker/types/finance";
 import { FinanceField } from "../shared/finance-field";
 
 export function WalletForm({

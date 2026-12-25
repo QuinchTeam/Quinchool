@@ -1,6 +1,6 @@
 import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr/Receipt";
-import { EmptyState } from "@/components/shared/empty-state";
-import type { Transaction } from "@/features/finance-tracker/lib/types";
+import { EmptyState } from "@/shared/components/feedback/empty-state";
+import type { Transaction } from "@/features/finance-tracker/types/finance";
 import { TransactionsLoading } from "../shared/finance-loading";
 import { TransactionDialog } from "./transaction-dialog";
 import { TransactionRow } from "./transaction-row";

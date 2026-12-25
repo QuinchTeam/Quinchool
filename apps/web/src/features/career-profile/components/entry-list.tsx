@@ -1,6 +1,6 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
+import { Card } from "@/shared/components/ui/card";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { PlusCircleIcon } from "@phosphor-icons/react/dist/ssr/PlusCircle";
@@ -9,8 +9,8 @@ import { BriefcaseIcon } from "@phosphor-icons/react/dist/ssr/Briefcase";
 import { GraduationCapIcon } from "@phosphor-icons/react/dist/ssr/GraduationCap";
 import { WrenchIcon } from "@phosphor-icons/react/dist/ssr/Wrench";
 import { FolderSimpleIcon } from "@phosphor-icons/react/dist/ssr/FolderSimple";
-import { EmptyState } from "@/components/shared/empty-state";
-import { AppIcon } from "@/components/ui/icon";
+import { EmptyState } from "@/shared/components/feedback/empty-state";
+import { AppIcon } from "@/shared/components/ui/icon";
 import { type ReactNode, useId, useState } from "react";
 import {
   type FieldArray,
@@ -20,14 +20,14 @@ import {
   useFormState,
   useWatch,
 } from "react-hook-form";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import {
   DragHandle,
   SortableList,
   useSortableItem,
-} from "@/components/ui/sortable";
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
-import { cn } from "@/lib/utils";
+} from "@/shared/components/ui/sortable";
+import type { CareerProfileValues } from "@/features/career-profile/schemas/career-profile";
+import { cn } from "@/shared/utils/cn";
 
 type EntryName = "educations" | "skillGroups" | "experiences" | "projects";
 

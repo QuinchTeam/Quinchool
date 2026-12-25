@@ -1,8 +1,8 @@
 import { PlayIcon } from "@phosphor-icons/react/dist/ssr/Play";
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import { useRunFlow } from "@/features/node-based-builder/hooks/use-run-flow";
 import { useFlowStore } from "@/features/node-based-builder/store/flow-store";
 

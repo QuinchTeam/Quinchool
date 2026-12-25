@@ -8,18 +8,18 @@ import { IdentificationCardIcon } from "@phosphor-icons/react/dist/ssr/Identific
 import { WrenchIcon } from "@phosphor-icons/react/dist/ssr/Wrench";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
-import { SortableCheckboxGroup } from "@/components/ui/checkbox-group";
-import { AppIcon } from "@/components/ui/icon";
+import { Button } from "@/shared/components/ui/button";
+import { SortableCheckboxGroup } from "@/shared/components/forms/sortable-checkbox-group";
+import { AppIcon } from "@/shared/components/ui/icon";
 import type { CareerProfileValues } from "@/features/career-profile";
 import { EntryHeader } from "@/features/resume-builder/components/entry-header";
 import { PanelSection } from "@/features/resume-builder/components/panel-section";
 import {
   getResumeItemOrder,
   RESUME_CONTACT_FIELDS,
-} from "@/features/resume-builder/lib/resume";
+} from "@/features/resume-builder/tailoring/resume";
 import { useResumeBuilderStore } from "@/features/resume-builder/store/resume-builder-store";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn";
 
 const CONTACT_LABELS: Record<(typeof RESUME_CONTACT_FIELDS)[number], string> = {
   email: "Email",

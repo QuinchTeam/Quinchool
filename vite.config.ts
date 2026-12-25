@@ -1,4 +1,6 @@
 import { defineConfig } from "vite-plus";
+import type { OxlintConfig } from "vite-plus/lint";
+import staged from "./.oxlintrc.staged.json";
 
 export default defineConfig({
   lint: {
@@ -11,20 +13,7 @@ export default defineConfig({
     ],
     plugins: ["typescript"],
     options: { typeAware: true, typeCheck: true },
-    overrides: [
-      {
-        files: ["apps/web/**"],
-        plugins: ["react", "nextjs", "typescript"],
-        rules: {
-          "quinchool/features": "error",
-          "quinchool/shared-ui": "error",
-        },
-      },
-      {
-        files: ["apps/web/src/app/**/*.{js,jsx,ts,tsx}"],
-        rules: { "quinchool/app-router": "error" },
-      },
-    ],
+    overrides: staged.overrides as OxlintConfig["overrides"],
   },
   fmt: {
     printWidth: 80,

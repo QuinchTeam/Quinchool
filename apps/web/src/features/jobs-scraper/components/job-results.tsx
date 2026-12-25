@@ -5,18 +5,18 @@ import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/ssr/ListChecks";
 import Link from "next/link";
 
-import { EmptyState } from "@/components/shared/empty-state";
-import { Button } from "@/components/ui/button";
-import { AppIcon } from "@/components/ui/icon";
+import { EmptyState } from "@/shared/components/feedback/empty-state";
+import { Button } from "@/shared/components/ui/button";
+import { AppIcon } from "@/shared/components/ui/icon";
 import { JobSection } from "@/features/jobs-scraper/components/job-section";
 import { SourceIssues } from "@/features/jobs-scraper/components/source-issues";
 import {
   emptyFilters,
   type ListFilters,
-} from "@/features/jobs-scraper/lib/criteria";
-import { matchesFilters } from "@/features/jobs-scraper/lib/job-match";
-import { formatDateTime } from "@/features/jobs-scraper/lib/date";
-import type { JobScraperState } from "@/features/jobs-scraper/lib/types";
+} from "@/features/jobs-scraper/matching/criteria";
+import { matchesFilters } from "@/features/jobs-scraper/matching/job-match.pure";
+import { formatDateTime } from "@/features/jobs-scraper/utils/dates";
+import type { JobScraperState } from "@/features/jobs-scraper/types/jobs";
 
 export function JobResults({
   state,

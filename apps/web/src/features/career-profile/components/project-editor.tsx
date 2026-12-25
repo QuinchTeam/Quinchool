@@ -7,7 +7,7 @@ import {
   SkillsField,
 } from "@/features/career-profile/components/career-profile-field";
 import { BulletsField } from "@/features/career-profile/components/bullets-field";
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
+import type { CareerProfileValues } from "@/features/career-profile/schemas/career-profile";
 
 export function ProjectEditor({ index }: { index: number }) {
   const name = `projects.${index}` as const;

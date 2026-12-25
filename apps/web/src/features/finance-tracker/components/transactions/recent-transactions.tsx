@@ -1,11 +1,11 @@
 "use client";
 
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import { useTransactions } from "@/features/finance-tracker/hooks/use-transactions";
-import { ErrorState } from "@/components/shared/error-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
 import { TransactionsLoading } from "../shared/finance-loading";
 import { TransactionList } from "./transaction-list";
 

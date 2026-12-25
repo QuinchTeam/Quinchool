@@ -4,8 +4,8 @@ import {
   RouteErrorActions,
   RouteErrorHeader,
   type RouteErrorProps,
-} from "@/components/shared/route-error";
-import { Empty } from "@/components/ui/empty";
+} from "@/shared/components/feedback/route-error";
+import { Empty } from "@/shared/components/ui/empty";
 
 export default function Error({ error, retry }: RouteErrorProps) {
   return (

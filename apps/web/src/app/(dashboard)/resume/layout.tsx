@@ -1,6 +1,6 @@
 import { NotepadIcon } from "@phosphor-icons/react/dist/ssr/Notepad";
 
-import { AppHeader } from "@/components/shared/app-header";
+import { AppHeader } from "@/shared/components/layout/app-header";
 import { ResumeHeaderActionsSlot, ResumeTabs } from "@/features/resume-builder";
 
 export default function ResumeLayout({

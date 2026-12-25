@@ -7,9 +7,9 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from "@/components/ui/combobox";
+} from "@/shared/components/ui/combobox";
 import { useFinanceLabels } from "@/features/finance-tracker/hooks/use-labels";
-import type { TransactionType } from "@/features/finance-tracker/lib/types";
+import type { TransactionType } from "@/features/finance-tracker/types/finance";
 
 export function LabelPicker({
   id,

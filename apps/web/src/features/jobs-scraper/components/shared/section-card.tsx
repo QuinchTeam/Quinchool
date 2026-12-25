@@ -7,8 +7,8 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { AppIcon } from "@/components/ui/icon";
+} from "@/shared/components/ui/card";
+import { AppIcon } from "@/shared/components/ui/icon";
 
 export function SectionCard({
   children,

@@ -8,11 +8,14 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+} from "@/shared/components/ui/select";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/shared/components/ui/toggle-group";
 import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-wallets";
-import { formatMoney } from "@/features/finance-tracker/lib/format";
-import type { TransactionFormValues } from "@/features/finance-tracker/lib/schema";
+import { formatMoney } from "@/features/finance-tracker/utils/format";
+import type { TransactionFormValues } from "@/features/finance-tracker/schemas/transactions";
 import { FinanceField } from "../shared/finance-field";
 import { LabelPicker } from "./label-picker";
 

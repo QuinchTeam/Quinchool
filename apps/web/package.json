@@ -11,7 +11,8 @@
     "lint": "vp lint",
     "lint:tailwind": "node scripts/check-tailwind-arbitrary.mjs",
     "fmt": "vp fmt",
-    "check": "vp check",
+    "check": "next typegen && vp check && pnpm check:graph",
+    "check:graph": "fallow dead-code --circular-deps --unused-files --unused-exports --unused-types --summary",
     "test": "vp test"
   },
   "dependencies": {
@@ -55,6 +56,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "@vitejs/plugin-rsc": "^0.5.41",
     "babel-plugin-react-compiler": "1.0.0",
+    "fallow": "3.38.1",
     "react-server-dom-webpack": "19.3.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",

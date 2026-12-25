@@ -3,15 +3,15 @@
 import { ArrowDownLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowDownLeft";
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowsLeftRight";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowUpRight";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import { useDeleteTransaction } from "@/features/finance-tracker/hooks/use-transactions";
 import {
   amountClassName,
   formatMoney,
   formatTransactionDate,
-} from "@/features/finance-tracker/lib/format";
-import type { Transaction } from "@/features/finance-tracker/lib/types";
-import { cn } from "@/lib/utils";
+} from "@/features/finance-tracker/utils/format";
+import type { Transaction } from "@/features/finance-tracker/types/finance";
+import { cn } from "@/shared/utils/cn";
 import { FinanceDeleteDialog } from "../shared/delete-dialog";
 import { TransactionDialog } from "./transaction-dialog";
 

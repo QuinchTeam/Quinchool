@@ -4,21 +4,21 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useId } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { DateTimePicker } from "@/components/shared/date-time-picker";
-import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { DateTimePicker } from "@/shared/components/forms/date-time-picker";
+import { Button } from "@/shared/components/ui/button";
+import { Form } from "@/shared/components/ui/form";
+import { Input } from "@/shared/components/ui/input";
+import { Textarea } from "@/shared/components/ui/textarea";
 import { useSaveTransaction } from "@/features/finance-tracker/hooks/use-transactions";
 import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-wallets";
-import { toLocalDateTime } from "@/features/finance-tracker/lib/format";
+import { toLocalDateTime } from "@/features/finance-tracker/utils/format";
 import {
   type TransactionFormValues,
   transactionFormSchema,
-} from "@/features/finance-tracker/lib/schema";
-import type { Transaction } from "@/features/finance-tracker/lib/types";
+} from "@/features/finance-tracker/schemas/transactions";
+import type { Transaction } from "@/features/finance-tracker/types/finance";
 import { FinanceField } from "../shared/finance-field";
-import { ErrorState } from "@/components/shared/error-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
 import { TransactionSourceFields } from "./transaction-source-fields";
 
 export function TransactionForm({

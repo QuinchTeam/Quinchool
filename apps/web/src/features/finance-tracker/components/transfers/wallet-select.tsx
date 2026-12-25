@@ -8,9 +8,9 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { formatMoney } from "@/features/finance-tracker/lib/format";
-import type { Wallet } from "@/features/finance-tracker/lib/types";
+} from "@/shared/components/ui/select";
+import { formatMoney } from "@/features/finance-tracker/utils/format";
+import type { Wallet } from "@/features/finance-tracker/types/finance";
 
 export function WalletSelect({
   id,

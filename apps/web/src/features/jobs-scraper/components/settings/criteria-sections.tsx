@@ -10,10 +10,10 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from "@/components/ui/form";
-import { StringListInput } from "@/components/shared/string-list-input";
+} from "@/shared/components/ui/form";
+import { StringListInput } from "@/shared/components/forms/string-list-input";
 import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
-import type { JobScraperConfig } from "@/features/jobs-scraper/validations/job-scraper-config";
+import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
 
 export function RolesSection() {
   return (

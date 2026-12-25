@@ -4,8 +4,8 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGl
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
-import { EmptyState } from "@/components/shared/empty-state";
-import { ErrorState } from "@/components/shared/error-state";
+import { EmptyState } from "@/shared/components/feedback/empty-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
 import { LoadingResults } from "@/features/jobs-scraper/components/loading-results";
 import { JobResults } from "@/features/jobs-scraper/components/job-results";
 import { ScanProgressCard } from "@/features/jobs-scraper/components/scan-progress-card";
@@ -14,7 +14,7 @@ import {
   useScanStatus,
 } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
 
-import type { ListFilters } from "@/features/jobs-scraper/lib/criteria";
+import type { ListFilters } from "@/features/jobs-scraper/matching/criteria";
 
 export function JobsScraperResults(props: ListFilters) {
   const { error, isLoading, refetch, state, reconnecting } = useJobsScraper();

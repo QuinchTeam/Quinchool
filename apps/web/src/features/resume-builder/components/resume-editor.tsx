@@ -13,7 +13,7 @@ import {
   type ResumeLayout,
   useResumeLayout,
 } from "@/features/resume-builder/hooks/use-resume-layout";
-import { filterResumeContent } from "@/features/resume-builder/lib/resume";
+import { filterResumeContent } from "@/features/resume-builder/tailoring/resume";
 import { useResumeBuilderStore } from "@/features/resume-builder/store/resume-builder-store";
 
 export function ResumeEditor() {

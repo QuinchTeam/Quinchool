@@ -6,19 +6,16 @@ import type { ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import { CardContent } from "@/components/ui/card";
-import { Form } from "@/components/ui/form";
+import { Button } from "@/shared/components/ui/button";
+import { CardContent } from "@/shared/components/ui/card";
+import { Form } from "@/shared/components/ui/form";
 import {
   AuthField,
   AuthLink,
   withEmail,
 } from "@/features/auth/components/auth-form-parts";
-import {
-  type LoginValues,
-  loginSchema,
-} from "@/features/auth/validations/auth";
-import { signIn } from "@/lib/auth-client";
+import { type LoginValues, loginSchema } from "@/features/auth/schemas/auth";
+import { signIn } from "@/shared/clients/auth";
 
 export function LoginForm({ children }: { children: ReactNode }) {
   const router = useRouter();

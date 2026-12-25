@@ -9,18 +9,21 @@ import {
   useWatch,
 } from "react-hook-form";
 
-import { DitherCanvas } from "@/components/shared/dither-canvas";
-import { Button } from "@/components/ui/button";
-import { CardFooter } from "@/components/ui/card";
+import { DitherCanvas } from "@/shared/components/graphics/dither-canvas";
+import { Button } from "@/shared/components/ui/button";
+import { CardFooter } from "@/shared/components/ui/card";
 import {
   FormControl,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { AUTH_SCENES, type AuthScene } from "@/features/auth/lib/auth-scenes";
+} from "@/shared/components/ui/form";
+import { Input } from "@/shared/components/ui/input";
+import {
+  AUTH_SCENES,
+  type AuthScene,
+} from "@/features/auth/scenes/auth-scenes";
 
 // Carry the typed email to the next auth page, which reads it back as its default.
 export function withEmail(path: string, email: string) {

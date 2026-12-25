@@ -1,5 +1,5 @@
 export { FinanceDashboard } from "./components/finance-dashboard";
-export { FinanceSession } from "./components/finance-session";
+export { FinanceSession } from "./components/finance-session.server";
 export {
   BalanceSkeleton,
   CashFlowSkeleton,
@@ -12,5 +12,5 @@ export {
   formatMoney,
   amountClassName,
   formatTransactionDate,
-} from "./lib/format";
-export type { FinanceOverview, Transaction } from "./lib/types";
+} from "./utils/format";
+export type { FinanceOverview, Transaction } from "./types/finance";

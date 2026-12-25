@@ -2,8 +2,8 @@
 
 import { BriefcaseIcon } from "@phosphor-icons/react/dist/ssr/Briefcase";
 
-import { EmptyState } from "@/components/shared/empty-state";
-import { ErrorState } from "@/components/shared/error-state";
+import { EmptyState } from "@/shared/components/feedback/empty-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
 import { MoveJobActions } from "@/features/jobs-scraper/components/review/move-job-actions";
 import { JobCard } from "@/features/jobs-scraper/components/shared/job-card";
 import { JobCardSkeleton } from "@/features/jobs-scraper/components/shared/job-card-skeleton";

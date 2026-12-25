@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
-import { TextModelSelector } from "@/components/shared/text-model-selector";
-import { Button } from "@/components/ui/button";
-import { useTextGeneration } from "@/hooks/use-text-generation";
+import { TextModelSelector } from "@/features/text-generation/components/text-model-selector";
+import { Button } from "@/shared/components/ui/button";
+import { useTextGeneration } from "@/features/text-generation/hooks/use-text-generation";
 import {
   Form,
   FormControl,
@@ -13,16 +13,16 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from "@/components/ui/form";
-import { Textarea } from "@/components/ui/textarea";
+} from "@/shared/components/ui/form";
+import { Textarea } from "@/shared/components/ui/textarea";
 import {
   DEFAULT_TEXT_GENERATION_MODEL_ID,
   getBackupModelName,
-} from "@/lib/ai/text-generation/models";
+} from "@/features/text-generation/models/catalog";
 import {
   type TextGenerationValues,
   textGenerationSchema,
-} from "@/lib/ai/text-generation/validations";
+} from "@/features/text-generation/schemas/text-generation";
 
 export function TextGenerationForm() {
   const generateText = useTextGeneration();

@@ -2,18 +2,18 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFinanceScope } from "@/features/finance-tracker/components/shared/finance-scope";
-import { financeRequest } from "@/features/finance-tracker/lib/api";
+import { financeRequest } from "@/features/finance-tracker/api/finance";
 import {
   financeKeys,
   summaryOptions,
   transactionsOptions,
-} from "@/features/finance-tracker/lib/queries";
+} from "@/features/finance-tracker/hooks/queries";
 import type {
   SummaryPeriod,
   TransactionFilters,
   TransactionInput,
   TransferInput,
-} from "@/features/finance-tracker/lib/types";
+} from "@/features/finance-tracker/types/finance";
 
 export function useTransactions(
   filters: TransactionFilters = {},

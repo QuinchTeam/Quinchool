@@ -2,7 +2,7 @@
 
 import { notFound } from "next/navigation";
 
-import { ErrorState } from "@/components/shared/error-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
 import { ChatComposer } from "@/features/chatbot/components/chat-composer";
 import { ChatEmptyState } from "@/features/chatbot/components/chat-empty-state";
 import { ChatHeader } from "@/features/chatbot/components/chat-header";

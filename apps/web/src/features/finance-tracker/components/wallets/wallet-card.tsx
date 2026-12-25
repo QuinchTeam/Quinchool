@@ -1,19 +1,17 @@
 "use client";
 
+import { WALLET_TYPES } from "@/features/finance-tracker/constants/wallets";
 import { BankIcon } from "@phosphor-icons/react/dist/ssr/Bank";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/ssr/DotsSixVertical";
 import { MoneyIcon } from "@phosphor-icons/react/dist/ssr/Money";
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
-import { AppIcon } from "@/components/ui/icon";
-import { Button } from "@/components/ui/button";
-import { useSortableItem } from "@/components/ui/sortable";
+import { AppIcon } from "@/shared/components/ui/icon";
+import { Button } from "@/shared/components/ui/button";
+import { useSortableItem } from "@/shared/components/ui/sortable";
 import { useDeleteWallet } from "@/features/finance-tracker/hooks/use-wallets";
-import { formatMoney } from "@/features/finance-tracker/lib/format";
-import {
-  WALLET_TYPES,
-  type Wallet,
-} from "@/features/finance-tracker/lib/types";
-import { cn } from "@/lib/utils";
+import { formatMoney } from "@/features/finance-tracker/utils/format";
+import { type Wallet } from "@/features/finance-tracker/types/finance";
+import { cn } from "@/shared/utils/cn";
 import { FinanceDeleteDialog } from "../shared/delete-dialog";
 import { TransactionDialog } from "../transactions/transaction-dialog";
 import { WalletDialog } from "./wallet-dialog";

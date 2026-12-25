@@ -2,15 +2,15 @@
 
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
-import { Button } from "@/components/ui/button";
-import { AppIcon } from "@/components/ui/icon";
+import { Button } from "@/shared/components/ui/button";
+import { AppIcon } from "@/shared/components/ui/icon";
 import {
   Pagination,
   PaginationContent,
   PaginationEllipsis,
   PaginationItem,
-} from "@/components/ui/pagination";
-import { pageItems } from "@/features/finance-tracker/lib/pagination";
+} from "@/shared/components/ui/pagination";
+import { pageItems } from "@/features/finance-tracker/utils/pagination.pure";
 
 const count = new Intl.NumberFormat("en-PH");
 

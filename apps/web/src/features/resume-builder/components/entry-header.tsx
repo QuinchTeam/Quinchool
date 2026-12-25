@@ -1,5 +1,5 @@
 import { VisibilityToggle } from "@/features/resume-builder/components/visibility-toggle";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn";
 
 export function EntryHeader({
   hidden,

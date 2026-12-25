@@ -1,5 +1,5 @@
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -10,9 +10,9 @@ import {
 } from "@xyflow/react";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 
-export const REMOVABLE_EDGE_TYPE = "removable";
+import { REMOVABLE_EDGE_TYPE } from "../store/flow-store";
 
 function RemovableEdge({
   id,

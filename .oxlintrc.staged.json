@@ -1,6 +1,9 @@
 {
   "plugins": ["typescript"],
-  "options": { "typeAware": false, "typeCheck": false },
+  "options": {
+    "typeAware": false,
+    "typeCheck": false
+  },
   "ignorePatterns": [
     "**/.next/**",
     "**/next-env.d.ts",
@@ -11,14 +14,81 @@
   "overrides": [
     {
       "files": ["apps/web/src/app/**/*.{js,jsx,ts,tsx}"],
-      "rules": { "quinchool/app-router": "error" }
+      "rules": {
+        "quinchool/app-router": "error"
+      }
     },
     {
       "files": ["apps/web/**"],
       "plugins": ["react", "nextjs", "typescript"],
       "rules": {
         "quinchool/features": "error",
-        "quinchool/shared-ui": "error"
+        "quinchool/shared-ui": "error",
+        "quinchool/module-constraints": "error"
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/**/{utils,schemas,matching,tailoring,constants,models}/**/*.{ts,tsx}",
+        "apps/web/src/**/*.pure.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "react",
+                  "react/*",
+                  "react-dom",
+                  "react-dom/*",
+                  "next",
+                  "next/*",
+                  "@tanstack/react-query",
+                  "zustand",
+                  "axios",
+                  "node:*"
+                ],
+                "allowTypeImports": true
+              }
+            ]
+          }
+        ],
+        "no-restricted-globals": [
+          "error",
+          "fetch",
+          "XMLHttpRequest",
+          "WebSocket",
+          "navigator",
+          "window",
+          "document",
+          "localStorage",
+          "sessionStorage"
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/**/*.pure.ts"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          "fetch",
+          "XMLHttpRequest",
+          "WebSocket",
+          "navigator",
+          "window",
+          "document",
+          "localStorage",
+          "sessionStorage",
+          "console",
+          "crypto",
+          "performance",
+          "process",
+          "setInterval",
+          "setTimeout",
+          "globalThis"
+        ]
       }
     }
   ]

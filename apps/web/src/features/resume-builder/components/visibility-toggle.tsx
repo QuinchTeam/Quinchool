@@ -1,8 +1,8 @@
 import { EyeIcon } from "@phosphor-icons/react/dist/ssr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/ssr/EyeSlash";
 
-import { Button } from "@/components/ui/button";
-import { AppIcon } from "@/components/ui/icon";
+import { Button } from "@/shared/components/ui/button";
+import { AppIcon } from "@/shared/components/ui/icon";
 
 export function VisibilityToggle({
   hidden,

@@ -9,12 +9,17 @@ import {
 import type {
   JobScraperState,
   SavedJob,
-} from "@/features/jobs-scraper/lib/types";
-import { getTodayInManila, untilManilaMidnight } from "../lib/date";
-import type { ScanOptions } from "@/features/jobs-scraper/validations/scan-options";
-import type { JobScraperConfig } from "@/features/jobs-scraper/validations/job-scraper-config";
-import { ApiError, apiUrl, readApiData, withCredentials } from "@/lib/api";
-import { apiFetch, observeOperation } from "@/lib/observability/operation";
+} from "@/features/jobs-scraper/types/jobs";
+import { getTodayInManila, untilManilaMidnight } from "../utils/dates";
+import type { ScanOptions } from "@/features/jobs-scraper/schemas/scan-options";
+import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
+import {
+  ApiError,
+  apiUrl,
+  readApiData,
+  withCredentials,
+} from "@/shared/clients/http";
+import { apiFetch, observeOperation } from "@/shared/observability/operation";
 
 const JOBS_SCRAPER_KEY = ["jobs-scraper"] as const;
 const SCAN_KEY = [...JOBS_SCRAPER_KEY, "scan"] as const;

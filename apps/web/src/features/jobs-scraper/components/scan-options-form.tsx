@@ -1,14 +1,19 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
+import { Label } from "@/shared/components/ui/label";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { RobotIcon } from "@phosphor-icons/react/dist/ssr/Robot";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Form, FormField, FormItem, FormMessage } from "@/components/ui/form";
+import { Button } from "@/shared/components/ui/button";
+import { Checkbox } from "@/shared/components/ui/checkbox";
+import {
+  Form,
+  FormField,
+  FormItem,
+  FormMessage,
+} from "@/shared/components/ui/form";
 import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
 import {
   useJobsScraper,
@@ -18,7 +23,7 @@ import { useRunners } from "@/features/jobs-scraper/hooks/use-runners";
 import {
   scanOptions,
   type ScanOptions,
-} from "@/features/jobs-scraper/validations/scan-options";
+} from "@/features/jobs-scraper/schemas/scan-options";
 
 const agentNames: Record<string, string> = {
   codex: "Codex",

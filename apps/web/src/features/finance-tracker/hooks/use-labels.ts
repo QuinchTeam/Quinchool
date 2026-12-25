@@ -3,12 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useFinanceScope } from "@/features/finance-tracker/components/shared/finance-scope";
-import { financeRequest } from "@/features/finance-tracker/lib/api";
-import { financeKeys } from "@/features/finance-tracker/lib/queries";
+import { financeRequest } from "@/features/finance-tracker/api/finance";
+import { financeKeys } from "@/features/finance-tracker/hooks/queries";
 import type {
   TransactionLabel,
   TransactionType,
-} from "@/features/finance-tracker/lib/types";
+} from "@/features/finance-tracker/types/finance";
 
 export function useFinanceLabels(type: TransactionType, search: string) {
   const userId = useFinanceScope();

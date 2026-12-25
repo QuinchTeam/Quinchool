@@ -4,10 +4,10 @@ import { PlusCircleIcon } from "@phosphor-icons/react/dist/ssr/PlusCircle";
 import { IdentificationCardIcon } from "@phosphor-icons/react/dist/ssr/IdentificationCard";
 import Link from "next/link";
 
-import { EmptyState } from "@/components/shared/empty-state";
-import { ErrorState } from "@/components/shared/error-state";
-import { Button } from "@/components/ui/button";
-import { AppIcon } from "@/components/ui/icon";
+import { EmptyState } from "@/shared/components/feedback/empty-state";
+import { ErrorState } from "@/shared/components/feedback/error-state";
+import { Button } from "@/shared/components/ui/button";
+import { AppIcon } from "@/shared/components/ui/icon";
 
 export function CareerProfileFallback({
   error,

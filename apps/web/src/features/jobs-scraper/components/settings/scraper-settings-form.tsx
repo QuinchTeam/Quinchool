@@ -8,17 +8,17 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { AppHeader } from "@/components/shared/app-header";
-import { ErrorState } from "@/components/shared/error-state";
-import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
-import { AppIcon } from "@/components/ui/icon";
-import { Skeleton } from "@/components/ui/skeleton";
+import { AppHeader } from "@/shared/components/layout/app-header";
+import { ErrorState } from "@/shared/components/feedback/error-state";
+import { Button } from "@/shared/components/ui/button";
+import { Form } from "@/shared/components/ui/form";
+import { AppIcon } from "@/shared/components/ui/icon";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
 import {
   type JobScraperConfig,
   jobScraperConfigSchema,
-} from "@/features/jobs-scraper/validations/job-scraper-config";
+} from "@/features/jobs-scraper/schemas/job-scraper-config";
 
 import {
   LevelsSection,

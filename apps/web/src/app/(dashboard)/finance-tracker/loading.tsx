@@ -1,5 +1,5 @@
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
-import { AppHeader } from "@/components/shared/app-header";
+import { AppHeader } from "@/shared/components/layout/app-header";
 import {
   BalanceSkeleton,
   CashFlowSkeleton,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useWatch } from "react-hook-form";
-import type { CareerProfileValues } from "@/features/career-profile/validations/career-profile";
+import type { CareerProfileValues } from "@/features/career-profile/schemas/career-profile";
 
 export function useAvailableSkills() {
   return useWatch<

@@ -1,6 +1,9 @@
-import { AppSidebar, AppSidebarMobile } from "@/components/shared/app-sidebar";
-import { Card, CardContent } from "@/components/ui/card";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import {
+  AppSidebar,
+  AppSidebarMobile,
+} from "@/shared/components/layout/app-sidebar";
+import { Card, CardContent } from "@/shared/components/ui/card";
+import { SidebarInset, SidebarProvider } from "@/shared/components/ui/sidebar";
 
 export default function DashboardLayout({
   children,

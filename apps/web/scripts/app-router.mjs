@@ -13,12 +13,21 @@ const specialFiles = new Set([
   "unauthorized",
   "default",
   "route",
+  "robots",
+  "sitemap",
+  "manifest",
+  "icon",
+  "apple-icon",
+  "opengraph-image",
+  "twitter-image",
 ]);
 
 export const appRouter = {
   meta: {
     type: "problem",
     messages: {
+      placement:
+        "Reserve src/app for Next.js special files. Move other modules to a feature or shared.",
       route: "Keep HTTP handlers in apps/api.",
       client:
         "Keep this file a Server Component. Move interactions into child components.",
@@ -28,10 +37,11 @@ export const appRouter = {
   },
   create(context) {
     const name = basename(context.filename, extname(context.filename));
-    if (!specialFiles.has(name)) return {};
 
     return {
       Program(node) {
+        if (!specialFiles.has(name))
+          return context.report({ node, messageId: "placement" });
         if (name === "route")
           return context.report({ node, messageId: "route" });
         const boundary = name === "error" || name === "global-error";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { emptyFilters } from "@/features/jobs-scraper/lib/criteria";
+import { emptyFilters } from "@/features/jobs-scraper/matching/criteria";
 import { JobsScraperCriteria } from "@/features/jobs-scraper/components/jobs-scraper-criteria";
 import { JobsScraperResults } from "@/features/jobs-scraper/components/jobs-scraper-results";
 

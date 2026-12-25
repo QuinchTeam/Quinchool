@@ -2,8 +2,8 @@
 
 import { FunnelIcon } from "@phosphor-icons/react/dist/ssr/Funnel";
 
-import { Button } from "@/components/ui/button";
-import { AppIcon } from "@/components/ui/icon";
+import { Button } from "@/shared/components/ui/button";
+import { AppIcon } from "@/shared/components/ui/icon";
 import {
   Sheet,
   SheetBody,
@@ -11,18 +11,18 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
+} from "@/shared/components/ui/sheet";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
-import { JOB_WORK_MODES } from "@/features/jobs-scraper/lib/constants";
+import { JOB_WORK_MODES } from "@/features/jobs-scraper/constants/jobs";
 import {
   emptyFilters,
   type ListFilters,
-} from "@/features/jobs-scraper/lib/criteria";
-import { normalizeTerm } from "@/features/jobs-scraper/lib/job-match";
-import type { JobScraperState } from "@/features/jobs-scraper/lib/types";
-import type { JobScraperConfig } from "@/features/jobs-scraper/validations/job-scraper-config";
+} from "@/features/jobs-scraper/matching/criteria";
+import { normalizeTerm } from "@/features/jobs-scraper/matching/job-match.pure";
+import type { JobScraperState } from "@/features/jobs-scraper/types/jobs";
+import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
 
 export function JobsScraperCriteria(props: ListFilters) {
   const { state } = useJobsScraper();

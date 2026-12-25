@@ -1,5 +1,5 @@
 export { DashboardGreeting } from "./components/dashboard-greeting";
-export { DashboardStats } from "./components/dashboard-stats";
+export { DashboardStats } from "./components/dashboard-stats.server";
 export { JumpBackIn } from "./components/jump-back-in";
-export { NewJobMatches } from "./components/new-job-matches";
-export { RecentTransactions } from "./components/recent-transactions";
+export { NewJobMatches } from "./components/new-job-matches.server";
+export { RecentTransactions } from "./components/recent-transactions.server";

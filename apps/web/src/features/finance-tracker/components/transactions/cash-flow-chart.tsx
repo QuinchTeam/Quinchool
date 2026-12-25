@@ -1,20 +1,23 @@
 "use client";
 
 import { ChartBarIcon } from "@phosphor-icons/react/dist/ssr/ChartBar";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/shared/components/ui/badge";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { manilaNowKey, niceTicks } from "@/features/finance-tracker/lib/chart";
-import { cn } from "@/lib/utils";
-import { formatMoney } from "@/features/finance-tracker/lib/format";
+} from "@/shared/components/ui/tooltip";
+import {
+  manilaNowKey,
+  niceTicks,
+} from "@/features/finance-tracker/utils/chart";
+import { cn } from "@/shared/utils/cn";
+import { formatMoney } from "@/features/finance-tracker/utils/format";
 import type {
   FinanceSummary,
   SummaryPeriod,
-} from "@/features/finance-tracker/lib/types";
-import { EmptyState } from "@/components/shared/empty-state";
+} from "@/features/finance-tracker/types/finance";
+import { EmptyState } from "@/shared/components/feedback/empty-state";
 import { TransactionDialog } from "./transaction-dialog";
 
 // Format Manila wall-clock buckets as UTC so the displayed time does not shift.

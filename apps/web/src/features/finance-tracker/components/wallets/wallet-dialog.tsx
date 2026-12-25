@@ -2,17 +2,17 @@
 
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { PlusCircleIcon } from "@phosphor-icons/react/dist/ssr/PlusCircle";
-import { AppIcon } from "@/components/ui/icon";
+import { AppIcon } from "@/shared/components/ui/icon";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import type { Wallet } from "@/features/finance-tracker/lib/types";
+} from "@/shared/components/ui/dialog";
+import type { Wallet } from "@/features/finance-tracker/types/finance";
 import { WalletForm } from "./wallet-form";
 
 export function WalletDialog({ wallet }: { wallet?: Wallet }) {

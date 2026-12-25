@@ -3,7 +3,7 @@
 import { ClipboardTextIcon } from "@phosphor-icons/react/dist/ssr/ClipboardText";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -13,10 +13,10 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { AppIcon } from "@/components/ui/icon";
-import { Textarea } from "@/components/ui/textarea";
-import { parsePastedBullets } from "@/features/career-profile/lib/normalize-pasted-text";
+} from "@/shared/components/ui/dialog";
+import { AppIcon } from "@/shared/components/ui/icon";
+import { Textarea } from "@/shared/components/ui/textarea";
+import { parsePastedBullets } from "@/features/career-profile/utils/normalize-pasted-text.pure";
 
 export function ImportBulletsDialog({
   onImport,

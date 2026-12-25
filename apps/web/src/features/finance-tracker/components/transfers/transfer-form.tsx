@@ -4,18 +4,18 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useId } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { DateTimePicker } from "@/components/shared/date-time-picker";
-import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { DateTimePicker } from "@/shared/components/forms/date-time-picker";
+import { Button } from "@/shared/components/ui/button";
+import { Form } from "@/shared/components/ui/form";
+import { Input } from "@/shared/components/ui/input";
+import { Textarea } from "@/shared/components/ui/textarea";
 import { useCreateTransfer } from "@/features/finance-tracker/hooks/use-transactions";
 import { useFinanceOverview } from "@/features/finance-tracker/hooks/use-wallets";
-import { toLocalDateTime } from "@/features/finance-tracker/lib/format";
+import { toLocalDateTime } from "@/features/finance-tracker/utils/format";
 import {
   type TransferFormValues,
   transferFormSchema,
-} from "@/features/finance-tracker/lib/schema";
+} from "@/features/finance-tracker/schemas/transactions";
 import { FinanceField } from "../shared/finance-field";
 import { WalletSelect } from "./wallet-select";
 

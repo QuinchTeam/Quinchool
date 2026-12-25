@@ -6,15 +6,15 @@ import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import { CardContent } from "@/components/ui/card";
-import { Form } from "@/components/ui/form";
+import { Button } from "@/shared/components/ui/button";
+import { CardContent } from "@/shared/components/ui/card";
+import { Form } from "@/shared/components/ui/form";
 import { AuthField } from "@/features/auth/components/auth-form-parts";
 import {
   type ForgetPasswordValues,
   forgetPasswordSchema,
-} from "@/features/auth/validations/auth";
-import { requestPasswordReset } from "@/lib/auth-client";
+} from "@/features/auth/schemas/auth";
+import { requestPasswordReset } from "@/shared/clients/auth";
 
 export function ForgetPasswordForm({ children }: { children: ReactNode }) {
   const initialEmail = useSearchParams().get("email") ?? "";

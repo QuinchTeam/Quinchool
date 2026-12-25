@@ -1,12 +1,12 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
 import {
   JOB_CLASSIFICATION_LABELS,
   JOB_CLASSIFICATIONS,
-} from "@/features/jobs-scraper/lib/constants";
-import type { SavedJob } from "@/features/jobs-scraper/lib/types";
+} from "@/features/jobs-scraper/constants/jobs";
+import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
 
 export function MoveJobActions({ job }: { job: SavedJob }) {
   const { updateClassification } = useJobsScraper();

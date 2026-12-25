@@ -8,16 +8,18 @@ import {
   useCareerProfile,
 } from "@/features/career-profile";
 import { ResumePdfPreview } from "@/features/resume-builder/components/resume-pdf-preview";
-import { TextModelSelector } from "@/components/shared/text-model-selector";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { AppIcon } from "@/components/ui/icon";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import {
+  TextModelSelector,
+  DEFAULT_TEXT_GENERATION_MODEL_ID,
+  type TextGenerationModelId,
+} from "@/features/text-generation";
+import { Button } from "@/shared/components/ui/button";
+import { Card } from "@/shared/components/ui/card";
+import { AppIcon } from "@/shared/components/ui/icon";
+import { Label } from "@/shared/components/ui/label";
+import { Textarea } from "@/shared/components/ui/textarea";
 import { useResumeBuilder } from "@/features/resume-builder/hooks/use-resume-builder";
-import { DEFAULT_TEXT_GENERATION_MODEL_ID } from "@/lib/ai/text-generation/models";
-import type { TextGenerationModelId } from "@/lib/ai/text-generation/types";
-import { applyTailoredResume } from "@/features/resume-builder/lib/resume";
+import { applyTailoredResume } from "@/features/resume-builder/tailoring/resume";
 
 export function ResumeTailor() {
   const [jobRequirement, setJobRequirement] = useState("");

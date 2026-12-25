@@ -11,4 +11,4 @@ export {
 } from "./components/scan-progress-card";
 export { ScraperSettingsForm } from "./components/settings/scraper-settings-form";
 export { SectionCard } from "./components/shared/section-card";
-export type { JobScraperState } from "./lib/types";
+export type { JobScraperState } from "./types/jobs";
