@@ -6,7 +6,7 @@ import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
 import { AppIcon } from "@/shared/components/ui/icon";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/shared/components/ui/button";
@@ -20,10 +20,14 @@ import {
   SheetTitle,
 } from "@/shared/components/ui/sheet";
 import { Skeleton } from "@/shared/components/ui/skeleton";
-import { useChats } from "@/features/chatbot/hooks/use-chats";
-import { useChatbotStore } from "@/features/chatbot/store/chatbot-store";
+import { useChats } from "@/features/chatbot/hooks/use-chats.query";
+import {
+  useDeleteChat,
+  useRenameChat,
+} from "@/features/chatbot/hooks/use-chats.mutation";
+import { useChatbotStore } from "@/features/chatbot/store/use-chatbot.store";
 import type { ChatSummary } from "@/features/chatbot/types/chat";
-import { useIsMobile } from "@/shared/hooks/use-mobile";
+import { useIsMobile } from "@/shared/hooks/use-is-mobile";
 import { cn } from "@/shared/utils/cn";
 
 const updated = new Intl.DateTimeFormat("en-PH", {
@@ -107,7 +111,10 @@ function ChatList({
   activeChatId?: string;
   onNavigate?: () => void;
 }) {
-  const { chats, isError, isLoading, remove, rename } = useChats();
+  const router = useRouter();
+  const { data: chats = [], isError, isLoading } = useChats();
+  const remove = useDeleteChat();
+  const rename = useRenameChat();
 
   return (
     <>
@@ -129,7 +136,13 @@ function ChatList({
                 key={chat.id}
                 chat={chat}
                 isActive={chat.id === activeChatId}
-                onDelete={() => remove.mutate(chat.id)}
+                onDelete={() =>
+                  remove.mutate(chat.id, {
+                    onSuccess: () => {
+                      if (activeChatId === chat.id) router.replace("/chatbot");
+                    },
+                  })
+                }
                 onNavigate={onNavigate}
                 onRename={(title) => rename.mutate({ chatId: chat.id, title })}
               />

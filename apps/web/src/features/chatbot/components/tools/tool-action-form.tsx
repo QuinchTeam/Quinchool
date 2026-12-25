@@ -3,7 +3,8 @@
 import { type FormEvent, useState } from "react";
 
 import { ToolFormFields } from "@/features/chatbot/components/tools/tool-form-fields";
-import type { ToolActionProps } from "@/features/chatbot/components/tools/types";
+import type { PendingToolAction } from "@/features/chatbot/types/chat";
+
 import { Button } from "@/shared/components/ui/button";
 import {
   Card,
@@ -11,6 +12,14 @@ import {
   CardFooter,
   CardHeader,
 } from "@/shared/components/ui/card";
+
+interface ToolActionProps {
+  action: PendingToolAction;
+  error: string;
+  isPending: boolean;
+  onDismiss: () => void;
+  onSubmit: (values: Record<string, unknown>) => void;
+}
 
 export function ToolActionForm({
   action,

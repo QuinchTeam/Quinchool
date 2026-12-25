@@ -11,7 +11,7 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@/shared/components/ui/input-group";
-import { useChatbotStore } from "@/features/chatbot/store/chatbot-store";
+import { useChatbotStore } from "@/features/chatbot/store/use-chatbot.store";
 
 export function ChatComposer({
   isPending,

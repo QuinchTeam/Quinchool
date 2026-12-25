@@ -1,3 +1,4 @@
+import type { ChatbotRequest } from "../schemas/chatbot";
 import type {
   ChatSummary,
   ChatTurn,
@@ -10,12 +11,15 @@ import { apiFetch, observeOperation } from "@/shared/observability/operation";
 
 const FALLBACK_ERROR = "The assistant could not respond.";
 
-export function listChats(): Promise<ChatSummary[]> {
-  return request<ChatSummary[]>("/chatbot/chats");
+export function listChats(signal: AbortSignal): Promise<ChatSummary[]> {
+  return request<ChatSummary[]>("/chatbot/chats", { signal });
 }
 
-export function getChat(chatId: string): Promise<StoredChat> {
-  return request<StoredChat>(`/chatbot/chats/${chatId}`);
+export function getChat(
+  chatId: string,
+  signal: AbortSignal,
+): Promise<StoredChat> {
+  return request<StoredChat>(`/chatbot/chats/${chatId}`, { signal });
 }
 
 export function renameChat({
@@ -35,11 +39,7 @@ export function deleteChat(chatId: string): Promise<void> {
   return request<void>(`/chatbot/chats/${chatId}`, { method: "DELETE" });
 }
 
-export async function sendChatMessage(body: {
-  chatId?: string;
-  content: string;
-  modelId: TextGenerationModelId;
-}): Promise<ChatTurn> {
+export async function sendChatMessage(body: ChatbotRequest): Promise<ChatTurn> {
   return observeOperation("chatbot.send-message", async () => {
     const turn = await request<ChatTurn>("/chatbot/messages", {
       method: "POST",
@@ -94,11 +94,12 @@ export function dismissToolAction(body: {
 
 async function request<T>(
   path: string,
-  init: { method?: string; body?: unknown } = {},
+  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
   return observeOperation("chatbot.request", async () => {
     const response = await apiFetch(apiUrl(path), {
       ...withCredentials,
+      signal: init.signal,
       method: init.method ?? "GET",
       headers: init.body ? { "Content-Type": "application/json" } : undefined,
       body: init.body ? JSON.stringify(init.body) : undefined,

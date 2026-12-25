@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { TEXT_GENERATION_MODEL_IDS } from "@/features/text-generation";
 
-export const chatMessageSchema = z.object({
+const chatMessageSchema = z.object({
   content: z.string().trim().min(1).max(8_000),
   role: z.enum(["user", "assistant"]),
 });

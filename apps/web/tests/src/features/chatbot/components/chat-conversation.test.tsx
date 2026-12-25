@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test, vi } from "vite-plus/test";
 
 import { ChatConversation } from "@/features/chatbot/components/chat-conversation";
+import { chatOptions } from "@/features/chatbot/hooks/chats.query";
 import { ApiError } from "@/shared/clients/http";
 
 vi.mock("next/navigation", () => ({
@@ -18,7 +19,7 @@ async function renderFailedChat(error: Error) {
     defaultOptions: { queries: { retry: false, retryOnMount: false } },
   });
   await client.prefetchQuery({
-    queryKey: ["chat", "saved"],
+    queryKey: chatOptions("saved").queryKey,
     queryFn: () => Promise.reject(error),
   });
   return renderToStaticMarkup(

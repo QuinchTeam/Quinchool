@@ -10,7 +10,7 @@ import {
   ChatMessage,
 } from "@/features/chatbot/components/chat-message";
 import { ChatThinking } from "@/features/chatbot/components/chat-thinking";
-import type { ChatbotActions } from "@/features/chatbot/hooks/use-chatbot";
+import type { ChatbotActions } from "@/features/chatbot/hooks/use-chat-conversation.workflow";
 import type { DisplayMessage } from "@/features/chatbot/types/chat";
 
 export function ChatMessages({

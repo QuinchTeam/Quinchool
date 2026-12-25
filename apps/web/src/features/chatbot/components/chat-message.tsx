@@ -5,8 +5,8 @@ import { AppIcon } from "@/shared/components/ui/icon";
 import Image from "next/image";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Badge } from "@/shared/components/ui/badge";
-import { resolveToolAction } from "@/features/chatbot/components/tools/registry";
-import type { ChatbotActions } from "@/features/chatbot/hooks/use-chatbot";
+import { ToolActionForm } from "./tools/tool-action-form";
+import type { ChatbotActions } from "@/features/chatbot/hooks/use-chat-conversation.workflow";
 import type { DisplayMessage } from "@/features/chatbot/types/chat";
 import { getBackupModelName } from "@/features/text-generation";
 
@@ -49,7 +49,6 @@ export function ChatMessage({
 
   const pending = message.pendingAction;
   const backup = getBackupModelName(requestedModelId, message.modelId);
-  const ToolAction = pending ? resolveToolAction(pending.domain) : null;
 
   return (
     <article className="flex gap-3">
@@ -73,8 +72,8 @@ export function ChatMessage({
             </ReactMarkdown>
           </div>
         ) : null}
-        {pending && ToolAction && !message.actionOutcome ? (
-          <ToolAction
+        {pending && !message.actionOutcome ? (
+          <ToolActionForm
             action={pending}
             error={action.error}
             isPending={action.isPending}

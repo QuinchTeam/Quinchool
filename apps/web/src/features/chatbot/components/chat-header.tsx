@@ -13,14 +13,14 @@ import {
   FormItem,
   FormMessage,
 } from "@/shared/components/ui/form";
-import { useChats } from "@/features/chatbot/hooks/use-chats";
+import { useRenameChat } from "@/features/chatbot/hooks/use-chats.mutation";
 import {
   chatTitleSchema,
   type ChatTitle,
 } from "@/features/chatbot/schemas/chatbot";
 
 import { Button } from "@/shared/components/ui/button";
-import { useChatbotStore } from "@/features/chatbot/store/chatbot-store";
+import { useChatbotStore } from "@/features/chatbot/store/use-chatbot.store";
 
 export function ChatHeader({
   chatId,
@@ -29,8 +29,9 @@ export function ChatHeader({
   chatId?: string;
   title: string | null;
 }) {
-  const { isListOpen, toggleList } = useChatbotStore();
-  const { rename } = useChats();
+  const isListOpen = useChatbotStore((state) => state.isListOpen);
+  const toggleList = useChatbotStore((state) => state.toggleList);
+  const rename = useRenameChat();
   const [isEditing, setEditing] = useState(false);
   const form = useForm<ChatTitle>({
     resolver: zodResolver(chatTitleSchema),
