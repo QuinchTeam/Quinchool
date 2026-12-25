@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-
-import { ResumePage } from "@/features/resume-builder/components/resume-page";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = { title: "Resume - Quinchool" };
 
 export default function Page() {
-  return <ResumePage />;
+  return redirect("/resume/resume-tailor");
 }

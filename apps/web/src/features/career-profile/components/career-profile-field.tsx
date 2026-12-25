@@ -26,6 +26,7 @@ export function CareerProfileField({
   multiline = false,
   name,
   optional = false,
+  variant,
   ...props
 }: Pick<
   ComponentProps<typeof Input>,
@@ -80,7 +81,7 @@ export function CareerProfileField({
           }}
         />
       ) : (
-        <Input {...control} />
+        <Input {...control} variant={variant} />
       )}
       <FieldError id={errorId} message={fieldState.error?.message} />
     </div>

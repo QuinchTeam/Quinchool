@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ChatbotPage } from "@/features/chatbot/components/chatbot-page";
+import { ChatConversation } from "@/features/chatbot/components/chat-conversation";
 
 export const metadata: Metadata = { title: "Chatbot - Quinchool" };
 
@@ -11,5 +11,9 @@ export default async function Page({
 }) {
   const { chatId } = await params;
 
-  return <ChatbotPage chatId={chatId} />;
+  return (
+    <div className="flex min-w-0 flex-1 flex-col">
+      <ChatConversation chatId={chatId} />
+    </div>
+  );
 }

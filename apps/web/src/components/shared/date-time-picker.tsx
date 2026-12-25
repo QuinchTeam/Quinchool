@@ -5,6 +5,7 @@ import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock";
 import { format, parse } from "date-fns";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Listbox } from "@/components/ui/listbox";
 import { Calendar } from "@/components/ui/calendar";
 import { AppIcon } from "@/components/ui/icon";
 import {
@@ -149,11 +150,7 @@ function TimeColumn({
   onSelect: (value: number) => void;
 }) {
   return (
-    <div
-      role="listbox"
-      aria-label={label}
-      className="no-scrollbar relative flex max-h-64 flex-col gap-1 overflow-y-auto"
-    >
+    <Listbox variant="column" aria-label={label}>
       {options.map(([value, text]) => (
         <Button
           key={value}
@@ -183,6 +180,6 @@ function TimeColumn({
           {text}
         </Button>
       ))}
-    </div>
+    </Listbox>
   );
 }

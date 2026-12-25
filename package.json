@@ -18,7 +18,7 @@
     "lint": "pnpm --filter @quinchool/web lint",
     "lint:tailwind": "pnpm --filter @quinchool/web lint:tailwind",
     "prepare": "husky && pnpm --filter @quinchool/observability build",
-    "check": "pnpm --filter @quinchool/web check",
+    "check": "pnpm lint:tailwind && pnpm --filter @quinchool/web check",
     "test": "pnpm --filter @quinchool/web test"
   },
   "devDependencies": {

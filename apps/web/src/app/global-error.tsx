@@ -1,11 +1,35 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import { useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  captureOperationError,
+  pageDomain,
+} from "@/lib/observability/operation";
 
-import { GlobalErrorPage } from "@/components/shared/global-error-page";
-
-export default function GlobalError(
-  props: ComponentProps<typeof GlobalErrorPage>,
-) {
-  return <GlobalErrorPage {...props} />;
+export default function GlobalError({
+  error,
+  retry,
+}: {
+  error: Error & { digest?: string };
+  retry: () => void;
+}) {
+  useEffect(
+    () =>
+      captureOperationError(
+        `${pageDomain(window.location.pathname)}.layout`,
+        error,
+      ),
+    [error],
+  );
+  return (
+    <html lang="en">
+      <body>
+        <h2>Something went wrong.</h2>
+        <Button type="button" onClick={retry}>
+          Try again
+        </Button>
+      </body>
+    </html>
+  );
 }

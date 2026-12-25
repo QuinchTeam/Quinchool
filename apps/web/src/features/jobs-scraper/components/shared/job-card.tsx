@@ -125,9 +125,8 @@ export function JobCard({
               Stack
               <Tooltip>
                 <TooltipTrigger
-                  render={<button type="button" />}
+                  render={<Button control="info" type="button" />}
                   aria-label="What the highlighted stack means"
-                  className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <AppIcon icon={InfoIcon} className="size-4" />
                 </TooltipTrigger>

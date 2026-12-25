@@ -34,7 +34,23 @@ const autofillTag = (
   </span>
 );
 
-type InputProps = React.ComponentProps<"input"> & {
+export type TextInputProps = Omit<React.ComponentProps<"input">, "type"> & {
+  type?:
+    | "text"
+    | "email"
+    | "password"
+    | "url"
+    | "search"
+    | "tel"
+    | "number"
+    | "date"
+    | "month"
+    | "time"
+    | "datetime-local"
+    | "week";
+};
+
+type InputProps = TextInputProps & {
   variant?: keyof typeof iconVariants | "password" | "date";
 };
 
@@ -68,11 +84,7 @@ function Input({
 }
 
 // Only InputGroupInput uses the bare input; page forms use Input.
-function InputBase({
-  className,
-  type,
-  ...props
-}: React.ComponentProps<"input">) {
+function InputBase({ className, type, ...props }: TextInputProps) {
   return (
     <InputPrimitive
       type={type}
@@ -86,7 +98,7 @@ function InputBase({
   );
 }
 
-function PasswordInput({ className, ...props }: React.ComponentProps<"input">) {
+function PasswordInput({ className, ...props }: TextInputProps) {
   const [visible, setVisible] = useState(false);
   return (
     <InputGroup className={className}>
@@ -109,11 +121,7 @@ function PasswordInput({ className, ...props }: React.ComponentProps<"input">) {
   );
 }
 
-function DateInput({
-  className,
-  type = "date",
-  ...props
-}: React.ComponentProps<"input">) {
+function DateInput({ className, type = "date", ...props }: TextInputProps) {
   return (
     <InputGroup className={className}>
       <InputGroupInput
@@ -145,3 +153,48 @@ function DateInput({
 }
 
 export { Input, InputBase };
+
+export function HiddenFileInput(
+  props: Omit<React.ComponentProps<"input">, "type" | "hidden" | "value">,
+) {
+  return <input {...props} type="file" hidden />;
+}
+
+export function ColorInput({
+  value,
+  ...props
+}: Omit<React.ComponentProps<"input">, "type" | "value" | "className"> & {
+  value: string;
+}) {
+  // Draw the swatch ourselves because native picker padding differs across browsers.
+  return (
+    <span className="relative flex size-12 shrink-0 items-center justify-center rounded-sm border p-1 focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/25">
+      <span
+        className="size-full rounded-xs"
+        style={{ backgroundColor: value }}
+      />
+      <input
+        {...props}
+        type="color"
+        value={value}
+        className="absolute inset-0 size-full cursor-pointer opacity-0"
+      />
+    </span>
+  );
+}
+
+export function InputSuggestions({
+  id,
+  options,
+}: {
+  id: string;
+  options: string[];
+}) {
+  return (
+    <datalist id={id}>
+      {options.map((option) => (
+        <option key={option} value={option} />
+      ))}
+    </datalist>
+  );
+}

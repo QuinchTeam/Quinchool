@@ -1,6 +1,5 @@
 "use client";
 
-import { AppHeader } from "@/components/shared/app-header";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
@@ -25,7 +24,7 @@ import {
   textGenerationSchema,
 } from "@/lib/ai/text-generation/validations";
 
-export function TextGenerationPage() {
+export function TextGenerationForm() {
   const generateText = useTextGeneration();
   const backup = getBackupModelName(
     generateText.variables?.modelId,
@@ -40,8 +39,7 @@ export function TextGenerationPage() {
   });
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6 p-6">
-      <AppHeader title="Text Generation" />
+    <>
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit((values) => generateText.mutate(values))}
@@ -100,6 +98,6 @@ export function TextGenerationPage() {
           </p>
         </section>
       )}
-    </div>
+    </>
   );
 }

@@ -1,9 +1,22 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import {
+  RouteErrorActions,
+  RouteErrorHeader,
+  type RouteErrorProps,
+} from "@/components/shared/route-error";
+import { Empty } from "@/components/ui/empty";
 
-import { ErrorPage } from "@/components/shared/error-page";
-
-export default function Error(props: ComponentProps<typeof ErrorPage>) {
-  return <ErrorPage {...props} />;
+export default function Error({ error, retry }: RouteErrorProps) {
+  return (
+    <main
+      role="alert"
+      className="flex min-h-svh w-full items-center justify-center p-6"
+    >
+      <Empty className="max-w-md border border-dashed border-destructive/30 bg-destructive/5">
+        <RouteErrorHeader error={error} />
+        <RouteErrorActions retry={retry} />
+      </Empty>
+    </main>
+  );
 }

@@ -102,10 +102,10 @@ export function ChatHeader({
         ) : (
           <h1 className="min-w-0 text-left text-base font-medium">
             {chatId ? (
-              <button
+              <Button
+                control="editableTitle"
                 type="button"
                 aria-label="Edit chat title"
-                className="flex max-w-full cursor-text items-center rounded px-2 py-1 hover:bg-muted focus-visible:outline-ring"
                 onClick={() => {
                   form.reset({ title: title ?? "" });
                   rename.reset();
@@ -113,7 +113,7 @@ export function ChatHeader({
                 }}
               >
                 <span className="truncate">{title || "New chat"}</span>
-              </button>
+              </Button>
             ) : (
               title
             )}

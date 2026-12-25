@@ -1,15 +1,16 @@
 "use client";
 
-import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
 import { AppIcon } from "@/components/ui/icon";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
@@ -32,7 +33,8 @@ const updated = new Intl.DateTimeFormat("en-PH", {
 
 // Use a flex sibling; another SidebarProvider would share the nav cookie and shortcut.
 // On mobile the list opens as a sheet instead, so it never squeezes the conversation.
-export function ChatListSidebar({ activeChatId }: { activeChatId?: string }) {
+export function ChatListSidebar() {
+  const { chatId: activeChatId } = useParams<{ chatId?: string }>();
   const isOpen = useChatbotStore((state) => state.isListOpen);
   const setListOpen = useChatbotStore((state) => state.setListOpen);
   const isMobile = useIsMobile();
@@ -121,14 +123,7 @@ function ChatList({
           Could not load your chats.
         </p>
       ) : chats.length === 0 ? null : (
-        <details open className="group/recent">
-          <summary className="flex cursor-pointer list-none items-center gap-1 px-4 py-2 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-            Recent
-            <CaretDownIcon
-              weight="regular"
-              className="size-3 transition-transform group-not-open/recent:-rotate-90"
-            />
-          </summary>
+        <Disclosure open label="Recent">
           <ul className="grid gap-1">
             {chats.map((chat) => (
               <ChatRow
@@ -141,7 +136,7 @@ function ChatList({
               />
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
     </>
   );

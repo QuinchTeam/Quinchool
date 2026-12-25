@@ -14,12 +14,6 @@ import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { AppIcon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  LevelsSection,
-  RolesSection,
-  TechnologiesSection,
-} from "@/features/jobs-scraper/components/settings/criteria-sections";
-import { LocationsSection } from "@/features/jobs-scraper/components/settings/locations-section";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper";
 import {
   type JobScraperConfig,
@@ -28,7 +22,11 @@ import {
 
 const FORM_ID = "job-scraper-settings";
 
-export function JobsScraperSettingsPage() {
+export function ScraperSettingsForm({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { error, isLoading, refetch, saveConfig, state } = useJobsScraper();
   const form = useForm<JobScraperConfig>({
     resolver: zodResolver(jobScraperConfigSchema),
@@ -47,7 +45,7 @@ export function JobsScraperSettingsPage() {
   }
 
   return (
-    <main className="min-h-full">
+    <>
       <div className="px-6 pt-6">
         <AppHeader
           icon={SlidersHorizontalIcon}
@@ -92,15 +90,12 @@ export function JobsScraperSettingsPage() {
               )}
               className="grid gap-6 lg:grid-cols-2"
             >
-              <LocationsSection />
-              <RolesSection />
-              <LevelsSection />
-              <TechnologiesSection />
+              {children}
             </form>
           </Form>
         )}
       </div>
-    </main>
+    </>
   );
 }
 

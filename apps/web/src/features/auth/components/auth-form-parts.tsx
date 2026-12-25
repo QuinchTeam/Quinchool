@@ -1,18 +1,17 @@
-import Image from "next/image";
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { Control, FieldPath, FieldValues } from "react-hook-form";
+import {
+  type Control,
+  type FieldPath,
+  type FieldValues,
+  useWatch,
+} from "react-hook-form";
 
 import { DitherCanvas } from "@/components/shared/dither-canvas";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { CardFooter } from "@/components/ui/card";
 import {
   FormControl,
   FormField,
@@ -35,48 +34,6 @@ export function AuthDither({ scene }: { scene: AuthScene }) {
       <div className="size-full overflow-hidden rounded-md bg-muted text-primary">
         <DitherCanvas scene={AUTH_SCENES[scene]} className="size-full" />
       </div>
-    </div>
-  );
-}
-
-export function AuthCard({
-  title,
-  description,
-  scene,
-  footer,
-  children,
-}: {
-  title: string;
-  description: string;
-  scene: AuthScene;
-  footer: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex w-full max-w-md flex-col items-center gap-6">
-      <div className="flex items-center gap-2">
-        <Image
-          src="/quinchool-icon-v2.webp"
-          alt=""
-          width={40}
-          height={40}
-          className="size-10 shrink-0"
-        />
-        <span className="font-display text-xl font-bold uppercase">
-          Quinchool
-        </span>
-      </div>
-      <Card className="w-full">
-        <CardHeader className="flex items-center gap-4">
-          <AuthDither scene={scene} />
-          <div className="grid gap-0.5">
-            <CardTitle>{title}</CardTitle>
-            <CardDescription>{description}</CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent>{children}</CardContent>
-        <CardFooter className="justify-center">{footer}</CardFooter>
-      </Card>
     </div>
   );
 }
@@ -146,19 +103,24 @@ export function AuthLink({
   );
 }
 
-export function AuthFooter({
-  text,
-  href,
-  linkLabel,
-}: {
+type AuthFooterProps = {
   text: string;
   href: string;
   linkLabel: string;
-}) {
+};
+
+export function AuthFooter({ text, href, linkLabel }: AuthFooterProps) {
   return (
-    <div className="flex items-center justify-center gap-1 text-sm text-muted-foreground">
-      <span>{text}</span>
-      <AuthLink href={href}>{linkLabel}</AuthLink>
-    </div>
+    <CardFooter className="justify-center">
+      <div className="flex items-center justify-center gap-1 text-sm text-muted-foreground">
+        <span>{text}</span>
+        <AuthLink href={href}>{linkLabel}</AuthLink>
+      </div>
+    </CardFooter>
   );
+}
+
+export function AuthEmailFooter({ href, ...props }: AuthFooterProps) {
+  const email = useWatch<{ email: string }>({ name: "email" });
+  return <AuthFooter {...props} href={withEmail(href, email)} />;
 }

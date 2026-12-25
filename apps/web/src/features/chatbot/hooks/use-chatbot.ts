@@ -17,6 +17,15 @@ import type {
   DisplayMessage,
   PendingToolAction,
 } from "@/features/chatbot/lib/types";
+import { ApiError } from "@/lib/api";
+
+function isMissingChat(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    error.status === 404 &&
+    error.code === "CHAT_NOT_FOUND"
+  );
+}
 
 // Keep only optimistic state here; persisted history comes from the server.
 export function useChatbot(chatId?: string) {
@@ -32,6 +41,7 @@ export function useChatbot(chatId?: string) {
     queryKey: ["chat", chatId],
     queryFn: () => getChat(chatId as string),
     enabled: Boolean(chatId),
+    retry: (count, error) => !isMissingChat(error) && count < 3,
   });
 
   // Show the optimistic bubble until server history includes the reply.
@@ -134,6 +144,9 @@ export function useChatbot(chatId?: string) {
     endRef,
     error: reply.error?.message ?? "",
     isLoading: chat.isLoading,
+    missing: isMissingChat(chat.error),
+    loadError: chat.data ? null : chat.error,
+    reload: () => void chat.refetch(),
     isPending: reply.isPending || action.isPending,
     messages,
     retry: () => reply.variables && sendMessage(reply.variables.content),

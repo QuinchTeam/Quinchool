@@ -2,6 +2,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   lint: {
+    jsPlugins: ["./apps/web/scripts/web-lint.mjs"],
     ignorePatterns: [
       "**/.next/**",
       "**/next-env.d.ts",
@@ -11,7 +12,17 @@ export default defineConfig({
     plugins: ["typescript"],
     options: { typeAware: true, typeCheck: true },
     overrides: [
-      { files: ["apps/web/**"], plugins: ["react", "nextjs", "typescript"] },
+      {
+        files: ["apps/web/**"],
+        plugins: ["react", "nextjs", "typescript"],
+        rules: {
+          "quinchool/shared-ui": "error",
+        },
+      },
+      {
+        files: ["apps/web/src/app/**/*.{js,jsx,ts,tsx}"],
+        rules: { "quinchool/app-router": "error" },
+      },
     ],
   },
   fmt: {

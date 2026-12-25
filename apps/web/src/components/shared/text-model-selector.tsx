@@ -13,6 +13,7 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from "@/components/ui/combobox";
+import { Listbox } from "@/components/ui/listbox";
 import { Label } from "@/components/ui/label";
 import {
   TEXT_GENERATION_MODELS,
@@ -149,10 +150,10 @@ function CanvasTextModelSelector({
     <div className="grid gap-2">
       <Label>{label}</Label>
       <div ref={wrapperRef} className="relative">
-        <button
+        <Button
+          control="listTrigger"
           aria-expanded={open}
           aria-haspopup="listbox"
-          className="nodrag flex h-9 w-full items-center justify-between rounded-md border border-input bg-card px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 dark:bg-input/30"
           onClick={() => setOpen((current) => !current)}
           onPointerDown={(event) => event.stopPropagation()}
           type="button"
@@ -169,19 +170,16 @@ function CanvasTextModelSelector({
             className="size-4 shrink-0 opacity-50"
             icon={CaretDownIcon}
           />
-        </button>
+        </Button>
         {open ? (
-          <div
-            className="nodrag nowheel absolute top-full right-0 left-0 z-50 mt-1 max-h-60 overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
-            role="listbox"
-          >
+          <Listbox variant="popup" aria-label={label}>
             {models.map((model) => {
               const selected = model.id === value;
 
               return (
-                <button
+                <Button
+                  control="listOption"
                   aria-selected={selected}
-                  className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground"
                   key={model.id}
                   onClick={() => {
                     onValueChange(model.id);
@@ -194,10 +192,10 @@ function CanvasTextModelSelector({
                   <ModelIcon className="size-4 shrink-0" modelId={model.id} />
                   <span className="min-w-0 flex-1 truncate">{model.name}</span>
                   {selected ? <CheckIcon className="size-4 shrink-0" /> : null}
-                </button>
+                </Button>
               );
             })}
-          </div>
+          </Listbox>
         ) : null}
       </div>
     </div>

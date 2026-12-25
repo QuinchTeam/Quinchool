@@ -47,11 +47,28 @@ const buttonVariants = cva(
   },
 );
 
+const controlStyles = {
+  avatar:
+    "group relative shrink-0 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+  dismiss:
+    "rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/20",
+  editableTitle:
+    "flex max-w-full cursor-text items-center rounded px-2 py-1 hover:bg-muted focus-visible:outline-ring",
+  info: "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  listOption:
+    "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground",
+  listTrigger:
+    "nodrag flex h-9 w-full items-center justify-between rounded-md border border-input bg-card px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 dark:bg-input/30",
+  swatch:
+    "size-12 rounded-sm border-2 border-transparent outline-offset-2 aria-pressed:border-foreground focus-visible:outline-2 focus-visible:outline-ring",
+} as const;
+
 function Button({
   className,
   variant = "default",
   size = "default",
   rounded = "full",
+  control,
   loading = false,
   loadingText,
   disabled,
@@ -59,6 +76,8 @@ function Button({
   ...props
 }: ButtonPrimitive.Props &
   VariantProps<typeof buttonVariants> & {
+    // Custom controls such as color swatches supply their own sizing and appearance.
+    control?: keyof typeof controlStyles;
     loading?: boolean;
     // Gerund shown next to the spinner, e.g. "Saving...". Omit on icon-only buttons.
     loadingText?: string;
@@ -66,7 +85,11 @@ function Button({
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, rounded, className }))}
+      className={
+        control
+          ? cn(controlStyles[control], className)
+          : cn(buttonVariants({ variant, size, rounded, className }))
+      }
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...props}

@@ -1,10 +1,8 @@
-import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
-import { AppHeader } from "@/components/shared/app-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-function TextSkeleton({
+export function TextSkeleton({
   className,
   text,
 }: {
@@ -126,87 +124,5 @@ export function TransactionsLoading() {
         </div>
       ))}
     </output>
-  );
-}
-
-export function FinanceLoading() {
-  return (
-    <div className="flex w-full min-w-0 flex-col gap-8 p-6" aria-busy="true">
-      <AppHeader
-        icon={WalletIcon}
-        title="Finance Tracker"
-        description="Track your wallets, income, and spending in one place."
-      >
-        <TextSkeleton className="h-14 px-6" text="+ Add wallet" />
-        <TextSkeleton className="h-14 px-6" text="⇆ Transfer" />
-        <TextSkeleton className="h-14 px-6" text="+ Add transaction" />
-      </AppHeader>
-      <BalanceSkeleton />
-      <section className="grid min-w-0 gap-4">
-        <h2 className="text-lg font-semibold">Wallets</h2>
-        <WalletsSkeleton />
-      </section>
-      <section className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">Cash Flow</h2>
-          <TextSkeleton
-            className="h-12 px-3"
-            text="Today This Week This Month This Year"
-          />
-        </div>
-        <CashFlowSkeleton />
-      </section>
-      <section className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">Recent Transactions</h2>
-          <TextSkeleton className="h-12 px-5" text="View history >" />
-        </div>
-        <TransactionsLoading />
-      </section>
-    </div>
-  );
-}
-
-export function FinanceHistoryLoading() {
-  return (
-    <div className="flex w-full min-w-0 flex-col gap-6 p-6" aria-busy="true">
-      <AppHeader title="Transaction History">
-        <TextSkeleton className="h-14 px-6" text="< Back to Finance Tracker" />
-        <TextSkeleton className="h-14 px-6" text="+ Add transaction" />
-      </AppHeader>
-      <Card>
-        <CardHeader>
-          <CardTitle>Filter History</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <Skeleton className="h-14 sm:col-span-2" />
-            {["wallet", "type", "period", "sort"].map((field) => (
-              <Skeleton key={field} className="h-14" />
-            ))}
-          </div>
-          <TextSkeleton
-            className="text-sm"
-            text="[] Hide transfers between wallets"
-          />
-        </CardContent>
-      </Card>
-      <section className="min-w-0 border-t">
-        <TransactionsLoading />
-      </section>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-        <TextSkeleton
-          className="text-sm"
-          text="Showing 1–20 of 000 transactions"
-        />
-        <div className="flex items-center gap-1">
-          <TextSkeleton className="h-14 px-6" text="< Previous" />
-          {[1, 2, 3].map((page) => (
-            <Skeleton key={page} className="size-14" />
-          ))}
-          <TextSkeleton className="h-14 px-6" text="Next >" />
-        </div>
-      </div>
-    </div>
   );
 }

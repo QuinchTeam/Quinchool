@@ -11,3 +11,16 @@
 ## Adding Tests
 
 Tests live in a dedicated `tests/` folder at the same level as `src/`. The `tests/src/` tree mirrors `src/` exactly (`tests/src/features/<feature>/...`), containing only test files.
+
+## App Router composition
+
+- Compose route UI in the special file itself. Keep feature state, forms, hooks, and interactions in feature components. A re-export, a lone screen component, or a fragment or Suspense around that screen delegates the whole route.
+- Use Server Components for `page`, `layout`, `template`, `loading`, `not-found`, `global-not-found`, `forbidden`, `unauthorized`, and `default`. Use `"use client"` in `error` and `global-error`. Compose the document shell in `global-error`.
+- Use Next.js navigation exits for redirect-only routes. An empty parallel route fallback can return `null`. Keep HTTP handlers in `apps/api`.
+- The Oxlint rule `quinchool/app-router` checks client directives and forbids route handlers. Review route composition manually.
+
+## Shared UI controls
+
+- Use named imports from `@/components/ui/*` throughout web. Compose these in feature components. Native controls and third-party UI primitives belong inside `src/components/ui/`.
+- If a control or appearance is missing, describe the gap to the user and agree on the new UI before extending the shared library. Do not work around it with a clickable container, a feature-local imitation, or a lint suppression.
+- Keep semantic HTML for structure, including forms, fieldsets, legends, headings, and links. The `quinchool/shared-ui` rule checks direct native JSX controls and static imports and re-exports of known UI libraries. Review component reuse manually.

@@ -5,7 +5,7 @@ import { useId } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ColorInput, Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -147,10 +147,10 @@ export function WalletForm({
             render={({ field }) => (
               <div className="flex flex-wrap items-center gap-2">
                 {WALLET_COLORS.map((color) => (
-                  <button
+                  <Button
+                    control="swatch"
                     key={color}
                     type="button"
-                    className="size-12 rounded-sm border-2 border-transparent outline-offset-2 aria-pressed:border-foreground focus-visible:outline-2 focus-visible:outline-ring"
                     style={{ backgroundColor: color }}
                     aria-label={`Color ${color}`}
                     title={color}
@@ -158,21 +158,12 @@ export function WalletForm({
                     onClick={() => field.onChange(color)}
                   />
                 ))}
-                {/* Draw the swatch ourselves because native picker padding differs across browsers. */}
-                <span className="relative flex size-12 shrink-0 items-center justify-center rounded-sm border p-1 focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/25">
-                  <span
-                    className="size-full rounded-xs"
-                    style={{ backgroundColor: field.value }}
-                  />
-                  <input
-                    id={`${prefix}-color`}
-                    type="color"
-                    className="absolute inset-0 size-full cursor-pointer opacity-0"
-                    {...field}
-                    title="Custom color"
-                    aria-label="Custom color"
-                  />
-                </span>
+                <ColorInput
+                  id={`${prefix}-color`}
+                  {...field}
+                  title="Custom color"
+                  aria-label="Custom color"
+                />
               </div>
             )}
           />

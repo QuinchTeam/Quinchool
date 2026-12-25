@@ -7,10 +7,18 @@
     "**/dist/**",
     "**/dist-test/**"
   ],
+  "jsPlugins": ["./apps/web/scripts/web-lint.mjs"],
   "overrides": [
     {
+      "files": ["apps/web/src/app/**/*.{js,jsx,ts,tsx}"],
+      "rules": { "quinchool/app-router": "error" }
+    },
+    {
       "files": ["apps/web/**"],
-      "plugins": ["react", "nextjs", "typescript"]
+      "plugins": ["react", "nextjs", "typescript"],
+      "rules": {
+        "quinchool/shared-ui": "error"
+      }
     }
   ]
 }

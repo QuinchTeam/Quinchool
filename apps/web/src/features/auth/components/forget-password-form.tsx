@@ -2,30 +2,26 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useSearchParams } from "next/navigation";
+import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { CardContent } from "@/components/ui/card";
 import { Form } from "@/components/ui/form";
-import {
-  AuthCard,
-  AuthField,
-  AuthFooter,
-  withEmail,
-} from "@/features/auth/components/auth-form-parts";
+import { AuthField } from "@/features/auth/components/auth-form-parts";
 import {
   type ForgetPasswordValues,
   forgetPasswordSchema,
 } from "@/features/auth/validations/auth";
 import { requestPasswordReset } from "@/lib/auth-client";
 
-export function ForgetPasswordPage() {
+export function ForgetPasswordForm({ children }: { children: ReactNode }) {
   const initialEmail = useSearchParams().get("email") ?? "";
   const form = useForm<ForgetPasswordValues>({
     resolver: zodResolver(forgetPasswordSchema),
     defaultValues: { email: initialEmail },
   });
-  const email = form.watch("email");
 
   async function onSubmit(values: ForgetPasswordValues) {
     const { error } = await requestPasswordReset({
@@ -40,19 +36,8 @@ export function ForgetPasswordPage() {
   }
 
   return (
-    <AuthCard
-      title="Forgot password"
-      scene="forget"
-      description="Enter your email and we'll send you a reset link."
-      footer={
-        <AuthFooter
-          text="Remembered it?"
-          href={withEmail("/auth/login", email)}
-          linkLabel="Sign in"
-        />
-      }
-    >
-      <Form {...form}>
+    <Form {...form}>
+      <CardContent>
         <form
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-4"
@@ -74,7 +59,8 @@ export function ForgetPasswordPage() {
             Send reset link
           </Button>
         </form>
-      </Form>
-    </AuthCard>
+      </CardContent>
+      {children}
+    </Form>
   );
 }

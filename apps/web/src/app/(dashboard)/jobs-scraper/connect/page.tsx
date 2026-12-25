@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { LaptopIcon } from "@phosphor-icons/react/dist/ssr/Laptop";
+import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
 import { ConnectRunner } from "@/features/jobs-scraper/components/connect-runner";
 
 export const metadata: Metadata = {
@@ -8,5 +10,11 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <ConnectRunner />;
+  return (
+    <main className="mx-auto max-w-lg p-6">
+      <SectionCard icon={LaptopIcon} title="Connect device">
+        <ConnectRunner />
+      </SectionCard>
+    </main>
+  );
 }

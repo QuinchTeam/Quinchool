@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 
-import { FinanceTrackerPage } from "@/features/finance-tracker/components/finance-tracker-page";
+import { FinanceSession } from "@/features/finance-tracker/components/finance-session";
+import { FinanceDashboard } from "@/features/finance-tracker/components/finance-dashboard";
 
 export const metadata: Metadata = { title: "Finance Tracker - Quinchool" };
 
 export default function Page() {
-  return <FinanceTrackerPage />;
+  return (
+    <FinanceSession>
+      <FinanceDashboard />
+    </FinanceSession>
+  );
 }

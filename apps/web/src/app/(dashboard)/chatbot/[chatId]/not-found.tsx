@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -9,19 +10,21 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 
-export function NotFoundPage() {
+export const metadata: Metadata = { title: "Chat Not Found - Quinchool" };
+
+export default function NotFound() {
   return (
     <main className="flex flex-1 items-center justify-center p-6">
       <Empty>
         <EmptyHeader>
-          <EmptyTitle className="text-4xl">404</EmptyTitle>
+          <EmptyTitle className="text-4xl">Chat not found</EmptyTitle>
           <EmptyDescription>
-            This page doesn&apos;t exist or was moved.
+            This conversation is no longer available.
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button nativeButton={false} render={<Link href="/" />}>
-            Back to home
+          <Button nativeButton={false} render={<Link href="/chatbot" />}>
+            Start a new chat
           </Button>
         </EmptyContent>
       </Empty>

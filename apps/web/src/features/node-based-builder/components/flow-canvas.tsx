@@ -30,7 +30,7 @@ function useSsrSafeColorMode(): ColorMode {
   return mounted && resolvedTheme === "dark" ? "dark" : "light";
 }
 
-function CanvasContent() {
+export function FlowCanvas() {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const nodes = useFlowStore((state) => state.nodes);
   const edges = useFlowStore((state) => state.edges);
@@ -106,10 +106,4 @@ function CanvasContent() {
   );
 }
 
-export function NodeBasedFlowPage() {
-  return (
-    <ReactFlowProvider>
-      <CanvasContent />
-    </ReactFlowProvider>
-  );
-}
+export { ReactFlowProvider };

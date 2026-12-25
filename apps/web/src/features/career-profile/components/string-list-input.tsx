@@ -1,7 +1,9 @@
 "use client";
 
+import { InputSuggestions } from "@/components/ui/input";
 import { arrayMove } from "@dnd-kit/sortable";
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
+import { Button } from "@/components/ui/button";
 import { AppIcon } from "@/components/ui/icon";
 import { InputGroup, InputGroupInput } from "@/components/ui/input-group";
 import { useId, useState } from "react";
@@ -38,14 +40,10 @@ function Chip({
       )}
     >
       {value}
-      <button
-        type="button"
-        className="rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/20"
-        onClick={onRemove}
-      >
+      <Button control="dismiss" type="button" onClick={onRemove}>
         <AppIcon icon={XIcon} className="size-3" />
         <span className="sr-only">Remove {value}</span>
-      </button>
+      </Button>
     </span>
   );
 }
@@ -172,11 +170,7 @@ export function StringListInput({
         />
       </InputGroup>
       {allowedValues && (
-        <datalist id={suggestionsId}>
-          {allowedValues.map((option) => (
-            <option key={option} value={option} />
-          ))}
-        </datalist>
+        <InputSuggestions id={suggestionsId} options={allowedValues} />
       )}
     </>
   );

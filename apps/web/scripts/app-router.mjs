@@ -1,0 +1,48 @@
+import { basename, extname } from "node:path";
+
+const specialFiles = new Set([
+  "page",
+  "layout",
+  "template",
+  "loading",
+  "error",
+  "global-error",
+  "not-found",
+  "global-not-found",
+  "forbidden",
+  "unauthorized",
+  "default",
+  "route",
+]);
+
+export const appRouter = {
+  meta: {
+    type: "problem",
+    messages: {
+      route: "Keep HTTP handlers in apps/api.",
+      client:
+        "Keep this file a Server Component. Move interactions into child components.",
+      boundary:
+        "Next.js error boundaries require a top-level 'use client' directive.",
+    },
+  },
+  create(context) {
+    const name = basename(context.filename, extname(context.filename));
+    if (!specialFiles.has(name)) return {};
+
+    return {
+      Program(node) {
+        if (name === "route")
+          return context.report({ node, messageId: "route" });
+        const boundary = name === "error" || name === "global-error";
+        const client = node.body.find(
+          (item) => item.directive === "use client",
+        );
+        if (boundary && !client)
+          context.report({ node, messageId: "boundary" });
+        if (!boundary && client)
+          context.report({ node: client, messageId: "client" });
+      },
+    };
+  },
+};

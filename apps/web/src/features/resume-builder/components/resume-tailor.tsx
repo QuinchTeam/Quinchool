@@ -17,7 +17,7 @@ import { DEFAULT_TEXT_GENERATION_MODEL_ID } from "@/lib/ai/text-generation/model
 import type { TextGenerationModelId } from "@/lib/ai/text-generation/types";
 import { applyTailoredResume } from "@/features/resume-builder/lib/resume";
 
-export function ResumeTailorPage() {
+export function ResumeTailor() {
   const [jobRequirement, setJobRequirement] = useState("");
   const [modelId, setModelId] = useState<TextGenerationModelId>(
     DEFAULT_TEXT_GENERATION_MODEL_ID,
@@ -38,7 +38,7 @@ export function ResumeTailorPage() {
   }
 
   return (
-    <div className="flex w-full flex-col items-start gap-6 xl:min-h-0 xl:flex-1 xl:flex-row">
+    <>
       <Card variant="minimal" className="w-full shrink-0 gap-4 xl:w-md">
         <h2 className="font-semibold">Tailor to a job</h2>
         <TextModelSelector
@@ -81,6 +81,6 @@ export function ResumeTailorPage() {
         isLoading={isLoading || buildResume.isPending}
         profile={resumeProfile}
       />
-    </div>
+    </>
   );
 }

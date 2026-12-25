@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { RobotIcon } from "@phosphor-icons/react/dist/ssr/Robot";
 import { useEffect } from "react";
@@ -89,9 +90,9 @@ export function ScanOptionsForm() {
                     >
                       <legend className="sr-only">{device.name}</legend>
                       {device.providers.map((provider) => (
-                        <label
+                        <Label
                           key={provider}
-                          className="flex items-center gap-2 text-sm"
+                          className="mb-0 text-sm font-normal leading-normal"
                         >
                           <Checkbox
                             checked={
@@ -115,7 +116,7 @@ export function ScanOptionsForm() {
                           {(devices.data?.length ?? 0) > 1
                             ? " · " + device.name
                             : ""}
-                        </label>
+                        </Label>
                       ))}
                     </fieldset>
                   ))}

@@ -1,0 +1,54 @@
+import { fileURLToPath } from "node:url";
+import { RuleTester } from "vite-plus/lint/plugins-dev";
+import { describe, it } from "vite-plus/test";
+import plugin from "./web-lint.mjs";
+
+RuleTester.describe = describe;
+RuleTester.it = it;
+
+function example(code, messageId, path = "features/example.tsx") {
+  const filename = fileURLToPath(new URL("../src/" + path, import.meta.url));
+  return messageId
+    ? { filename, code, errors: [{ messageId }] }
+    : { filename, code };
+}
+
+new RuleTester().run("quinchool/shared-ui", plugin.rules["shared-ui"], {
+  valid: [
+    example("<input />", null, "components/ui/input.tsx"),
+    example('import { Button } from "@/components/ui/button"; <Button />'),
+    example(
+      'import { Input as Field } from "@/components/ui/input"; <Field />',
+    ),
+    example(
+      'import { ColorInput } from "@/components/ui/input"; <ColorInput />',
+    ),
+    example('import { toast } from "sonner"; toast.success("Saved")'),
+    example('import Link from "next/link"; <Link href="/" />'),
+    example(
+      "<form onSubmit={submit}><fieldset><legend>Name</legend></fieldset></form>",
+    ),
+    example('<section><h2>Summary</h2><div role="status" /></section>'),
+    example('import Chart from "chart-library"; <Chart />'),
+    example(
+      'import { Button } from "@base-ui/react/button"',
+      null,
+      "components/ui/button.tsx",
+    ),
+    example('import type { Props } from "@base-ui/react/button"'),
+  ],
+  invalid: [
+    example("<button />", "use", "app/global-error.tsx"),
+    example("<input />", "use", "components/shared/search.tsx"),
+    example('<input type="range" />', "use"),
+    example("<textarea />", "use", "hooks/editor.tsx"),
+    example("<select />", "use"),
+    example("<label />", "use"),
+    example("<table />", "use"),
+    example("<dialog />", "use"),
+    example('import { Toaster } from "sonner"', "library"),
+    example('import { Button as B } from "@base-ui/react/button"', "library"),
+    example('export { Dialog } from "@radix-ui/react-dialog"', "library"),
+    example('export * from "react-day-picker"', "library"),
+  ],
+});

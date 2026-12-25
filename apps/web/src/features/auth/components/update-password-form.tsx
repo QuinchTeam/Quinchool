@@ -6,19 +6,16 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { CardContent } from "@/components/ui/card";
 import { Form } from "@/components/ui/form";
-import {
-  AuthCard,
-  AuthField,
-  AuthFooter,
-} from "@/features/auth/components/auth-form-parts";
+import { AuthField } from "@/features/auth/components/auth-form-parts";
 import {
   type UpdatePasswordValues,
   updatePasswordSchema,
 } from "@/features/auth/validations/auth";
 import { resetPassword } from "@/lib/auth-client";
 
-export function UpdatePasswordPage() {
+export function UpdatePasswordForm() {
   const router = useRouter();
   const token = useSearchParams().get("token");
   const form = useForm<UpdatePasswordValues>({
@@ -44,15 +41,8 @@ export function UpdatePasswordPage() {
   }
 
   return (
-    <AuthCard
-      title="Update password"
-      scene="update"
-      description="Choose a new password for your account."
-      footer={
-        <AuthFooter text="Back to" href="/auth/login" linkLabel="Sign in" />
-      }
-    >
-      <Form {...form}>
+    <Form {...form}>
+      <CardContent>
         <form
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-4"
@@ -75,7 +65,7 @@ export function UpdatePasswordPage() {
             Update password
           </Button>
         </form>
-      </Form>
-    </AuthCard>
+      </CardContent>
+    </Form>
   );
 }

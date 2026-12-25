@@ -6,10 +6,9 @@ import { toast } from "sonner";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingResults } from "@/features/jobs-scraper/components/loading-results";
 import { JobResults } from "@/features/jobs-scraper/components/job-results";
 import { ScanProgressCard } from "@/features/jobs-scraper/components/scan-progress-card";
-import { JobCardSkeleton } from "@/features/jobs-scraper/components/shared/job-card-skeleton";
 import {
   useJobsScraper,
   useScanStatus,
@@ -95,24 +94,5 @@ export function JobsScraperResults(props: ListFilters) {
         description="Scan for developer jobs posted today in the Philippines."
       />
     </div>
-  );
-}
-
-function LoadingResults() {
-  return (
-    <output className="grid gap-4" aria-busy="true" aria-label="Loading jobs">
-      <div className="flex items-end justify-between">
-        <div className="grid gap-2">
-          <Skeleton className="h-5 w-24" />
-          <Skeleton className="h-4 w-36" />
-        </div>
-        <Skeleton className="h-4 w-40" />
-      </div>
-      <div className="grid gap-4">
-        {[0, 1, 2].map((item) => (
-          <JobCardSkeleton key={item} />
-        ))}
-      </div>
-    </output>
   );
 }

@@ -1,10 +1,8 @@
 "use client";
 
-import { LaptopIcon } from "@phosphor-icons/react/dist/ssr/Laptop";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
 import { useApproveRunner } from "@/features/jobs-scraper/hooks/use-runners";
 import { useSession } from "@/lib/auth-client";
 
@@ -101,54 +99,52 @@ export function ConnectRunner() {
   }, [device, approve.isSuccess]);
 
   return (
-    <main className="mx-auto max-w-lg p-6">
-      <SectionCard icon={LaptopIcon} title="Connect device">
-        {device ? (
-          <>
-            <div className="grid gap-2 text-sm">
-              <strong>{device.name}</strong>
-              <p>Detected {device.providers}.</p>
-              <p>
-                Connect to {session?.user.email ?? "your account"}? Selected
-                agents use your subscriptions for searches. HTML exports placed
-                in the dedicated job-alerts folder are sent to Quinchool for
-                parsing. You can revoke access in Jobs Scraper.
-              </p>
-            </div>
-            <Button
-              disabled={!session || approve.isSuccess}
-              loading={approve.isPending}
-              loadingText="Connecting…"
-              onClick={() => {
-                if (device.expires <= Date.now()) return;
-                approve.mutate(device.challenge, {
-                  onSuccess: () =>
-                    window.location.replace(
-                      local + "/finish?state=" + device.state,
-                    ),
-                });
-              }}
-            >
-              Approve connection
-            </Button>
-            {approve.error ? <p role="alert">{approve.error.message}</p> : null}
-          </>
-        ) : (
-          <p role="status">{message}</p>
-        )}
-        <Button
-          nativeButton={false}
-          variant="outline"
-          render={
-            <Link
-              href="/jobs-scraper"
-              onClick={() => sessionStorage.removeItem(stateKey)}
-            />
-          }
-        >
-          {device ? "Cancel" : "Back to Jobs Scraper"}
-        </Button>
-      </SectionCard>
-    </main>
+    <>
+      {device ? (
+        <>
+          <div className="grid gap-2 text-sm">
+            <strong>{device.name}</strong>
+            <p>Detected {device.providers}.</p>
+            <p>
+              Connect to {session?.user.email ?? "your account"}? Selected
+              agents use your subscriptions for searches. HTML exports placed in
+              the dedicated job-alerts folder are sent to Quinchool for parsing.
+              You can revoke access in Jobs Scraper.
+            </p>
+          </div>
+          <Button
+            disabled={!session || approve.isSuccess}
+            loading={approve.isPending}
+            loadingText="Connecting…"
+            onClick={() => {
+              if (device.expires <= Date.now()) return;
+              approve.mutate(device.challenge, {
+                onSuccess: () =>
+                  window.location.replace(
+                    local + "/finish?state=" + device.state,
+                  ),
+              });
+            }}
+          >
+            Approve connection
+          </Button>
+          {approve.error ? <p role="alert">{approve.error.message}</p> : null}
+        </>
+      ) : (
+        <p role="status">{message}</p>
+      )}
+      <Button
+        nativeButton={false}
+        variant="outline"
+        render={
+          <Link
+            href="/jobs-scraper"
+            onClick={() => sessionStorage.removeItem(stateKey)}
+          />
+        }
+      >
+        {device ? "Cancel" : "Back to Jobs Scraper"}
+      </Button>
+    </>
   );
 }

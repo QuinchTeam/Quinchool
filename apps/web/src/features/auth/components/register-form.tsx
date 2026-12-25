@@ -2,31 +2,27 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
+import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { CardContent } from "@/components/ui/card";
 import { Form } from "@/components/ui/form";
-import {
-  AuthCard,
-  AuthField,
-  AuthFooter,
-  withEmail,
-} from "@/features/auth/components/auth-form-parts";
+import { AuthField } from "@/features/auth/components/auth-form-parts";
 import {
   type RegisterValues,
   registerSchema,
 } from "@/features/auth/validations/auth";
 import { signUp } from "@/lib/auth-client";
 
-export function RegisterPage() {
+export function RegisterForm({ children }: { children: ReactNode }) {
   const router = useRouter();
   const initialEmail = useSearchParams().get("email") ?? "";
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: { name: "", email: initialEmail, password: "" },
   });
-  const email = form.watch("email");
 
   async function onSubmit(values: RegisterValues) {
     const { error } = await signUp.email(values);
@@ -39,19 +35,8 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthCard
-      title="Create an account"
-      scene="register"
-      description="Sign up with your email and password."
-      footer={
-        <AuthFooter
-          text="Already have an account?"
-          href={withEmail("/auth/login", email)}
-          linkLabel="Sign in"
-        />
-      }
-    >
-      <Form {...form}>
+    <Form {...form}>
+      <CardContent>
         <form
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-4"
@@ -88,7 +73,8 @@ export function RegisterPage() {
             Create account
           </Button>
         </form>
-      </Form>
-    </AuthCard>
+      </CardContent>
+      {children}
+    </Form>
   );
 }

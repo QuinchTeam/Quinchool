@@ -2,6 +2,7 @@
 
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import type { JobSourceIssue } from "@/features/jobs-scraper/lib/types";
 
 const DISMISSED_SCAN_KEY = "jobs-scraper:dismissed-source-issues";
@@ -35,14 +36,10 @@ export function SourceIssues({
     <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="text-sm font-medium">Scan issues</p>
-        <button
-          type="button"
-          className="rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/20"
-          onClick={dismiss}
-        >
+        <Button control="dismiss" type="button" onClick={dismiss}>
           <XIcon className="size-4" />
           <span className="sr-only">Dismiss</span>
-        </button>
+        </Button>
       </div>
       <ul className="grid gap-1 text-sm text-muted-foreground">
         {issues.map((issue) => (

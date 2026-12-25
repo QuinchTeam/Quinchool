@@ -14,7 +14,7 @@ import {
 import { filterResumeContent } from "@/features/resume-builder/lib/resume";
 import { useResumeBuilderStore } from "@/features/resume-builder/store/resume-builder-store";
 
-export function ResumeBuilderPage() {
+export function ResumeEditor() {
   const { careerProfile, error, isLoading, refetch } = useCareerProfile();
   const resumeLayout = useResumeLayout();
 
@@ -22,18 +22,14 @@ export function ResumeBuilderPage() {
     return <CareerProfileFallback error={error} retry={() => void refetch()} />;
   }
 
-  return (
-    <div className="flex w-full flex-col items-start gap-6 xl:min-h-0 xl:flex-1 xl:flex-row">
-      {careerProfile && resumeLayout.layout ? (
-        <ResumeBuilder
-          layout={resumeLayout.layout}
-          profile={careerProfile}
-          save={resumeLayout.save}
-        />
-      ) : (
-        <ResumePdfPreview isLoading profile={null} />
-      )}
-    </div>
+  return careerProfile && resumeLayout.layout ? (
+    <ResumeBuilder
+      layout={resumeLayout.layout}
+      profile={careerProfile}
+      save={resumeLayout.save}
+    />
+  ) : (
+    <ResumePdfPreview isLoading profile={null} />
   );
 }
 
