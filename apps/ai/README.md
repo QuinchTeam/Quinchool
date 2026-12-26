@@ -10,7 +10,7 @@ From `apps/ai` with Python 3.12 or later, create the virtual environment.
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 On Windows activate with `.venv\Scripts\Activate.ps1`. Run `pnpm dev:ai`

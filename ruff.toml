@@ -1,1 +1,10 @@
 src = ["apps/ai"]
+target-version = "py312"
+
+[lint]
+extend-select = ["ASYNC", "B", "C4", "FAST", "G", "I", "LOG", "PIE", "RET", "S", "SIM", "T20", "UP"]
+
+[lint.per-file-ignores]
+"apps/ai/**/tests/**/*.py" = ["S101"]
+# The container entrypoint drops privileges before replacing itself with Uvicorn on the Modal port.
+"apps/ai/start.py" = ["S104", "S606", "S607"]
