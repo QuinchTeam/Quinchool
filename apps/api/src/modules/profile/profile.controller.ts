@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Controller,
+  FileTypeValidator,
   Get,
   NotFoundException,
   Param,
@@ -8,18 +9,15 @@ import {
   Res,
   UnsupportedMediaTypeException,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { Response } from "express";
 
-import { SessionGuard, UserId } from "../../core/auth/session.guard";
-import { getObject } from "../../shared/clients/storage/storage-client";
+import { Public, UserId } from "../../core/auth/session.guard";
 import {
   AVATAR_MAX_BYTES,
   type AvatarParams,
-  avatarKey,
   avatarParamsSchema,
   type AvatarUpload,
   isAvatarType,
@@ -32,9 +30,10 @@ export class ProfileController {
 
   // multer rejects bodies over the limit with 413 before this runs.
   @Put("avatar")
-  @UseGuards(SessionGuard)
   @UseInterceptors(
-    FileInterceptor("file", { limits: { fileSize: AVATAR_MAX_BYTES } }),
+    FileInterceptor("file", {
+      limits: { fileSize: AVATAR_MAX_BYTES, files: 1, fields: 0 },
+    }),
   )
   async replaceAvatar(
     @UserId() userId: string,
@@ -47,7 +46,10 @@ export class ProfileController {
       });
     }
     const { mimetype } = file;
-    if (!isAvatarType(mimetype)) {
+    if (
+      !isAvatarType(mimetype) ||
+      !(await new FileTypeValidator({ fileType: mimetype }).isValid(file))
+    ) {
       throw new UnsupportedMediaTypeException({
         code: "UNSUPPORTED_IMAGE_TYPE",
         message: "Use a JPG, PNG, WebP, or GIF image.",
@@ -64,11 +66,12 @@ export class ProfileController {
 
   // Cross-site image requests can omit the session cookie, so public avatars use random filenames.
   @Get("avatars/:userId/:fileName")
+  @Public()
   async getAvatar(
     @Param({ schema: avatarParamsSchema }) params: AvatarParams,
     @Res() response: Response,
   ): Promise<void> {
-    const object = await getObject(avatarKey(params.userId, params.fileName));
+    const object = await this.profile.getAvatar(params.userId, params.fileName);
     if (!object) {
       throw new NotFoundException({
         code: "AVATAR_NOT_FOUND",
@@ -78,6 +81,7 @@ export class ProfileController {
 
     response.set({
       "Content-Type": object.contentType,
+      "Cross-Origin-Resource-Policy": "cross-origin",
       // Each upload gets a new file name, so a cached copy is never stale.
       "Cache-Control": "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",

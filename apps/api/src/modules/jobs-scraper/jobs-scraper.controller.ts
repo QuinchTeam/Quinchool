@@ -5,18 +5,15 @@ import {
   Get,
   Header,
   HttpCode,
-  NotFoundException,
   Param,
   Patch,
   Post,
   Put,
-  UseGuards,
 } from "@nestjs/common";
+import { Quota } from "../../core/http/rate-limit.guard";
 
-import { SessionGuard, UserId } from "../../core/auth/session.guard";
-import { RunnerService } from "./runner.service";
+import { UserId } from "../../core/auth/session.guard";
 import { JobsScraperService } from "./jobs-scraper.service";
-import { JobsScraperRepository } from "./jobs-scraper.repository";
 import {
   type ScanOptions,
   scanOptionsSchema,
@@ -26,87 +23,60 @@ import {
   jobScraperConfigSchema,
   type JobScraperState,
   jobIdSchema,
+  scanIdSchema,
 } from "./jobs-scraper.contract";
 
 // Return the full scraper state so the client does not need a second request.
 @Controller("jobs-scraper")
-@UseGuards(SessionGuard)
 export class JobsScraperController {
-  constructor(
-    private readonly runners: RunnerService,
-    private readonly jobsScraper: JobsScraperService,
-    private readonly repository: JobsScraperRepository,
-  ) {}
+  constructor(private readonly jobsScraper: JobsScraperService) {}
 
   @Get()
   getState(@UserId() userId: string): Promise<JobScraperState> {
-    return this.repository.getState(userId);
+    return this.jobsScraper.getState(userId);
   }
 
   @Get("status")
   @Header("Cache-Control", "private, no-store")
   getScanStatus(@UserId() userId: string) {
-    return this.repository.getScanStatus(userId);
+    return this.jobsScraper.getScanStatus(userId);
   }
 
   @Put("config")
-  async saveConfig(
+  saveConfig(
     @UserId() userId: string,
     @Body({ schema: jobScraperConfigSchema })
     config: JobScraperConfig,
   ): Promise<JobScraperState> {
-    await this.repository.saveConfig(userId, config);
-    return this.repository.getState(userId);
+    return this.jobsScraper.saveConfig(userId, config);
   }
 
   @Patch("jobs/:id")
-  async updateClassification(
+  updateClassification(
     @UserId() userId: string,
     @Param("id", { schema: jobIdSchema }) id: string,
     @Body({ schema: classificationUpdateSchema })
     update: ClassificationUpdate,
   ): Promise<JobScraperState> {
-    const updated = await this.repository.updateClassification(
-      userId,
-      id,
-      update.classification,
-    );
-
-    if (!updated) {
-      throw new NotFoundException({
-        code: "JOB_NOT_FOUND",
-        message: "Job not found",
-      });
-    }
-
-    return this.repository.getState(userId);
+    return this.jobsScraper.updateClassification(userId, id, update);
   }
 
   // 202: the scan keeps running after this returns; clients poll GET until scan.status leaves RUNNING.
   @Post("scans")
+  @Quota("SCAN_LIMIT")
   @HttpCode(202)
-  async scan(
+  scan(
     @UserId() userId: string,
     @Body({ schema: scanOptionsSchema }) options: ScanOptions,
   ): Promise<JobScraperState> {
-    const config = await this.repository.getConfig(userId);
-
-    // A second click while a scan runs just returns the running state.
-    if (
-      options.mode === "agentic" ||
-      options.discovery === "codex" ||
-      options.discovery === "automatic"
-    ) {
-      await this.runners.requireOnline(userId, options);
-    }
-    await this.jobsScraper.start(userId, config, options);
-
-    return this.repository.getState(userId);
+    return this.jobsScraper.start(userId, options);
   }
 
   @Delete("scans/:id")
-  async cancel(@UserId() userId: string, @Param("id") scanId: string) {
-    await this.repository.cancel(userId, scanId);
-    return this.repository.getState(userId);
+  cancel(
+    @UserId() userId: string,
+    @Param("id", { schema: scanIdSchema }) scanId: string,
+  ) {
+    return this.jobsScraper.cancel(userId, scanId);
   }
 }

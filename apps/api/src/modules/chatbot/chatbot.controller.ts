@@ -5,16 +5,15 @@ import {
   Get,
   HttpCode,
   HttpException,
-  InternalServerErrorException,
   Param,
   Patch,
   Post,
   UnprocessableEntityException,
-  UseGuards,
 } from "@nestjs/common";
+import { Quota } from "../../core/http/rate-limit.guard";
 
-import { SessionGuard, UserId } from "../../core/auth/session.guard";
-import { getAiErrorResponse } from "../../shared/clients/ai/ai-client.errors";
+import { UserId } from "../../core/auth/session.guard";
+import { toHttpException } from "../../core/http/exception.filter";
 import {
   chatIdSchema,
   type ChatbotRequest,
@@ -30,7 +29,6 @@ import { type ChatTurn, ChatService } from "./chat.service";
 import { ToolExecutionError } from "./tools/tool.types";
 
 @Controller("chatbot")
-@UseGuards(SessionGuard)
 export class ChatbotController {
   constructor(private readonly chats: ChatService) {}
 
@@ -66,6 +64,7 @@ export class ChatbotController {
   }
 
   @Post("messages")
+  @Quota("AI_LIMIT")
   async respond(
     @UserId() userId: string,
     @Body({ schema: chatbotRequestSchema }) body: ChatbotRequest,
@@ -81,6 +80,7 @@ export class ChatbotController {
   }
 
   @Post("action-confirmations")
+  @Quota("AI_LIMIT")
   async runAction(
     @UserId() userId: string,
     @Body({ schema: toolActionSchema }) body: ToolAction,
@@ -109,8 +109,6 @@ function toHttpError(
   error: unknown,
   fallback: { code: string; message: string },
 ): HttpException {
-  if (error instanceof HttpException) return error;
-
   if (error instanceof ToolExecutionError) {
     return new UnprocessableEntityException({
       code: "TOOL_EXECUTION_FAILED",
@@ -118,9 +116,5 @@ function toHttpError(
     });
   }
 
-  const response = getAiErrorResponse(error);
-
-  if (response) return new HttpException(response.body, response.status);
-
-  return new InternalServerErrorException(fallback);
+  return toHttpException(error, fallback);
 }

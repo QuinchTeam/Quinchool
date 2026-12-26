@@ -2,56 +2,48 @@ import {
   ConflictException,
   Injectable,
   UnauthorizedException,
-  UnprocessableEntityException,
 } from "@nestjs/common";
-import { domainLog } from "@quinchool/observability/server";
+import {
+  domainLog,
+  observeDomain,
+  recordFailure,
+  recordScan,
+} from "@quinchool/observability/server";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { Prisma } from "../../generated/prisma/client";
-import { PrismaService } from "../../core/database/prisma/prisma.service";
 import {
   scanRequestSchema,
-  type ScanOptions,
   type BoardSearchStats,
 } from "./jobs-scraper.contract";
-import { activeLease, clearScan } from "./jobs-scraper.repository";
+import { onlineSince, RunnerRepository } from "./runner.repository";
+import { preparedTask, type RunnerDevice } from "./runner.contract";
 import { JobsScraperService } from "./jobs-scraper.service";
 
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
-const onlineSince = () => new Date(Date.now() - 90_000);
-const leaseExpiry = () => new Date(Date.now() + 90_000);
 
 @Injectable()
 export class RunnerService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly repository: RunnerRepository,
     private readonly scans: JobsScraperService,
   ) {}
 
   // Only the local runner knows the verifier behind the approved challenge.
-  async pairing(userId: string, challenge: string) {
+  pairing(userId: string, challenge: string) {
     const expiresAt = new Date(Date.now() + 5 * 60_000);
-    await this.prisma.$transaction([
-      this.prisma.runnerDevice.deleteMany({
-        where: { userId, tokenHash: null },
-      }),
-      this.prisma.runnerDevice.create({
-        data: { userId, pairingHash: challenge, expiresAt, providers: [] },
-      }),
-    ]);
+    return this.repository.createPairing(userId, challenge, expiresAt);
   }
 
   async pair(verifier: string, name: string, providers: string[]) {
     const token = randomBytes(32).toString("hex");
-    const result = await this.prisma.runnerDevice.updateMany({
-      where: {
-        pairingHash: digest(verifier),
-        expiresAt: { gt: new Date() },
-        tokenHash: null,
-      },
-      data: { pairingHash: null, tokenHash: digest(token), name, providers },
-    });
-    if (!result.count)
+    if (
+      !(await this.repository.pair(
+        digest(verifier),
+        digest(token),
+        name,
+        providers,
+      ))
+    )
       throw new UnauthorizedException(
         "Connection approval expired. Start again.",
       );
@@ -59,11 +51,7 @@ export class RunnerService {
   }
 
   async list(userId: string) {
-    const devices = await this.prisma.runnerDevice.findMany({
-      where: { userId, tokenHash: { not: null } },
-      select: { id: true, name: true, providers: true, lastSeenAt: true },
-      orderBy: { lastSeenAt: "desc" },
-    });
+    const devices = await this.repository.list(userId);
     return devices.map((device) => ({
       ...device,
       online: !!device.lastSeenAt && device.lastSeenAt > onlineSince(),
@@ -71,101 +59,35 @@ export class RunnerService {
     }));
   }
 
-  async requireOnline(userId: string, options: ScanOptions) {
-    if (
-      !options.provider ||
-      !options.deviceId ||
-      !(await this.prisma.runnerDevice.count({
-        where: {
-          userId,
-          id: options.deviceId,
-          lastSeenAt: { gt: onlineSince() },
-          tokenHash: { not: null },
-          providers: {
-            hasEvery:
-              options.discovery === "codex"
-                ? ["codex", options.provider]
-                : (options.providers ?? [options.provider]),
-          },
-        },
-      }))
-    ) {
-      throw new UnprocessableEntityException(
-        "Select an online runner and available provider.",
-      );
-    }
+  revoke(userId: string, id: string) {
+    return this.repository.revoke(userId, id);
   }
 
-  async revoke(userId: string, id: string) {
-    await this.prisma.$transaction([
-      this.prisma.runnerDevice.deleteMany({ where: { userId, id } }),
-      this.prisma.jobScraperConfig.updateMany({
-        where: { userId, scanDeviceId: id, scanStatus: "RUNNING" },
-        data: {
-          ...clearScan,
-          scanStatus: "FAILED",
-          scanError: "Runner revoked.",
-        },
-      }),
-    ]);
-  }
-
-  private async authenticate(header: string, providers?: string[]) {
-    if (!/^Bearer [a-f0-9]{64}$/.test(header ?? ""))
-      throw new UnauthorizedException();
-    const [device] = await this.prisma.runnerDevice.updateManyAndReturn({
-      where: { tokenHash: digest(header.slice(7)) },
-      data: { lastSeenAt: new Date(), ...(providers && { providers }) },
-      select: { id: true, userId: true },
-    });
+  async authenticate(token: string): Promise<RunnerDevice> {
+    const device = await this.repository.authenticate(digest(token));
     if (!device) throw new UnauthorizedException("Runner revoked.");
     return device;
   }
 
-  async claim(header: string, providers: string[], webSearch: boolean) {
-    const { id, userId } = await this.authenticate(header, providers);
-    const now = new Date();
+  async claim(device: RunnerDevice, providers: string[], webSearch: boolean) {
     const lease = randomUUID();
-    const [row] = await this.prisma.jobScraperConfig.updateManyAndReturn({
-      where: {
-        userId,
-        scanDeviceId: id,
-        scanStatus: "RUNNING",
-        scanDeadline: { gt: now },
-        scanPrepared: { not: Prisma.DbNull },
-        ...(webSearch ? {} : { scanStep: "ANALYZING" }),
-        OR: [
-          { scanLeaseUntil: null },
-          { scanStep: "ANALYZING", scanLeaseUntil: { lte: now } },
-        ],
-        AND: [
-          {
-            OR: providers.map((provider) => ({
-              scanRequest: { path: ["provider"], equals: provider },
-            })),
-          },
-        ],
-      },
-      data: { scanLeaseId: lease, scanLeaseUntil: leaseExpiry() },
-      select: {
-        scanRequest: true,
-        scanPrepared: true,
-        scanDeadline: true,
-        activeScanId: true,
-        scanStep: true,
-      },
-    });
-    if (!row) return null;
+    const row = await observeDomain("jobs-scraper.runner.claim", () =>
+      this.repository.claim(device, providers, webSearch, lease),
+    );
+    if (!row?.activeScanId) return null;
+    const prepared = preparedTask.parse(row.scanPrepared);
+    recordScan(row.activeScanId, prepared.traceparent);
     const request = scanRequestSchema.parse(row.scanRequest);
     const task = {
       scanId: row.activeScanId,
       lease,
       deadline: row.scanDeadline,
+      traceparent: prepared.traceparent,
     };
     if (row.scanStep === "SEARCHING") {
       domainLog("info", "jobs-scraper.search.claimed", {
         domain: "jobs-scraper",
-        scanId: row.activeScanId ?? "unknown",
+        scanId: row.activeScanId,
         providerCount: request.providers?.length ?? 1,
       });
       const { sources } = request.config;
@@ -183,52 +105,48 @@ export class RunnerService {
         },
       };
     }
+    if (!("documents" in prepared))
+      throw new Error("Missing prepared listings");
+    domainLog("info", "jobs-scraper.extraction.claimed", {
+      domain: "jobs-scraper",
+      documentCount: prepared.documents.length,
+    });
     return {
       ...task,
       kind: "listing-facts",
       provider: request.provider,
-      documents: (row.scanPrepared as { documents: unknown[] }).documents,
+      documents: prepared.documents,
     };
   }
 
   async renew(
-    header: string,
+    device: RunnerDevice,
     scanId: string,
     lease: string,
     completed: number,
   ) {
-    const { id, userId } = await this.authenticate(header);
-    const result = await this.prisma.jobScraperConfig.updateMany({
-      where: { ...activeLease(userId, scanId, lease), scanDeviceId: id },
-      data: { scanLeaseUntil: leaseExpiry(), scanStepCount: completed },
-    });
-    if (!result.count)
+    if (!(await this.repository.renew(device, scanId, lease, completed)))
       throw new ConflictException(
         "The lease expired or the scan was cancelled.",
       );
+    recordScan(scanId);
     return { active: true };
   }
 
   async discover(
-    header: string,
+    device: RunnerDevice,
     scanId: string,
     lease: string,
     listings: { url: string; content: string }[] | null,
     stats: BoardSearchStats[],
     alertHtml: string[],
   ) {
-    const { id, userId } = await this.authenticate(header);
-    const where = {
-      ...activeLease(userId, scanId, lease),
-      scanDeviceId: id,
-      scanStep: "SEARCHING",
-      scanPrepared: { path: ["kind"], equals: "web-search" },
-    };
-    const row = await this.prisma.jobScraperConfig.findFirst({
-      where,
-      select: { scanRequest: true },
-    });
+    const { userId } = device;
+    const row = await observeDomain("jobs-scraper.discovery.check", () =>
+      this.repository.search(device, scanId, lease),
+    );
     if (!row) throw new ConflictException("Inactive search lease.");
+    recordScan(scanId, preparedTask.parse(row.scanPrepared).traceparent);
     const request = scanRequestSchema.parse(row.scanRequest);
     if (request.discovery !== "codex" && request.discovery !== "automatic")
       throw new ConflictException("Unexpected discovery result.");
@@ -240,14 +158,10 @@ export class RunnerService {
     }
     if (listings && request.refresh) {
       // A refresh cannot introduce new jobs or mix evidence across users.
-      const saved = await this.prisma.scrapedJob.findMany({
-        where: {
-          userId,
-          isSearchResult: true,
-          url: { in: request.targets?.map((target) => target.url) ?? [] },
-        },
-        select: { url: true, description: true },
-      });
+      const saved = await this.repository.savedListings(
+        userId,
+        request.targets?.map((target) => target.url) ?? [],
+      );
       const previous = new Map(saved.map((job) => [job.url, job.description]));
       listings = listings
         .filter((job) => previous.has(job.url))
@@ -261,34 +175,28 @@ export class RunnerService {
           };
         });
     }
-    // Release this lease before the queue claims the validated request.
-    const updated = await this.prisma.jobScraperConfig.updateMany({
-      where: { ...where, ...activeLease(userId, scanId, lease) },
-      data:
-        listings === null
-          ? {
-              ...clearScan,
-              scanStatus: "FAILED",
-              scanError: alertsOnly
-                ? "No recent HTML exports in ~/.quinchool/job-alerts. Select an agent or save a job alert first."
-                : "Search failed. Check each connected agent’s sign-in and usage limits.",
-            }
-          : {
-              scanRequest: {
-                ...request,
-                listings,
-                failedSources: alertsOnly
-                  ? []
-                  : stats.filter((s) => s.failed).map((s) => s.source),
-              },
-              scanPrepared: Prisma.DbNull,
-              scanLeaseId: null,
-              scanLeaseUntil: null,
-              scanStep: "READING",
-              scanStepCount: listings.length,
-            },
-    });
-    if (!updated.count) throw new ConflictException("Inactive search lease.");
+    const result =
+      listings === null
+        ? alertsOnly
+          ? "No recent HTML exports in ~/.quinchool/job-alerts. Select an agent or save a job alert first."
+          : "Search failed. Check each connected agent’s sign-in and usage limits."
+        : {
+            ...request,
+            listings,
+            failedSources: alertsOnly
+              ? []
+              : stats.filter((s) => s.failed).map((s) => s.source),
+          };
+    const stored = await observeDomain(
+      "jobs-scraper.discovery.store",
+      () => this.repository.finishSearch(device, scanId, lease, result),
+      {
+        discovery: request.discovery,
+        listingCount: listings?.length ?? 0,
+        failedCount: stats.filter((board) => board.failed).length,
+      },
+    );
+    if (!stored) throw new ConflictException("Inactive search lease.");
     for (const {
       source,
       searches,
@@ -301,46 +209,45 @@ export class RunnerService {
     } of stats) {
       domainLog(
         failed || !accepted || enrichmentFailed ? "warn" : "info",
-        "jobs-scraper.discovery." + source,
+        "jobs-scraper.discovery.board",
         {
           domain: "jobs-scraper",
           scanId,
+          source,
           searches,
           returned,
           accepted,
           enriched,
           enrichmentFailed: Number(enrichmentFailed),
-          failedProviders: failedProviders.join(","),
+          failedProviderCount: failedProviders.length,
           failed: Number(failed),
         },
       );
     }
-    if (listings !== null) await this.scans.enqueue(userId, scanId);
+    if (listings === null) {
+      recordFailure(new Error("Runner search failed"), alertsOnly ? 422 : 502);
+    } else {
+      await this.scans.enqueue(userId, scanId);
+    }
     return { accepted: true };
   }
 
   async submit(
-    header: string,
+    device: RunnerDevice,
     scanId: string,
     lease: string,
     evidence: unknown[],
   ) {
-    const { id, userId } = await this.authenticate(header);
-    const row = await this.prisma.jobScraperConfig.findFirst({
-      where: {
-        ...activeLease(userId, scanId, lease),
-        scanDeviceId: id,
-        scanStep: "ANALYZING",
-        scanPrepared: { not: Prisma.DbNull },
-      },
-      select: { scanRequest: true, scanPrepared: true },
-    });
-    if (!row) throw new ConflictException("Inactive scan or lease.");
-    const result = await this.scans.grade(
-      row.scanRequest,
-      row.scanPrepared,
-      evidence,
+    const { id, userId } = device;
+    const row = await observeDomain("jobs-scraper.runner.prepared", () =>
+      this.repository.prepared(device, scanId, lease),
     );
+    if (!row) throw new ConflictException("Inactive scan or lease.");
+    const { traceparent, ...prepared } = preparedTask.parse(row.scanPrepared);
+    if (!("documents" in prepared))
+      throw new ConflictException("Unexpected discovery task.");
+    recordScan(scanId, traceparent);
+    const result = await this.scans.grade(row.scanRequest, prepared, evidence);
     if (!(await this.scans.save(userId, scanId, lease, result, id))) {
       throw new ConflictException(
         "Scan already completed, expired or cancelled.",

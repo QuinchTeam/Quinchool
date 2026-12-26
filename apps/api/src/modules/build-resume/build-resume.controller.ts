@@ -1,15 +1,8 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  HttpException,
-  InternalServerErrorException,
-  Post,
-  UseGuards,
-} from "@nestjs/common";
+import { Body, Controller, HttpCode, Post } from "@nestjs/common";
+import { Quota } from "../../core/http/rate-limit.guard";
 
-import { SessionGuard, UserId } from "../../core/auth/session.guard";
-import { getAiErrorResponse } from "../../shared/clients/ai/ai-client.errors";
+import { UserId } from "../../core/auth/session.guard";
+import { toHttpException } from "../../core/http/exception.filter";
 import {
   type BuildResumeValues,
   buildResumeSchema,
@@ -20,12 +13,12 @@ import {
 } from "./build-resume.service";
 
 @Controller("build-resume")
-@UseGuards(SessionGuard)
 export class BuildResumeController {
   constructor(private readonly buildResume: BuildResumeService) {}
 
   // Tailoring creates no resource, so return 200.
   @Post("tailored-resumes")
+  @Quota("AI_LIMIT")
   @HttpCode(200)
   async tailor(
     @UserId() userId: string,
@@ -34,17 +27,7 @@ export class BuildResumeController {
     try {
       return await this.buildResume.tailor(userId, body);
     } catch (error) {
-      if (error instanceof HttpException) {
-        throw error;
-      }
-
-      const response = getAiErrorResponse(error);
-
-      if (response) {
-        throw new HttpException(response.body, response.status);
-      }
-
-      throw new InternalServerErrorException({
+      throw toHttpException(error, {
         code: "RESUME_BUILD_FAILED",
         message: "Failed to build resume",
       });

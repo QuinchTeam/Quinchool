@@ -4,12 +4,11 @@ import {
   ForbiddenException,
   HttpCode,
   Post,
-  Req,
-  UseGuards,
+  Headers,
 } from "@nestjs/common";
-import type { Request } from "express";
 import { env } from "../../core/config/env";
-import { SessionGuard, UserId } from "../../core/auth/session.guard";
+import { Quota } from "../../core/http/rate-limit.guard";
+import { Public } from "../../core/auth/session.guard";
 import {
   type WebTelemetry,
   webTelemetrySchema,
@@ -21,31 +20,26 @@ export class ObservabilityController {
   constructor(private readonly service: ObservabilityService) {}
 
   @Post("web")
-  @UseGuards(SessionGuard)
+  @Quota("TELEMETRY_LIMIT")
   @HttpCode(204)
-  async receive(
-    @Body({ schema: webTelemetrySchema }) records: WebTelemetry,
-    @UserId() userId: string,
-  ) {
-    await this.service.receive(records, userId);
+  async receive(@Body({ schema: webTelemetrySchema }) records: WebTelemetry) {
+    await this.service.receive(records, true);
   }
 
   @Post("web-public")
+  @Public()
+  @Quota("PUBLIC_TELEMETRY_LIMIT")
   @HttpCode(204)
   async receivePublic(
     @Body({ schema: webTelemetrySchema }) records: WebTelemetry,
-    @Req() request: Request,
+    @Headers("origin") origin: string | undefined,
   ) {
-    if (request.headers.origin !== new URL(env.WEB_ORIGIN).origin)
+    if (origin !== env.WEB_ORIGIN)
       throw new ForbiddenException({
         code: "ORIGIN_NOT_ALLOWED",
         message: "Origin not allowed",
       });
     // Anonymous telemetry is untrusted even when its origin is allowed.
-    await this.service.receive(
-      records,
-      `anonymous:${request.socket.remoteAddress ?? "unknown"}`,
-      20,
-    );
+    await this.service.receive(records, false);
   }
 }

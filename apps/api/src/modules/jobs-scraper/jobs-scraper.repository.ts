@@ -211,6 +211,7 @@ export class JobsScraperRepository {
     scanId: string,
     config: JobScraperConfig,
     options: ScanOptions,
+    parent?: string,
   ): Promise<boolean> {
     const started = new Date();
     const search =
@@ -269,7 +270,9 @@ export class JobsScraperRepository {
         scanRequest: request,
         scanDeviceId:
           options.mode === "agentic" || search ? options.deviceId : null,
-        scanPrepared: search ? { kind: "web-search" } : Prisma.DbNull,
+        scanPrepared: search
+          ? { kind: "web-search", ...(parent && { traceparent: parent }) }
+          : Prisma.DbNull,
         scanStatus: "RUNNING",
         scanStartedAt: started,
         scanError: null,
@@ -302,13 +305,7 @@ export class JobsScraperRepository {
     if (!row) return null;
     const request = scanRequestSchema.safeParse(row.scanRequest);
     if (!request.success || request.data.scanId !== scanId) {
-      await this.failScan(
-        row.userId,
-        scanId,
-        "Invalid saved scan request.",
-        lease,
-      );
-      return null;
+      return { userId: row.userId, request: null };
     }
     return { userId: row.userId, request: request.data };
   }
@@ -319,7 +316,7 @@ export class JobsScraperRepository {
     lease: string,
     prepared: unknown,
   ) {
-    await this.prisma.jobScraperConfig.updateMany({
+    const { count } = await this.prisma.jobScraperConfig.updateMany({
       where: activeLease(userId, scanId, lease),
       data: {
         scanPrepared: prepared as Prisma.InputJsonValue,
@@ -328,6 +325,7 @@ export class JobsScraperRepository {
         scanStep: "ANALYZING",
       },
     });
+    return count > 0;
   }
 
   async setScanStep(
@@ -345,7 +343,7 @@ export class JobsScraperRepository {
         scanStepCount: count,
       },
     });
-    if (!updated.count) throw new Error("Scan cancelled or expired");
+    return updated.count > 0;
   }
 
   async failScan(
@@ -354,19 +352,22 @@ export class JobsScraperRepository {
     message: string,
     lease?: string,
   ) {
-    await this.prisma.jobScraperConfig.updateMany({
-      where: {
-        userId,
-        activeScanId: scanId,
-        scanStatus: "RUNNING",
-        scanLeaseId: lease ?? null,
-      },
+    const { count } = await this.prisma.jobScraperConfig.updateMany({
+      where: lease
+        ? activeLease(userId, scanId, lease)
+        : {
+            userId,
+            activeScanId: scanId,
+            scanStatus: "RUNNING",
+            scanLeaseId: null,
+          },
       data: { ...clearScan, scanStatus: "FAILED", scanError: message },
     });
+    return count > 0;
   }
 
   async cancel(userId: string, scanId: string) {
-    await this.prisma.jobScraperConfig.updateMany({
+    const { count } = await this.prisma.jobScraperConfig.updateMany({
       where: { userId, activeScanId: scanId, scanStatus: "RUNNING" },
       data: {
         ...clearScan,
@@ -376,6 +377,7 @@ export class JobsScraperRepository {
         scanStepCount: null,
       },
     });
+    return count > 0;
   }
 
   // Keep manual classifications from being overwritten by future scans.
@@ -401,7 +403,7 @@ export class JobsScraperRepository {
     lease: string,
     deviceId?: string,
     isSearchResult = false,
-  ): Promise<boolean> {
+  ): Promise<number | null> {
     return this.prisma.$transaction(
       async (transaction) => {
         // Acquire the slot before writing listings. A duplicate or expired delivery writes nothing.
@@ -410,9 +412,19 @@ export class JobsScraperRepository {
             ...activeLease(userId, scanId, lease),
             ...(deviceId ? { scanDeviceId: deviceId } : {}),
           },
-          data: { ...clearScan, scanStatus: null },
+          data: {
+            ...clearScan,
+            lastScannedAt: scannedAt,
+            lastScanId: scanId,
+            scanStatus: null,
+            scanError: null,
+            scanStep: null,
+            scanStepCount: null,
+            scanSourceIssues: sourceIssues as unknown as Prisma.InputJsonValue,
+          },
         });
-        if (!claimed.count) return false;
+        if (!claimed.count) return null;
+        let saved = 0;
         const now = new Date();
         const day = manilaDay(now);
         for (const job of jobs) {
@@ -530,23 +542,10 @@ export class JobsScraperRepository {
                   ? commonData
                   : { ...commonData, classification: job.classification },
           });
+          saved++;
         }
 
-        const scanData = {
-          lastScannedAt: scannedAt,
-          lastScanId: scanId,
-          scanStatus: null,
-          scanError: null,
-          scanStep: null,
-          scanStepCount: null,
-          scanSourceIssues: sourceIssues as unknown as Prisma.InputJsonValue,
-        };
-
-        await transaction.jobScraperConfig.update({
-          where: { userId },
-          data: scanData,
-        });
-        return true;
+        return saved;
       },
       { timeout: 90_000 },
     );

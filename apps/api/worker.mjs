@@ -32,7 +32,7 @@ useStorage({
   },
 });
 
-const app = bootstrap();
+const app = bootstrap(env);
 
 export default instrumentWorker("api", {
   async fetch(request) {

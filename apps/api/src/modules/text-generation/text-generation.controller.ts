@@ -1,16 +1,8 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  HttpException,
-  InternalServerErrorException,
-  Post,
-  UseGuards,
-} from "@nestjs/common";
+import { Body, Controller, HttpCode, Post } from "@nestjs/common";
+import { Quota } from "../../core/http/rate-limit.guard";
 
-import { SessionGuard } from "../../core/auth/session.guard";
-import { getAiErrorResponse } from "../../shared/clients/ai/ai-client.errors";
-import { enhancePrompt, generateText } from "./text-generation.service";
+import { toHttpException } from "../../core/http/exception.filter";
+import { TextGenerationService } from "./text-generation.service";
 import {
   type TextGenerationValues,
   textGenerationSchema,
@@ -18,16 +10,18 @@ import {
 
 // Session guards protect provider quota; these stateless calls return 200.
 @Controller("text-generation")
-@UseGuards(SessionGuard)
 export class TextGenerationController {
+  constructor(private readonly service: TextGenerationService) {}
+
   @Post("generations")
+  @Quota("AI_LIMIT")
   @HttpCode(200)
   async generate(
     @Body({ schema: textGenerationSchema })
     body: TextGenerationValues,
   ) {
     try {
-      return await generateText(body);
+      return await this.service.generateText(body);
     } catch (error) {
       throw toHttpException(error, {
         code: "TEXT_GENERATION_FAILED",
@@ -37,13 +31,14 @@ export class TextGenerationController {
   }
 
   @Post("prompt-enhancements")
+  @Quota("AI_LIMIT")
   @HttpCode(200)
   async enhance(
     @Body({ schema: textGenerationSchema })
     body: TextGenerationValues,
   ) {
     try {
-      return await enhancePrompt(body);
+      return await this.service.enhancePrompt(body);
     } catch (error) {
       throw toHttpException(error, {
         code: "PROMPT_ENHANCEMENT_FAILED",
@@ -51,16 +46,4 @@ export class TextGenerationController {
       });
     }
   }
-}
-
-// Keep provider status and wording instead of replacing failures with a generic 500.
-function toHttpException(
-  error: unknown,
-  fallback: { code: string; message: string },
-): HttpException {
-  const response = getAiErrorResponse(error);
-
-  return response
-    ? new HttpException(response.body, response.status)
-    : new InternalServerErrorException(fallback);
 }

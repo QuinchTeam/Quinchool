@@ -1,35 +1,37 @@
 import * as assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { Global, Module } from "@nestjs/common";
-import { NestFactory } from "@nestjs/core";
+import { Module } from "@nestjs/common";
+import { APP_GUARD, NestFactory } from "@nestjs/core";
 import type { ApiErrorBody } from "../../../src/core/http/api-response";
+import { RateLimitGuard } from "../../../src/core/http/rate-limit.guard";
 import { ApiExceptionFilter } from "../../../src/core/http/exception.filter";
 import { validationPipe } from "../../../src/core/http/validation.pipe";
 
 test("web telemetry requires a valid session and validates the HTTP payload", async () => {
   process.env.DATABASE_URL ??= "postgresql://test:test@localhost:5432/test";
   process.env.BETTER_AUTH_SECRET ??= "observability-test-secret";
-  const { PrismaService } =
-    await import("../../../src/core/database/prisma/prisma.service.js");
+  const { AUTH } = await import("../../../src/core/auth/better-auth.js");
+  const { SessionGuard } =
+    await import("../../../src/core/auth/session.guard.js");
   const { ObservabilityModule } =
     await import("../../../src/modules/observability/observability.module.js");
-  @Global()
   @Module({
     imports: [ObservabilityModule],
     providers: [
       {
-        provide: PrismaService,
+        provide: AUTH,
         useValue: {
-          session: {
-            findUnique: async ({ where }: { where: { token: string } }) =>
-              where.token === "valid"
-                ? { userId: "user", expiresAt: new Date(Date.now() + 60_000) }
+          api: {
+            getSession: async ({ headers }: { headers: Headers }) =>
+              headers.get("cookie") === "better-auth.session_token=valid.sig"
+                ? { user: { id: "user" } }
                 : null,
           },
         },
       },
+      { provide: APP_GUARD, useClass: SessionGuard },
+      { provide: APP_GUARD, useClass: RateLimitGuard },
     ],
-    exports: [PrismaService],
   })
   class TestApp {}
   const app = await NestFactory.create(TestApp, {

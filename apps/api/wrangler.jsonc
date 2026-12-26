@@ -23,6 +23,38 @@
   },
   "vars": { "QUINCHOOL_WORKER": "1", "NODE_ENV": "production", "PORT": "3001" },
   "routes": [{ "pattern": "api.quinchool.quinchy.dev", "custom_domain": true }],
+  "ratelimits": [
+    {
+      "name": "API_LIMIT",
+      "namespace_id": "2601201",
+      "simple": { "limit": 240, "period": 60 },
+    },
+    {
+      "name": "AUTH_LIMIT",
+      "namespace_id": "2601202",
+      "simple": { "limit": 12, "period": 60 },
+    },
+    {
+      "name": "AI_LIMIT",
+      "namespace_id": "2601203",
+      "simple": { "limit": 30, "period": 60 },
+    },
+    {
+      "name": "SCAN_LIMIT",
+      "namespace_id": "2601204",
+      "simple": { "limit": 6, "period": 60 },
+    },
+    {
+      "name": "TELEMETRY_LIMIT",
+      "namespace_id": "2601205",
+      "simple": { "limit": 120, "period": 60 },
+    },
+    {
+      "name": "PUBLIC_TELEMETRY_LIMIT",
+      "namespace_id": "2601206",
+      "simple": { "limit": 20, "period": 60 },
+    },
+  ],
   "r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "quinchool-uploads" }],
   "queues": {
     "producers": [{ "binding": "SCANS", "queue": "quinchool-scans" }],

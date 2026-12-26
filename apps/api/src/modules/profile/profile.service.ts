@@ -2,10 +2,11 @@ import { Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 
 import { env } from "../../core/config/env";
-import { PrismaService } from "../../core/database/prisma/prisma.service";
-import { domainLog } from "@quinchool/observability/server";
+import { ProfileRepository } from "./profile.repository";
+import { domainLog, observeDomain } from "@quinchool/observability/server";
 import {
   deleteObject,
+  getObject,
   putObject,
 } from "../../shared/clients/storage/storage-client";
 import { AVATAR_TYPES, avatarKey, type AvatarType } from "./profile.contract";
@@ -15,7 +16,13 @@ const AVATAR_URL_PREFIX = `${env.BETTER_AUTH_URL}/profile/avatars/`;
 
 @Injectable()
 export class ProfileService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly repository: ProfileRepository) {}
+
+  getAvatar(userId: string, fileName: string) {
+    return observeDomain("profile.avatar.load", () =>
+      getObject(avatarKey(userId, fileName)),
+    );
+  }
 
   async replaceAvatar(
     userId: string,
@@ -23,26 +30,29 @@ export class ProfileService {
   ): Promise<string> {
     // A fresh name per upload lets the GET route cache forever without serving stale images.
     const fileName = `${randomUUID()}.${AVATAR_TYPES[file.mimetype]}`;
-    await putObject(avatarKey(userId, fileName), file.buffer, file.mimetype);
+    await observeDomain("profile.avatar.store", () =>
+      putObject(avatarKey(userId, fileName), file.buffer, file.mimetype),
+    );
 
     const image = `${AVATAR_URL_PREFIX}${userId}/${fileName}`;
-    const { image: previous } = await this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { image: true },
-    });
-    await this.prisma.user.update({ where: { id: userId }, data: { image } });
-    await this.deleteAvatar(previous);
+    const previous = await observeDomain("profile.avatar.commit", () =>
+      this.repository.replaceImage(userId, image),
+    );
+    await this.deleteAvatar(userId, previous);
 
     return image;
   }
 
   // The new avatar is already committed when cleanup runs.
-  private async deleteAvatar(imageUrl: string | null): Promise<void> {
+  private async deleteAvatar(
+    ownerId: string,
+    imageUrl: string | null,
+  ): Promise<void> {
     if (!imageUrl?.startsWith(AVATAR_URL_PREFIX)) return;
     const [userId, fileName] = imageUrl
       .slice(AVATAR_URL_PREFIX.length)
       .split("/");
-    if (!userId || !fileName) return;
+    if (userId !== ownerId || !fileName) return;
 
     await deleteObject(avatarKey(userId, fileName)).catch((error: unknown) => {
       domainLog("warn", "avatar.delete_failed", {

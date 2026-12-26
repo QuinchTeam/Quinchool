@@ -13,7 +13,7 @@ export type AvatarType = keyof typeof AVATAR_TYPES;
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
 export function isAvatarType(type: string): type is AvatarType {
-  return type in AVATAR_TYPES;
+  return Object.hasOwn(AVATAR_TYPES, type);
 }
 
 export function avatarKey(userId: string, fileName: string): string {

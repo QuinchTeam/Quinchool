@@ -215,7 +215,8 @@ export const DEFAULT_JOB_SCRAPER_CONFIG: JobScraperConfig = {
 
 export const jobClassificationSchema = z.enum(JOB_CLASSIFICATIONS);
 
-export const jobIdSchema = z.string().min(1);
+export const jobIdSchema = z.string().min(1).max(128);
+export const scanIdSchema = z.uuid();
 
 export const classificationUpdateSchema = z.object({
   classification: jobClassificationSchema,

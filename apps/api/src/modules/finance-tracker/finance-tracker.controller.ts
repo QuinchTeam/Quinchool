@@ -8,9 +8,8 @@ import {
   Post,
   Put,
   Query,
-  UseGuards,
 } from "@nestjs/common";
-import { SessionGuard, UserId } from "../../core/auth/session.guard";
+import { UserId } from "../../core/auth/session.guard";
 import {
   financeIdSchema,
   type LabelQuery,
@@ -31,7 +30,6 @@ import {
 import { FinanceTrackerService } from "./finance-tracker.service";
 
 @Controller("finance-tracker")
-@UseGuards(SessionGuard)
 export class FinanceTrackerController {
   constructor(private readonly finance: FinanceTrackerService) {}
 

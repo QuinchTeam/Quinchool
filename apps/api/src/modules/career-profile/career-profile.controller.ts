@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Put } from "@nestjs/common";
 
-import { SessionGuard, UserId } from "../../core/auth/session.guard";
+import { UserId } from "../../core/auth/session.guard";
 import {
   type CareerProfileValues,
   careerProfileSchema,
@@ -10,7 +10,6 @@ import {
 import { CareerProfileService } from "./career-profile.service";
 
 @Controller("career-profile")
-@UseGuards(SessionGuard)
 export class CareerProfileController {
   constructor(private readonly careerProfile: CareerProfileService) {}
 

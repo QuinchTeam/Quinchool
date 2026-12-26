@@ -42,14 +42,14 @@ test("browser telemetry allows only known fields, safe names and bounded time ra
   assert.equal(record.attributes["app.telemetry.authenticated"], false);
 });
 
-test("the relay exports three binary OTLP signals and bounds retries and quotas", async () => {
+test("the relay exports three binary OTLP signals and reports delivery failures", async () => {
   const previous = { ...process.env };
   process.env.OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318/";
   process.env.OTEL_EXPORTER_OTLP_HEADERS = "Authorization=Basic%20example";
   const sent = mock.method(globalThis, "fetch", async () => new Response(""));
   try {
     const relay = new ObservabilityService();
-    await relay.receive([span], "user");
+    await relay.receive([span], true);
     assert.deepEqual(
       sent.mock.calls.map((c) => c.arguments[0]).sort(),
       ["logs", "metrics", "traces"].map(
@@ -66,17 +66,9 @@ test("the relay exports three binary OTLP signals and bounds retries and quotas"
     }
     sent.mock.mockImplementation(async () => new Response("", { status: 403 }));
     await assert.rejects(
-      relay.receive([span], "user"),
+      relay.receive([span], true),
       (error: unknown) =>
         error instanceof HttpException && error.getStatus() === 503,
-    );
-    delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-    for (let i = 0; i < 20; i++)
-      await relay.receive([span], "anonymous:local", 20);
-    await assert.rejects(
-      relay.receive([span], "anonymous:local", 20),
-      (error: unknown) =>
-        error instanceof HttpException && error.getStatus() === 429,
     );
   } finally {
     process.env = previous;

@@ -4,10 +4,12 @@ import {
   type ExceptionFilter,
   HttpException,
   HttpStatus,
+  InternalServerErrorException,
 } from "@nestjs/common";
 import type { Response } from "express";
 import type { ApiErrorBody, ApiErrorPayload } from "./api-response";
 
+import { getAiErrorResponse } from "../../shared/clients/ai/ai-client.errors";
 import { recordFailure } from "@quinchool/observability/server";
 
 // Derive codes from HTTP status when a Nest exception has no explicit code.
@@ -29,7 +31,16 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
     const status = exception.getStatus();
     if (status >= 500) recordFailure(exception, status);
-    const { meta, ...error } = toPayload(exception.getResponse(), status);
+    if (status === 429 && !response.hasHeader("Retry-After"))
+      response.setHeader("Retry-After", "60");
+    const malformed =
+      status === 400 &&
+      (exception.cause instanceof SyntaxError ||
+        exception.cause instanceof URIError);
+    const { meta, ...error } = toPayload(
+      malformed ? "Malformed request." : exception.getResponse(),
+      status,
+    );
 
     response.status(status).json(meta ? { error, meta } : { error });
   }
@@ -53,4 +64,16 @@ function toPayload(body: unknown, status: number): ApiErrorPayload {
     ...(fields.details && { details: fields.details }),
     ...(fields.meta && { meta: fields.meta }),
   } satisfies ApiErrorBody & Pick<ApiErrorPayload, "meta">;
+}
+
+// Keep provider status and wording instead of replacing failures with a generic 500.
+export function toHttpException(
+  error: unknown,
+  fallback: ApiErrorPayload,
+): HttpException {
+  if (error instanceof HttpException) return error;
+  const response = getAiErrorResponse(error);
+  return response
+    ? new HttpException(response.body, response.status, { cause: error })
+    : new InternalServerErrorException(fallback, { cause: error });
 }
