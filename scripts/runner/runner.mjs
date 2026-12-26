@@ -91,7 +91,7 @@ class RunnerError extends Error {
   }
 }
 
-async function request(path, body, token, method = "POST") {
+async function request(path, body, token, method = "POST", traceparent) {
   const response = await fetch(api.origin + "/jobs-scraper/runners" + path, {
     method,
     redirect: "error",
@@ -99,6 +99,7 @@ async function request(path, body, token, method = "POST") {
     headers: {
       "Content-Type": "application/json",
       ...(token && { Authorization: "Bearer " + token }),
+      ...(traceparent && { traceparent }),
     },
     body: JSON.stringify(body),
   });
@@ -287,7 +288,7 @@ async function readAlerts() {
 }
 
 async function run(task, token, tools) {
-  const { scanId, lease, documents, provider } = task;
+  const { scanId, lease, documents, provider, traceparent } = task;
   const remaining = Date.parse(task.deadline) - Date.now();
   if (
     !tools.has(provider) ||
@@ -308,7 +309,14 @@ async function run(task, token, tools) {
   const evidence = [];
   const timer = setTimeout(() => controller.abort(), remaining);
   const stopHeartbeat = keepLease(
-    () => request(path, { lease, completed: evidence.length }, token, "PATCH"),
+    () =>
+      request(
+        path,
+        { lease, completed: evidence.length },
+        token,
+        "PATCH",
+        traceparent,
+      ),
     controller,
   );
   try {
@@ -335,7 +343,14 @@ async function run(task, token, tools) {
       if (task.providers) result.alertHtml = await readAlerts();
       controller.signal.throwIfAborted();
       await submitWithRetry(
-        () => request(path + "/discovery", { lease, ...result }, token),
+        () =>
+          request(
+            path + "/discovery",
+            { lease, ...result },
+            token,
+            "POST",
+            traceparent,
+          ),
         controller.signal,
       );
       return;
@@ -389,7 +404,14 @@ async function run(task, token, tools) {
     }
     controller.signal.throwIfAborted();
     await submitWithRetry(
-      () => request(path + "/results", { lease, evidence }, token),
+      () =>
+        request(
+          path + "/results",
+          { lease, evidence },
+          token,
+          "POST",
+          traceparent,
+        ),
       controller.signal,
     );
     console.log("Scan submitted.");

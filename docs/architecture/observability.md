@@ -17,6 +17,19 @@ The [shared contract](../../packages/observability/contract.json) defines servic
 - Emit one terminal log per request, top-level browser operation or queue delivery. Add an explicit domain event only for a distinct operational decision such as provider fallback. Never log prompt text, completions, credentials, HTTP bodies, raw URLs, personal fields or exception messages. Never use user, scan or trace IDs as metric labels.
 - Sentry captures sanitized exceptions. Its tracing, logs and session replay are disabled. User-initiated bug reports remain available. There is no separate LLM tracing exporter.
 
+## Following a job scan
+
+Search Loki for the scan UUID. Open the trace from the API request or queue delivery.
+The API records Nest route templates, queue sends, claims, runner handoffs, grading
+and persistence. The runner echoes the supplied `traceparent` only on lease requests.
+Claims link to the originating trace. Older runners still correlate by scan ID.
+
+FastAPI records discovery, duplicate filtering, extraction, provider fallback and
+classification. `jobs-scraper.discovery.board` shows returned and accepted results
+per board. `classification.skipped` separates missing Philippine locations, update-only
+dates and out-of-window postings. `domainCounts` and `domainOptions` in the shared
+contract control which scan fields both services can export.
+
 ## Production
 
 1. In the Grafana Cloud Portal, select the stack, open **OpenTelemetry** and choose **Configure**. Generate a stack-scoped write token with `logs:write`, `traces:write` and `metrics:write`. See [Grafana's OTLP instructions](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/).
