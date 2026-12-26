@@ -8,10 +8,45 @@
     "**/.next/**",
     "**/next-env.d.ts",
     "**/dist/**",
-    "**/dist-test/**"
+    "**/dist-test/**",
+    "apps/api/src/generated/**"
   ],
-  "jsPlugins": ["./apps/web/scripts/lint/index.mjs"],
+  "jsPlugins": [
+    "./apps/web/scripts/lint/index.mjs",
+    "./apps/api/scripts/lint/index.mjs"
+  ],
   "overrides": [
+    {
+      "files": ["apps/api/{src,test}/**/*.{js,mjs,cjs,ts,mts,cts,tsx}"],
+      "rules": {
+        "quinchool-api/boundaries": "error",
+        "typescript/no-explicit-any": "error",
+        "typescript/no-non-null-asserted-optional-chain": "error",
+        "typescript/ban-ts-comment": "error",
+        "no-eval": "error",
+        "no-new-func": "error",
+        "no-unsafe-finally": "error",
+        "no-var": "error",
+        "prefer-const": "error",
+        "eqeqeq": ["error", "always", { "null": "ignore" }],
+        "no-throw-literal": "error",
+        "no-unused-vars": "error"
+      }
+    },
+    {
+      "files": ["apps/api/src/**/*.{js,mjs,cjs,ts,mts,cts,tsx}"],
+      "rules": {
+        "quinchool-api/http": "error",
+        "quinchool-api/bootstrap": "error",
+        "quinchool-api/leases": "error",
+        "quinchool-api/telemetry": "error",
+        "no-console": "error"
+      }
+    },
+    {
+      "files": ["apps/api/worker.mjs"],
+      "rules": { "quinchool-api/bootstrap": "error", "no-console": "error" }
+    },
     {
       "files": ["apps/web/src/app/**/*.{js,jsx,ts,tsx}"],
       "rules": {

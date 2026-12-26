@@ -10,10 +10,14 @@ export default defineConfig({
     ignorePatterns: [".next/**", "next-env.d.ts"],
     plugins: ["react", "nextjs", "typescript"],
     // Reuse staged rules with globs relative to the Web workspace.
-    overrides: staged.overrides.map((override) => ({
-      ...override,
-      files: override.files.map((file) => file.replace(/^apps\/web\//, "")),
-    })) as OxlintConfig["overrides"],
+    overrides: staged.overrides
+      .filter((override) =>
+        override.files.every((file) => file.startsWith("apps/web/")),
+      )
+      .map((override) => ({
+        ...override,
+        files: override.files.map((file) => file.replace(/^apps\/web\//, "")),
+      })) as OxlintConfig["overrides"],
     options: { typeAware: true, typeCheck: true },
   },
   fmt: {
