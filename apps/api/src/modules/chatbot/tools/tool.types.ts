@@ -19,7 +19,8 @@ export interface WriteTool<Arguments, Values> {
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: the registry is heterogeneous by design
-export type AnyTool = ReadTool<any> | WriteTool<any, any>;
+type ToolInput = Record<string, unknown>;
+export type AnyTool = ReadTool<ToolInput> | WriteTool<ToolInput, ToolInput>;
 
 export interface ToolForm {
   readonly domain: string;

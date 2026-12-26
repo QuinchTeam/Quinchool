@@ -150,7 +150,7 @@ export class ChatbotService {
           pendingAction: {
             ...form,
             tool: tool.name,
-            arguments: parsed.data as Record<string, unknown>,
+            arguments: parsed.data,
           },
         };
       }

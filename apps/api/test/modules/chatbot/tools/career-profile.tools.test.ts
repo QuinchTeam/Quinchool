@@ -4,7 +4,6 @@ import { test } from "node:test";
 import type { CareerProfileValues } from "../../../../src/modules/career-profile/career-profile.contract";
 import type { CareerProfileService } from "../../../../src/modules/career-profile/career-profile.service";
 import { CareerProfileTools } from "../../../../src/modules/chatbot/tools/career-profile.tools";
-import type { WriteTool } from "../../../../src/modules/chatbot/tools/tool.types";
 
 const USER = "user-1";
 
@@ -45,9 +44,17 @@ function harness(initial: CareerProfileValues | null = profile()) {
   return {
     saved: () => stored,
     // biome-ignore lint/suspicious/noExplicitAny: test helper over a mixed registry
-    write: (name: string) => byName.get(name) as WriteTool<any, any>,
+    write: (name: string) => {
+      const tool = byName.get(name);
+      assert.ok(tool?.kind === "write");
+      return tool;
+    },
     // biome-ignore lint/suspicious/noExplicitAny: test helper over a mixed registry
-    read: (name: string) => byName.get(name) as any,
+    read: (name: string) => {
+      const tool = byName.get(name);
+      assert.ok(tool?.kind === "read");
+      return tool;
+    },
   };
 }
 

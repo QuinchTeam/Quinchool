@@ -1,5 +1,6 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
+import { z } from "zod";
 
 import { ChatbotService } from "../../../src/modules/chatbot/chatbot.service";
 import type { ToolRegistry } from "../../../src/modules/chatbot/tools/tool.registry";
@@ -50,14 +51,12 @@ function readTool(name: string, result: unknown, ran: string[]): AnyTool {
     name,
     kind: "read",
     // biome-ignore lint/suspicious/noExplicitAny: minimal stand-in for a zod schema
-    arguments: {
-      safeParse: (value: any) => ({ success: true, data: value }),
-    } as any,
+    arguments: z.record(z.string(), z.unknown()),
     run: async () => {
       ran.push(name);
       return result;
     },
-  } as AnyTool;
+  };
 }
 
 const INPUT = {
@@ -102,17 +101,13 @@ test("chains several reads in one request before answering", async () => {
 
 test("stops the chain at a write and returns a form instead of saving", async () => {
   const ran: string[] = [];
-  const write = {
+  const write: AnyTool = {
     name: "a.add",
     kind: "write",
     // biome-ignore lint/suspicious/noExplicitAny: minimal stand-in for a zod schema
-    arguments: {
-      safeParse: (value: any) => ({ success: true, data: value }),
-    } as any,
+    arguments: z.record(z.string(), z.unknown()),
     // biome-ignore lint/suspicious/noExplicitAny: minimal stand-in for a zod schema
-    values: {
-      safeParse: (value: any) => ({ success: true, data: value }),
-    } as any,
+    values: z.record(z.string(), z.unknown()),
     prepare: async () => ({
       domain: "demo",
       title: "Add",
@@ -124,7 +119,7 @@ test("stops the chain at a write and returns a form instead of saving", async ()
       ran.push("a.add");
       return null;
     },
-  } as unknown as AnyTool;
+  };
 
   const service = new FakeChatbotService(registry(write), [
     { text: "", toolCall: { name: "a.add", arguments: {} } },
