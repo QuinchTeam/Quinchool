@@ -1,3 +1,4 @@
+import { observeDomain } from "@quinchool/observability/server";
 import { Injectable, NotFoundException } from "@nestjs/common";
 
 import {
@@ -12,7 +13,9 @@ export class CareerProfileService {
   constructor(private readonly repository: CareerProfileRepository) {}
 
   async get(userId: string): Promise<CareerProfileValues | null> {
-    const profile = await this.repository.findByUserId(userId);
+    const profile = await observeDomain("career-profile.load", () =>
+      this.repository.findByUserId(userId),
+    );
 
     if (!profile) {
       return null;
@@ -84,7 +87,9 @@ export class CareerProfileService {
     userId: string,
     values: CareerProfileValues,
   ): Promise<CareerProfileValues> {
-    await this.repository.save(userId, values);
+    await observeDomain("career-profile.save", () =>
+      this.repository.save(userId, values),
+    );
     return values;
   }
 }

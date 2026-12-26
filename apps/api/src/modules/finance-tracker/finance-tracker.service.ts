@@ -1,5 +1,5 @@
+import { observeDomain } from "@quinchool/observability/server";
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -22,7 +22,10 @@ export class FinanceTrackerService {
   constructor(private readonly repository: FinanceTrackerRepository) {}
 
   async getOverview(userId: string) {
-    const { wallets, totals } = await this.repository.overviewForUser(userId);
+    const { wallets, totals } = await observeDomain(
+      "finance-tracker.overview",
+      () => this.repository.overviewForUser(userId),
+    );
     const balances = new Map(
       wallets.map((wallet) => [wallet.id, wallet.openingBalance]),
     );
@@ -55,7 +58,9 @@ export class FinanceTrackerService {
   }
 
   async getSummary(userId: string, { period }: SummaryQuery) {
-    const buckets = await this.repository.summaryForUser(userId, period);
+    const buckets = await observeDomain("finance-tracker.summary", () =>
+      this.repository.summaryForUser(userId, period),
+    );
     const sum = (key: "income" | "expense") =>
       buckets
         .reduce((total, row) => total.plus(row[key]), new Prisma.Decimal(0))

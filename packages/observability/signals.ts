@@ -126,6 +126,8 @@ export class Batch {
     const result = outcome(status);
     const id = span.attributes["sentry.event_id"];
     const scanId = span.attributes.scanId;
+    const errorType = span.attributes["error.type"];
+    const route = span.attributes["http.route"];
     this.log(
       status >= 500 ? "error" : status >= 400 ? "warn" : "info",
       contract.events[result],
@@ -135,6 +137,8 @@ export class Batch {
         status,
         durationMs,
         ...(typeof scanId === "string" ? { scanId } : {}),
+        ...(typeof errorType === "string" ? { errorType } : {}),
+        ...(typeof route === "string" ? { route } : {}),
         ...(typeof id === "string" ? { "sentry.event_id": id } : {}),
       },
       span.spanContext(),

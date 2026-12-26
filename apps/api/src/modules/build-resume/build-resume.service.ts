@@ -1,3 +1,4 @@
+import { observeDomain } from "@quinchool/observability/server";
 import {
   Injectable,
   NotFoundException,
@@ -22,12 +23,16 @@ export class BuildResumeService {
     userId: string,
     values: BuildResumeValues,
   ): Promise<TailoredResume> {
-    const [careerProfile, savedJob] = await Promise.all([
-      this.repository.findCareerProfile(userId),
-      values.jobId
-        ? this.repository.findSavedJob(userId, values.jobId)
-        : Promise.resolve(null),
-    ]);
+    const [careerProfile, savedJob] = await observeDomain(
+      "resume-builder.context",
+      () =>
+        Promise.all([
+          this.repository.findCareerProfile(userId),
+          values.jobId
+            ? this.repository.findSavedJob(userId, values.jobId)
+            : Promise.resolve(null),
+        ]),
+    );
 
     if (values.jobId && !savedJob) {
       throw new NotFoundException({

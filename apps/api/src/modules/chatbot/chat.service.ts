@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { domainLog } from "@quinchool/observability/server";
+import { domainLog, observeDomain } from "@quinchool/observability/server";
 
 import { callAiService } from "../../shared/clients/ai/ai-client";
 import type { TextGenerationModelId } from "../text-generation/text-generation.types";
@@ -67,7 +67,9 @@ export class ChatService {
       modelId,
     });
 
-    const context = await this.buildContext(chat, modelId);
+    const context = await observeDomain("chatbot.context", () =>
+      this.buildContext(chat, modelId),
+    );
     const result = await this.chatbot.respond({
       ...context,
       modelId,
@@ -81,7 +83,9 @@ export class ChatService {
   async confirmAction(userId: string, action: ToolAction): Promise<ChatTurn> {
     const chat = await this.chats.requireChat(userId, action.chatId);
     const modelId = action.modelId as TextGenerationModelId;
-    const context = await this.buildContext(chat, modelId);
+    const context = await observeDomain("chatbot.context", () =>
+      this.buildContext(chat, modelId),
+    );
     const result = await this.chatbot.runAction(userId, action, {
       ...context,
       modelId,
