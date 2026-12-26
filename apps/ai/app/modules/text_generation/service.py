@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import asyncio
 
-from opentelemetry import trace
-
 from app.core.logging import log_event
-from app.core.telemetry import domain_operation, domain_tracer
+from app.core.telemetry import (
+    annotate,
+    domain_operation,
+    domain_span,
+    record_usage,
+    span_failure,
+)
 from app.lib.llm.errors import (
     ProviderNotConfigured,
     TextGenerationError,
@@ -32,17 +36,13 @@ async def generate_text(
     rate_limit: TextGenerationError | None = None
     routes = list(generation_routes(model_id))
 
-    for candidate, provider_id, provider_model_id in routes:
-        with domain_tracer().start_as_current_span(
-            "text-generation.provider",
-            attributes={
-                "app.domain": SERVICE,
-                "gen_ai.provider.name": provider_id,
-                "gen_ai.request.model": provider_model_id,
-            },
-            record_exception=False,
-            set_status_on_exception=False,
+    for attempt, (candidate, provider_id, provider_model_id) in enumerate(
+        routes, start=1
+    ):
+        with domain_span(
+            "text-generation.provider", provider=provider_id, model=provider_model_id
         ) as span:
+            annotate(attempt=attempt)
             try:
                 async with asyncio.timeout(GENERATION_BUDGET_SECONDS / len(routes)):
                     response = await TEXT_GENERATION_PROVIDERS[provider_id](
@@ -55,7 +55,7 @@ async def generate_text(
                 last_error = map_provider_error(error, provider_id, provider_model_id)
                 if rate_limit is None and isinstance(last_error, TextGenerationError):
                     rate_limit = last_error
-                span.set_status(trace.Status(trace.StatusCode.ERROR))
+                span_failure(span, error)
                 log_event(
                     "warn",
                     SERVICE,
@@ -68,11 +68,20 @@ async def generate_text(
                 )
                 continue
 
+            if attempt > 1:
+                log_event(
+                    "info",
+                    SERVICE,
+                    "provider.fallback",
+                    {
+                        "attempt": attempt,
+                        "providerId": provider_id,
+                        "providerModelId": provider_model_id,
+                    },
+                )
             usage = response.usage
-            if usage and usage.input_tokens is not None:
-                span.set_attribute("gen_ai.usage.input_tokens", usage.input_tokens)
-            if usage and usage.output_tokens is not None:
-                span.set_attribute("gen_ai.usage.output_tokens", usage.output_tokens)
+            if usage:
+                record_usage(usage.input_tokens, usage.output_tokens)
 
             return GenerateTextResult(
                 model_id=candidate,

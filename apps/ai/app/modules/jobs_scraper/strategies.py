@@ -8,9 +8,10 @@ import re
 import time
 from datetime import datetime
 
-import httpx
+from httpx import HTTPError
 
-from app.core.telemetry import domain_operation
+from app.core.logging import log_jobs_scraper
+from app.core.telemetry import annotate, domain_operation
 from app.lib.jobs_scraper.dates import absolute_date, posting_evidence
 from app.lib.jobs_scraper.rules import (
     find_matching_criterion,
@@ -234,6 +235,10 @@ async def extract_jobs(
 ) -> JobExtraction:
     output = JobExtraction(jobs=[], potential_jobs=[], rejected_jobs=[])
     unavailable: Exception | None = None
+    failed = fallbacks = 0
+    annotate(
+        scanId=request.scan_id, mode=request.mode, documentCount=len(prepared.documents)
+    )
     for index, document in enumerate(prepared.documents):
         try:
             if request.mode == "rule-based":
@@ -256,14 +261,15 @@ async def extract_jobs(
                 facts = quoted_facts(raw, document)
         except (
             ProviderHttpError,
-            httpx.HTTPError,
+            HTTPError,
             RuntimeError,
             ValueError,
             TimeoutError,
         ) as error:
+            failed += 1
             denied = isinstance(error, ProviderHttpError) and error.status in (401, 403)
             if isinstance(
-                error, (ProviderHttpError, RuntimeError, TimeoutError, httpx.HTTPError)
+                error, (ProviderHttpError, RuntimeError, TimeoutError, HTTPError)
             ):
                 unavailable = error
             message = "Extraction failed."
@@ -279,6 +285,7 @@ async def extract_jobs(
                 prepared.source_issues.append(issue)
             if not fallback:
                 continue
+            fallbacks += 1
             facts = parse_listing(document)
         candidate = _candidate(
             facts, document, request.config, now, request.search_results
@@ -287,4 +294,17 @@ async def extract_jobs(
             output.potential_jobs.append(candidate)
         else:
             output.jobs.append(candidate)
+    annotate(failedCount=failed, fallbackCount=fallbacks)
+    if failed:
+        log_jobs_scraper(
+            "warn",
+            "extraction.partial",
+            request.scan_id,
+            {
+                "mode": request.mode,
+                "failedCount": failed,
+                "fallbackCount": fallbacks,
+                "skippedCount": failed - fallbacks,
+            },
+        )
     return output

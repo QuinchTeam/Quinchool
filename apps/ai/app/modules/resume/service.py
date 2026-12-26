@@ -5,7 +5,8 @@ import re
 
 from pydantic import ValidationError
 
-from app.core.telemetry import domain_operation
+from app.core.logging import log_event
+from app.core.telemetry import annotate, domain_operation, domain_span
 from app.modules.resume.schemas import (
     TailoredBulletDraft,
     TailoredResume,
@@ -97,19 +98,27 @@ async def tailor_resume(request: TailorResumeRequest) -> TailoredResume:
 
     for generation_index in range(MAX_TAILOR_GENERATIONS):
         result = await generate_text(request.model_id, prompt)
-        selection = parse_tailor_selection(result.text)
-        resume = reconcile_tailored_resume(
-            request.experiences,
-            request.projects,
-            request.skill_groups,
-            selection,
-        )
-        violations = resume_constraint_violations(resume)
+        with domain_span("resume-builder.validate"):
+            selection = parse_tailor_selection(result.text)
+            resume = reconcile_tailored_resume(
+                request.experiences,
+                request.projects,
+                request.skill_groups,
+                selection,
+            )
+            violations = resume_constraint_violations(resume)
+            annotate(violationCount=len(violations))
 
         if not violations:
             return resume
 
         if generation_index < MAX_TAILOR_GENERATIONS - 1:
+            log_event(
+                "warn",
+                "resume-builder",
+                "resume.repair",
+                {"attempt": generation_index + 1, "violationCount": len(violations)},
+            )
             prompt = build_tailor_resume_repair_prompt(request, selection, violations)
 
     raise UnreadableTailorReplyError(

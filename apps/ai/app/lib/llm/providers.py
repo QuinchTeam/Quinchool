@@ -7,6 +7,7 @@ from typing import Literal, NamedTuple, cast
 import httpx
 
 from app.core.config import get_settings
+from app.core.telemetry import domain_span, record_usage
 from app.lib.llm.availability import check_availability
 from app.lib.llm.errors import ProviderHttpError, ProviderNotConfigured
 from app.lib.llm.models import OPENROUTER_GLM_5_3
@@ -60,17 +61,24 @@ async def _run_cloudflare(model: str, payload: dict[str, object]) -> dict[str, o
 
 
 async def extract_cloudflare_json(prompt: str, schema: dict[str, object]) -> object:
-    result = await _run_cloudflare(
-        get_settings().extraction_model,
-        {
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0,
-            "max_tokens": 768,
-            "response_format": {"type": "json_schema", "json_schema": schema},
-        },
-    )
-    answer = result.get("response") or _read_choice_text(result)
-    return json.loads(answer) if isinstance(answer, str) else answer
+    model = get_settings().extraction_model
+    with domain_span(
+        "jobs-scraper.provider", provider="cloudflare-workers-ai", model=model
+    ):
+        result = await _run_cloudflare(
+            model,
+            {
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0,
+                "max_tokens": 768,
+                "response_format": {"type": "json_schema", "json_schema": schema},
+            },
+        )
+        usage = _read_usage(_read_dict(result, "usage"))
+        if usage:
+            record_usage(usage.input_tokens, usage.output_tokens)
+        answer = result.get("response") or _read_choice_text(result)
+        return json.loads(answer) if isinstance(answer, str) else answer
 
 
 async def generate_groq(prompt: str, provider_model_id: str) -> ProviderText:

@@ -8,7 +8,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.routing import APIRoute
 
-from app.core.request_telemetry import record_failure
+from app.core.request_telemetry import record_failure, record_scan
+from app.core.telemetry import annotate, domain_span
 from app.modules.jobs_scraper.schemas import (
     AgentSubmission,
     PreparedScan,
@@ -45,6 +46,7 @@ async def _progress_request(
     payload: ScanRequest, request: Request, response: Response
 ) -> ScanRequest:
     agentic = request.scope["route"].name == "task"
+    record_scan(payload.scan_id)
     if agentic and payload.mode != "agentic":
         raise HTTPException(422, "Expected an agentic scan.")
     if not agentic and payload.mode == "agentic":
@@ -119,12 +121,18 @@ async def stream_scan(
 @router.post("/results")
 async def grade(submission: AgentSubmission) -> ScanResult:
     request = submission.request
+    record_scan(request.scan_id)
     if (
         request.mode != "agentic"
         or not request.scanned_at
         or not request.scanned_at.tzinfo
     ):
         raise HTTPException(422, "Invalid agentic task.")
-    return await scan_jobs(
-        request, request.scanned_at, submission.prepared, evidence=submission.evidence
-    )
+    with domain_span("jobs-scraper.grade"):
+        annotate(scanId=request.scan_id, evidenceCount=len(submission.evidence))
+        return await scan_jobs(
+            request,
+            request.scanned_at,
+            submission.prepared,
+            evidence=submission.evidence,
+        )

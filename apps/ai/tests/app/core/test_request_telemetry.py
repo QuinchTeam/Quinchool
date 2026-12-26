@@ -8,7 +8,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from app.core.request_telemetry import RequestTelemetry
+from app.core.request_telemetry import RequestTelemetry, record_scan
 
 
 @pytest.mark.parametrize(
@@ -62,6 +62,7 @@ def test_failure_despite_http_success_is_reported_once(stream):
 
     @app.post("/jobs-scraper/scan")
     def scan():
+        record_scan("12345678-1111-4222-8333-123456789abc")
         if stream:
 
             async def body():
@@ -86,4 +87,7 @@ def test_failure_despite_http_success_is_reported_once(stream):
     assert "private resume" not in str(capture.call_args)
     assert log.call_count == 1
     assert log.call_args.args[3]["sentry.event_id"] == "1" * 32
+    assert log.call_args.args[3]["operation"] == "jobs-scraper.scan.request"
+    assert log.call_args.args[3]["scanId"] == "12345678-1111-4222-8333-123456789abc"
+    assert log.call_args.args[3]["errorName"] == "RuntimeError"
     assert measure.call_args.args[:2] == ("jobs-scraper", "failure")

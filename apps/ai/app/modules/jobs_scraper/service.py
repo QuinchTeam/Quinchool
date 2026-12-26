@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import datetime
 
 from app.core.logging import elapsed_ms, log_jobs_scraper
-from app.core.telemetry import domain_operation
+from app.core.telemetry import annotate, domain_operation, domain_span
 from app.lib.jobs_scraper.rules import (
     get_job_rejection_reasons,
     get_job_source_from_url,
@@ -30,24 +30,39 @@ from app.modules.jobs_scraper.schemas import (
 )
 from app.modules.jobs_scraper.strategies import extract_jobs
 
+SKIP_REASONS = {
+    "unknownLocationCount": "without a confirmed Philippine location",
+    "outsideWindowCount": "outside today's Manila window",
+    "updateOnlyCount": "with only an update date",
+    "unverifiedAgeCount": "with an unverified posting age",
+    "missingDateCount": "without a posting date",
+}
+
 
 @domain_operation("jobs-scraper.prepare")
 async def prepare_scan(
     request: ScanRequest, on_step: OnScanStep = ignore_scan_step
 ) -> PreparedScan:
     await on_step("SEARCHING", None)
-    prepared = (
-        await asyncio.to_thread(prepare_documents, request)
-        if request.alert_html
-        else prepare_documents(request)
-    )
+    annotate(scanId=request.scan_id, discovery=request.discovery, mode=request.mode)
+    with domain_span("jobs-scraper.discovery"):
+        prepared = (
+            await asyncio.to_thread(prepare_documents, request)
+            if request.alert_html
+            else prepare_documents(request)
+        )
+        annotate(
+            scanId=request.scan_id,
+            documentCount=len(prepared.documents),
+            sourceIssueCount=len(prepared.source_issues),
+        )
     await on_step("READING", len(prepared.documents))
     log_jobs_scraper(
         "info" if prepared.documents else "warn",
         "discovery.completed",
         request.scan_id,
         {
-            "operation": request.mode,
+            "mode": request.mode,
             "discovery": request.discovery,
             "refresh": request.refresh,
             "inputCount": len(request.listings)
@@ -68,6 +83,7 @@ async def scan_jobs(
     on_step: OnScanStep = ignore_scan_step,
     evidence: list[dict[str, object]] | None = None,
 ) -> ScanResult:
+    annotate(scanId=request.scan_id, mode=request.mode, discovery=request.discovery)
     started = time.monotonic()
     async with asyncio.timeout(270):
         if prepared is None:
@@ -78,37 +94,56 @@ async def scan_jobs(
         result = await extract_jobs(
             request, prepared, scanned_at, evidence, started + 260
         )
-        descriptions = {d.url.lower(): d.content for d in prepared.documents}
-        classified = []
-        skipped = {}
-        for entry in classify_scanned_jobs(
-            result, request.config, scanned_at, descriptions
-        ):
-            job = entry[1]
-            if posted_today(job.posted_date, job.posted_at, scanned_at):
-                if job.country == "Philippines":
-                    classified.append(_to_scanned_job(entry, descriptions))
-                else:
-                    skipped.setdefault(job.source, Counter())[
-                        "without a confirmed Philippine location"
-                    ] += 1
-                continue
-            if job.posted_date:
-                reason = "outside today's Manila window"
-            elif job.listing_updated_date:
-                reason = "with only an update date"
-            elif (
-                job.url.lower() in descriptions
-                and "Posting age:" in descriptions[job.url.lower()]
+        with domain_span("jobs-scraper.classify"):
+            descriptions = {d.url.lower(): d.content for d in prepared.documents}
+            classified = []
+            skipped = {}
+            for entry in classify_scanned_jobs(
+                result, request.config, scanned_at, descriptions
             ):
-                reason = "with an unverified posting age"
-            else:
-                reason = "without a posting date"
-            skipped.setdefault(job.source, Counter())[reason] += 1
-        for source, counts in skipped.items():
-            summary = ", ".join(f"{count} {reason}" for reason, count in counts.items())
-            prepared.source_issues.append(
-                JobSourceIssue(source=source, message=f"Skipped {summary}.")
+                job = entry[1]
+                if posted_today(job.posted_date, job.posted_at, scanned_at):
+                    if job.country == "Philippines":
+                        classified.append(_to_scanned_job(entry, descriptions))
+                    else:
+                        skipped.setdefault(job.source, Counter())[
+                            "unknownLocationCount"
+                        ] += 1
+                    continue
+                if job.posted_date:
+                    reason = "outsideWindowCount"
+                elif job.listing_updated_date:
+                    reason = "updateOnlyCount"
+                elif (
+                    job.url.lower() in descriptions
+                    and "Posting age:" in descriptions[job.url.lower()]
+                ):
+                    reason = "unverifiedAgeCount"
+                else:
+                    reason = "missingDateCount"
+                skipped.setdefault(job.source, Counter())[reason] += 1
+            for source, counts in skipped.items():
+                summary = ", ".join(
+                    f"{count} {SKIP_REASONS[reason]}"
+                    for reason, count in counts.items()
+                )
+                prepared.source_issues.append(
+                    JobSourceIssue(source=source, message=f"Skipped {summary}.")
+                )
+                log_jobs_scraper(
+                    "info",
+                    "classification.skipped",
+                    request.scan_id,
+                    {
+                        "source": source,
+                        "skippedCount": sum(counts.values()),
+                        **counts,
+                    },
+                )
+            annotate(
+                scanId=request.scan_id,
+                acceptedCount=len(classified),
+                skippedCount=sum(sum(counts.values()) for counts in skipped.values()),
             )
         return _complete(
             request,
@@ -201,13 +236,16 @@ def _complete(
     for job in jobs:
         counts[job.classification] += 1
 
+    annotate(
+        **counts, documentCount=document_count, sourceIssueCount=len(source_issues)
+    )
     log_jobs_scraper(
         "warn" if source_issues else "info",
         "scan.completed",
         request.scan_id,
         {
             **counts,
-            "operation": request.mode,
+            "mode": request.mode,
             "discovery": request.discovery,
             "refresh": request.refresh,
             "documentCount": document_count,

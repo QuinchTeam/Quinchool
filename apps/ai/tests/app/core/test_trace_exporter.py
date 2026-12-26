@@ -31,3 +31,34 @@ def test_infrastructure_export_omits_urls_payloads_and_raw_exceptions():
         assert original.attributes["url.full"] == "private prompt"
     finally:
         provider.shutdown()
+
+
+def test_scraper_span_keeps_counts_and_usage_without_personal_data():
+    provider = TracerProvider()
+    exporter = InMemorySpanExporter()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    try:
+        with provider.get_tracer("test").start_as_current_span(
+            "jobs-scraper.provider"
+        ) as span:
+            span.set_attributes(
+                {
+                    "app.domain": "jobs-scraper",
+                    "documentCount": 4,
+                    "gen_ai.usage.input_tokens": 12,
+                    "gen_ai.provider.name": "cloudflare-workers-ai",
+                    "gen_ai.request.model": "https://private",
+                    "error.type": "ProviderHttpError",
+                    "gen_ai.prompt": "private",
+                    "email": "private",
+                    "scanId": "private",
+                }
+            )
+            span.record_exception(RuntimeError("private"))
+        safe = sanitize_span(exporter.get_finished_spans()[0])
+        assert safe.attributes["documentCount"] == 4
+        assert safe.attributes["gen_ai.usage.input_tokens"] == 12
+        assert safe.attributes["error.type"] == "ProviderHttpError"
+        assert "private" not in safe.to_json()
+    finally:
+        provider.shutdown()

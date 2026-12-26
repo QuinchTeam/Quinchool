@@ -10,7 +10,7 @@ from opentelemetry import trace
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
 from app.core.contract import CONTRACT, domain_name
-from app.core.logging import log_event
+from app.core.logging import log_event, valid_scan_id
 from app.core.telemetry import domain_tracer, measure
 
 
@@ -18,10 +18,17 @@ from app.core.telemetry import domain_tracer, measure
 class Outcome:
     status: int = 500
     error: Exception | None = None
+    scan_id: str | None = None
 
 
 # A streamed scan may fail after HTTP 200. Its task inherits this request's outcome.
 _current: ContextVar[Outcome | None] = ContextVar("outcome", default=None)
+
+
+def record_scan(scan_id: str) -> None:
+    state = _current.get()
+    if state and valid_scan_id(scan_id):
+        state.scan_id = scan_id
 
 
 def record_failure(error: Exception, status: int):
@@ -83,7 +90,14 @@ class RequestTelemetry:
             return await self.app(scope, receive, send)
         domain = domain_name(scope["path"].split("/")[1])
         method = scope["method"].lower()
-        operation = f"{domain}.{method if method in {'post', 'get'} else 'request'}"
+        action = (
+            CONTRACT["aiOperations"].get(scope["path"]) if method == "post" else None
+        )
+        operation = (
+            f"{action}.request"
+            if action
+            else f"{domain}.{method if method in {'post', 'get'} else 'request'}"
+        )
         parent = (
             dict(scope["headers"])
             .get(b"traceparent", b"")
@@ -97,6 +111,10 @@ class RequestTelemetry:
             record_exception=False,
             set_status_on_exception=False,
         ) as span:
+            if action:
+                span.set_attribute("http.route", scope["path"])
+            if method in {"post", "get"}:
+                span.set_attribute("http.request.method", method.upper())
             started = time.monotonic()
             state = Outcome()
             token = _current.set(state)
@@ -126,9 +144,15 @@ class RequestTelemetry:
                     "status": status,
                     "durationMs": round(elapsed * 1000),
                 }
+                if state.scan_id:
+                    fields["scanId"] = state.scan_id
+                    span.set_attribute("scanId", state.scan_id)
                 if status >= 500:
                     outcome = "failure"
                     span.set_status(trace.Status(trace.StatusCode.ERROR))
+                    if state.error:
+                        fields["errorName"] = type(state.error).__name__
+                        span.set_attribute("error.type", type(state.error).__name__)
                     event_id = capture_failure(operation, span, state.error)
                     if event_id:
                         fields["sentry.event_id"] = event_id

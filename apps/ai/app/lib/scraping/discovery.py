@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
+from app.core.logging import log_jobs_scraper
+from app.core.telemetry import annotate, domain_span
 from app.lib.jobs_scraper.dates import posting_evidence
 from app.lib.jobs_scraper.rules import (
     get_job_source_from_url,
@@ -49,7 +51,7 @@ def copied_listings(text: str) -> list[Listing]:
     # Plain text can put the URL and snippet on one line, unlike rich clipboard blocks.
     parts = re.split(r"(https://[^\s<>]+)", text, flags=re.IGNORECASE)
     listings = []
-    for url, body in zip(parts[1::2], parts[2::2]):
+    for url, body in zip(parts[1::2], parts[2::2], strict=True):
         content = body.strip(" \t\r\n-|")
         if not content or len(url) > 2048:
             continue
@@ -69,24 +71,33 @@ def prepare_documents(request: ScanRequest) -> PreparedScan:
         else request.listings
     )
     if request.discovery == "automatic" and request.alert_html:
-        from app.core.logging import log_jobs_scraper
         from app.lib.scraping.alerts import alert_listings
 
-        alerts = []
-        for html in request.alert_html:
-            try:
-                for alert in alert_listings(html):
-                    alerts.append(alert)
-                    if len(alerts) >= 150:
-                        break
-            except (ValueError, RuntimeError, TypeError, ImportError, OSError):
-                log_jobs_scraper("warn", "alert.failed", request.scan_id)
-            if len(alerts) >= 150:
-                break
-        log_jobs_scraper(
-            "info", "alerts.completed", request.scan_id, {"listingCount": len(alerts)}
-        )
+        with domain_span("jobs-scraper.alerts"):
+            alerts = []
+            for html in request.alert_html:
+                try:
+                    for alert in alert_listings(html):
+                        alerts.append(alert)
+                        if len(alerts) >= 150:
+                            break
+                except (ValueError, RuntimeError, TypeError, ImportError, OSError):
+                    log_jobs_scraper("warn", "alert.failed", request.scan_id)
+                if len(alerts) >= 150:
+                    break
+            log_jobs_scraper(
+                "info",
+                "alerts.completed",
+                request.scan_id,
+                {"listingCount": len(alerts)},
+            )
+            annotate(
+                scanId=request.scan_id,
+                inputCount=len(request.alert_html),
+                listingCount=len(alerts),
+            )
         listings = [*alerts, *listings]
+    duplicates = 0
     for listing in listings:
         try:
             source = get_job_source_from_url(listing.url)
@@ -102,6 +113,7 @@ def prepare_documents(request: ScanRequest) -> PreparedScan:
             raise ValueError("Invalid listing URL or disabled board.")
         key = (source, get_source_job_id(url, source))
         if previous := documents.get(key):
+            duplicates += 1
             if request.discovery == "automatic":
                 lines = dict.fromkeys(
                     (previous.content + "\n" + listing.content).splitlines()
@@ -150,6 +162,11 @@ def prepare_documents(request: ScanRequest) -> PreparedScan:
         for source in sources
         if request.discovery in {"automatic", "codex"} and not counts[source]
     ]
+    annotate(
+        inputCount=len(listings),
+        duplicateCount=duplicates,
+        skippedCount=len(listings) - len(documents) - duplicates,
+    )
     if request.discovery == "google" and not documents:
         raise ValueError("Copy a listing link with its title and snippet.")
     return PreparedScan(documents=list(documents.values()), source_issues=issues)

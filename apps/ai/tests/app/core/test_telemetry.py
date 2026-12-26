@@ -1,14 +1,18 @@
+import asyncio
 from unittest.mock import patch
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from app.core.config import Settings
 from app.core.request_telemetry import RequestTelemetry
-from app.core.telemetry import instrument_app, shutdown_telemetry
+from app.core.telemetry import domain_operation, instrument_app, shutdown_telemetry
 
 
 def test_tracing_disabled_without_endpoint():
@@ -68,3 +72,34 @@ def test_incoming_trace_context_is_preserved():
         assert spans[0].resource.attributes["service.name"] == "quinchool-ai"
     finally:
         shutdown_telemetry()
+
+
+def test_domain_operation_preserves_results_and_original_errors():
+    provider = TracerProvider()
+    exporter = InMemorySpanExporter()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    error = RuntimeError("private prompt")
+
+    @domain_operation("resume.tailor")
+    async def run(fail=False):
+        if fail:
+            raise error
+        return "private resume"
+
+    try:
+        with (
+            patch(
+                "app.core.telemetry.domain_tracer",
+                return_value=provider.get_tracer("test"),
+            ),
+        ):
+            assert asyncio.run(run()) == "private resume"
+            with pytest.raises(RuntimeError) as caught:
+                asyncio.run(run(True))
+            assert caught.value is error
+        spans = exporter.get_finished_spans()
+        assert len(spans) == 2
+        assert spans[1].status.status_code.name == "ERROR"
+        assert all("private" not in span.to_json() for span in spans)
+    finally:
+        provider.shutdown()

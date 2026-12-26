@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 
-from app.core.telemetry import domain_operation
+from app.core.logging import log_event
+from app.core.telemetry import domain_operation, domain_span
 from app.lib.tools.protocol import TOOL_CALL_CLOSE, TOOL_CALL_OPEN, parse_tool_call
 from app.lib.tools.registry import describe_tool_result, register_tools
 from app.modules.chatbot.schemas import (
@@ -33,9 +34,12 @@ async def respond(
     result = await generate_text(
         model_id, build_prompt(messages, tools.catalog_text(), results, summary)
     )
-    parsed, prose = parse_tool_call(result.text)
+    with domain_span("chatbot.parse-tool"):
+        parsed, prose = parse_tool_call(result.text)
 
     if parsed is None or tools.get(parsed.name) is None:
+        if parsed is not None:
+            log_event("warn", "chatbot", "chat.tool.unknown")
         # Ignore invented tool names instead of asking Nest to execute them.
         return ChatbotAIResult(**{**result.model_dump(), "text": prose or result.text})
 

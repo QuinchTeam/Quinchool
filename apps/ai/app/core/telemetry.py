@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from functools import wraps
 from typing import ParamSpec, TypeVar
 
@@ -16,7 +17,7 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
 from app.core.config import get_settings
 from app.core.contract import CONTRACT, domain_name
-from app.core.logging import configure_logs
+from app.core.logging import configure_logs, safe_fields
 from app.core.trace_exporter import SafeTraceExporter
 
 P = ParamSpec("P")
@@ -33,24 +34,55 @@ def domain_tracer():
     return (_provider or trace.get_tracer_provider()).get_tracer(CONTRACT["scope"])
 
 
+def span_failure(span: trace.Span, error: Exception) -> None:
+    span.set_status(trace.Status(trace.StatusCode.ERROR))
+    span.set_attribute("error.type", type(error).__name__)
+    span.add_event("exception", {"exception.type": type(error).__name__})
+
+
+def annotate(**fields: object) -> None:
+    trace.get_current_span().set_attributes(safe_fields(fields))
+
+
+def record_usage(input_tokens: int | None, output_tokens: int | None) -> None:
+    span = trace.get_current_span()
+    if input_tokens is not None and input_tokens >= 0:
+        span.set_attribute("gen_ai.usage.input_tokens", input_tokens)
+    if output_tokens is not None and output_tokens >= 0:
+        span.set_attribute("gen_ai.usage.output_tokens", output_tokens)
+
+
+@contextmanager
+def domain_span(
+    name: str, *, provider: str | None = None, model: str | None = None
+) -> Iterator[trace.Span]:
+    attributes = {"app.domain": domain_name(name.split(".")[0])}
+    if provider and model:
+        labels = safe_fields({"providerId": provider, "providerModelId": model})
+        if "providerId" in labels and "providerModelId" in labels:
+            attributes.update(
+                {"gen_ai.provider.name": provider, "gen_ai.request.model": model}
+            )
+    with domain_tracer().start_as_current_span(
+        name,
+        attributes=attributes,
+        kind=trace.SpanKind.CLIENT if provider else trace.SpanKind.INTERNAL,
+        record_exception=False,
+        set_status_on_exception=False,
+    ) as span:
+        try:
+            yield span
+        except Exception as error:
+            span_failure(span, error)
+            raise
+
+
 def domain_operation(name: str):
     def decorate(run: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
         @wraps(run)
         async def wrapped(*args: P.args, **kwargs: P.kwargs) -> T:
-            with domain_tracer().start_as_current_span(
-                name,
-                attributes={"app.domain": domain_name(name.split(".")[0])},
-                record_exception=False,
-                set_status_on_exception=False,
-            ) as span:
-                try:
-                    return await run(*args, **kwargs)
-                except Exception as error:
-                    span.set_status(trace.Status(trace.StatusCode.ERROR))
-                    span.add_event(
-                        "exception", {"exception.type": type(error).__name__}
-                    )
-                    raise
+            with domain_span(name):
+                return await run(*args, **kwargs)
 
         return wrapped
 
