@@ -4,12 +4,13 @@ import staged from "./.oxlintrc.staged.json";
 
 export default defineConfig({
   lint: {
-    jsPlugins: ["./apps/web/scripts/lint/index.mjs"],
+    jsPlugins: staged.jsPlugins,
     ignorePatterns: [
       "**/.next/**",
       "**/next-env.d.ts",
       "**/dist/**",
       "**/dist-test/**",
+      "apps/api/src/generated/**",
     ],
     plugins: ["typescript"],
     options: { typeAware: true, typeCheck: true },
@@ -38,8 +39,16 @@ export default defineConfig({
       "node apps/web/scripts/lint/check-tailwind-arbitrary.mjs",
     // Lint and format Python with the project toolchain.
     "*.py": [
-      "node scripts/lint/ruff.mjs check --fix",
-      "node scripts/lint/ruff.mjs format",
+      "node scripts/lint/python.mjs -m ruff check --fix",
+      "node scripts/lint/python.mjs -m ruff format",
+    ],
+    "apps/api/{src/**/*.ts,wrangler.jsonc}":
+      "node apps/api/scripts/lint/check-architecture.mjs",
+    "apps/ai/**/*.py":
+      "node scripts/lint/python.mjs apps/ai/scripts/lint/check_architecture.py",
+    "packages/observability/contract.json": [
+      "node apps/api/scripts/lint/check-architecture.mjs",
+      "node scripts/lint/python.mjs apps/ai/scripts/lint/check_architecture.py",
     ],
     // Check source comments across all apps before the commit.
     "apps/**/{*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,jsonc,html,htm,py},Dockerfile}":

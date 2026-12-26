@@ -42,6 +42,12 @@ Run one app with `pnpm dev:web`, `pnpm dev:api` or `pnpm dev:ai`.
 See [job scans and device pairing](docs/features/jobs-scraper.md) and
 [text providers](docs/features/text-generation.md).
 
+## Backend checks
+
+Run `pnpm lint:backend` for API and AI lint and architecture checks without starting services.
+Use `pnpm lint:api` or `pnpm lint:ai` to narrow the scope.
+See the [API](apps/api/AGENTS.md) and [AI](apps/ai/AGENTS.md) guides for rule locations.
+
 ## Deployment
 
 Cloudflare Workers serve Web and API. Private R2 stores uploads, Neon hosts

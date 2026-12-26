@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "nest start --watch",
+    "lint": "pnpm -w lint:api",
+    "check": "pnpm lint && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
     "build": "nest build",
     "build:worker": "tsc -p tsconfig.worker.json && cp src/generated/prisma/internal/query_compiler_*_bg.js src/generated/prisma/internal/query_compiler_*_bg.wasm dist/worker/generated/prisma/internal/",
     "deploy:worker": "wrangler deploy",

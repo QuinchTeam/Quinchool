@@ -33,9 +33,14 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: apps/ai/requirements.txt
-      - run: python -m pip install -r apps/ai/requirements.txt pytest
-      - run: python -m pytest tests -q
+          cache-dependency-path: apps/ai/requirements*.txt
+      - run: python -m pip install -r apps/ai/requirements-dev.txt
+      - name: AI lint and architecture
+        run: |
+          python -m ruff check apps/ai
+          python -m ruff format --check apps/ai
+          python apps/ai/scripts/lint/check_architecture.py
+      - run: python -m pytest tests scripts/tests -q
         working-directory: apps/ai
 
   application:
@@ -72,16 +77,18 @@ jobs:
         if: matrix.check == 'web'
         with:
           python-version: "3.12"
-      - name: API tests
+      - name: API lint, architecture and tests
         if: matrix.check == 'api'
         run: |
           pnpm db:generate
+          pnpm lint:api
+          node --test apps/api/scripts/tests/lint/*.test.mjs
           pnpm --filter @quinchool/api test
           node --test scripts/tests/runner/*.test.mjs
       - name: Web checks
         if: matrix.check == 'web'
         run: |
-          pnpm check
+          pnpm check:web
           node --test scripts/tests/lint/check-comments.test.mjs
           pnpm --filter @quinchool/web test
       - name: Bundle API Worker with Nest metadata
