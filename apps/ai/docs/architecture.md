@@ -10,6 +10,10 @@ through `app/core/` and domain functions through `app/lib/`.
 - `text_generation` uses the ordered model catalog in `lib/llm/models.py`. Adapters in `lib/llm/providers.py` perform provider requests.
 - `jobs_scraper` validates pasted listings and search snippets in `lib/scraping/discovery.py`. Its strategies produce quoted facts. Matching and Manila date rules live in `lib/jobs_scraper/rules.py`.
 
+The API authenticates to Modal with the proxy token. Local Uvicorn listens on
+loopback. The AI middleware rejects browser POSTs and non-JSON bodies. FastAPI
+caps input at 12 MiB, including grading requests with prepared documents.
+
 The hosted scan streams newline-delimited progress and a terminal result or
 error. Agentic work uses two finite requests. The API stores prepared documents
 and sends them back with the runner's evidence for grading. FastAPI has no
