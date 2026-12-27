@@ -110,8 +110,39 @@ export const scanOptionsSchema = options.prefault({}).refine((input) => {
 
 export type ScanOptions = z.output<typeof scanOptionsSchema>;
 
+const dateCount = z.int().min(0).max(90).default(0);
+const searchAttempt = z.object({
+  provider: runnerProvider,
+  phase: z.enum(["initial", "broaden", "details", "dates"]),
+  outcome: z.enum([
+    "success",
+    "timeout",
+    "deadline",
+    "cli-error",
+    "invalid-output",
+    "no-search",
+  ]),
+  durationMs: z.int().nonnegative(),
+  targetCount: z.int().min(0).max(8),
+  searches: z.int().nonnegative(),
+  returned: z.int().nonnegative(),
+  accepted: z.int().min(0).max(30),
+  duplicateCount: z.int().nonnegative(),
+  postingLabelCount: dateCount,
+  postedDateCount: dateCount,
+  createdDateCount: dateCount,
+  updatedDateCount: dateCount,
+  anchoredAgeCount: dateCount,
+  unanchoredAgeCount: dateCount,
+  noRecognizableDateCount: dateCount,
+  invalidDateCount: dateCount,
+  offTargetIdCount: dateCount,
+  skippedCount: z.int().nonnegative(),
+});
+
 export const boardSearchStats = z.object({
   source: z.enum(JOB_SOURCES),
+  attempts: z.array(searchAttempt).max(11).default([]),
   searches: z.int().nonnegative(),
   returned: z.int().nonnegative(),
   accepted: z.int().min(0).max(30),
@@ -122,6 +153,20 @@ export const boardSearchStats = z.object({
 });
 
 export type BoardSearchStats = z.output<typeof boardSearchStats>;
+
+const exportHtml = z.string().min(1).max(180_000);
+export const jobAlerts = z
+  .array(
+    z.union([
+      exportHtml,
+      z.object({
+        html: exportHtml,
+        pageUrl: z.url({ protocol: /^https$/ }).max(2048),
+        capturedAt: z.iso.datetime({ offset: true }),
+      }),
+    ]),
+  )
+  .max(5);
 
 export const scanRequestSchema = z.object({
   targets: z
@@ -134,8 +179,9 @@ export const scanRequestSchema = z.object({
     )
     .max(24)
     .optional(),
-  alertHtml: z.array(z.string().max(180_000)).max(5).optional(),
+  alertHtml: jobAlerts.optional(),
   failedSources: z.array(z.enum(JOB_SOURCES)).max(3).optional(),
+  timedOutSources: z.array(z.enum(JOB_SOURCES)).max(3).optional(),
   ...options.shape,
   listings: z
     .array(options.shape.listings.unwrap().element)

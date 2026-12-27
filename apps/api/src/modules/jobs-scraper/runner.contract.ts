@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   boardSearchStats,
+  jobAlerts,
   JOB_SOURCES,
   runnerProvider,
 } from "./jobs-scraper.contract";
@@ -34,8 +35,19 @@ export const poll = z.object({
   providers: z.array(runnerProvider).min(1).max(3),
   webSearch: z.boolean().default(false),
 });
+const alertStats = z.object({
+  inputCount: z.int().nonnegative(),
+  snapshotCount: z.int().min(0).max(5),
+  invalidSnapshotCount: z.int().nonnegative(),
+  staleFileCount: z.int().nonnegative(),
+  overLimitCount: z.int().nonnegative().default(0),
+  oversizeCount: z.int().nonnegative(),
+  failedCount: z.int().nonnegative(),
+});
+export type AlertStats = z.output<typeof alertStats>;
 export const discovery = z.object({
-  alertHtml: z.array(z.string().max(180_000)).max(5).default([]),
+  alertStats: alertStats.optional(),
+  alertHtml: jobAlerts.default([]),
   stats: z.array(boardSearchStats).max(3).default([]),
   lease: z.uuid(),
   listings: z

@@ -12,10 +12,15 @@ import {
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   scanRequestSchema,
+  type ScanRequest,
   type BoardSearchStats,
 } from "./jobs-scraper.contract";
 import { onlineSince, RunnerRepository } from "./runner.repository";
-import { preparedTask, type RunnerDevice } from "./runner.contract";
+import {
+  preparedTask,
+  type AlertStats,
+  type RunnerDevice,
+} from "./runner.contract";
 import { JobsScraperService } from "./jobs-scraper.service";
 
 const digest = (value: string) =>
@@ -139,7 +144,8 @@ export class RunnerService {
     lease: string,
     listings: { url: string; content: string }[] | null,
     stats: BoardSearchStats[],
-    alertHtml: string[],
+    alertHtml: NonNullable<ScanRequest["alertHtml"]>,
+    alertStats?: AlertStats,
   ) {
     const { userId } = device;
     const row = await observeDomain("jobs-scraper.discovery.check", () =>
@@ -152,7 +158,10 @@ export class RunnerService {
       throw new ConflictException("Unexpected discovery result.");
     const alertsOnly =
       request.discovery === "automatic" && !request.providers?.length;
-    if (request.discovery === "automatic" && alertHtml.length) {
+    if (
+      request.discovery === "automatic" &&
+      (!alertsOnly || alertHtml.length)
+    ) {
       request.alertHtml = alertHtml;
       listings ??= [];
     }
@@ -175,14 +184,26 @@ export class RunnerService {
           };
         });
     }
+    const timedOutSources = stats
+      .filter(
+        (board) =>
+          board.failed &&
+          board.attempts.some(
+            (a) => a.outcome === "timeout" || a.outcome === "deadline",
+          ),
+      )
+      .map((board) => board.source);
     const result =
       listings === null
         ? alertsOnly
           ? "No recent HTML exports in ~/.quinchool/job-alerts. Select an agent or save a job alert first."
-          : "Search failed. Check each connected agent’s sign-in and usage limits."
+          : timedOutSources.length
+            ? "The search ran out of time before it could return listings. Retry the scan or choose another agent."
+            : "No agent completed the search. Check the runner, sign-in and usage limits."
         : {
             ...request,
             listings,
+            timedOutSources,
             failedSources: alertsOnly
               ? []
               : stats.filter((s) => s.failed).map((s) => s.source),
@@ -197,6 +218,30 @@ export class RunnerService {
       },
     );
     if (!stored) throw new ConflictException("Inactive search lease.");
+    if (
+      alertStats &&
+      (alertStats.inputCount || alertStats.failedCount || alertsOnly)
+    ) {
+      domainLog(
+        alertStats.failedCount ||
+          alertStats.invalidSnapshotCount ||
+          !alertHtml.length
+          ? "warn"
+          : "info",
+        "jobs-scraper.alerts.read",
+        {
+          domain: "jobs-scraper",
+          inputCount: alertStats.inputCount,
+          snapshotCount: alertStats.snapshotCount,
+          invalidSnapshotCount: alertStats.invalidSnapshotCount,
+          staleFileCount: alertStats.staleFileCount,
+          overLimitCount: alertStats.overLimitCount,
+          oversizeCount: alertStats.oversizeCount,
+          failedCount: alertStats.failedCount,
+          acceptedCount: alertHtml.length,
+        },
+      );
+    }
     for (const {
       source,
       searches,
@@ -206,7 +251,37 @@ export class RunnerService {
       enriched,
       enrichmentFailed,
       failedProviders,
+      attempts,
     } of stats) {
+      for (const attempt of attempts) {
+        domainLog(
+          attempt.outcome === "success" ? "info" : "warn",
+          "jobs-scraper.discovery.attempt",
+          {
+            domain: "jobs-scraper",
+            source,
+            searchProvider: attempt.provider,
+            searchPhase: attempt.phase,
+            searchOutcome: attempt.outcome,
+            durationMs: attempt.durationMs,
+            targetCount: attempt.targetCount,
+            searches: attempt.searches,
+            returned: attempt.returned,
+            accepted: attempt.accepted,
+            duplicateCount: attempt.duplicateCount,
+            postingLabelCount: attempt.postingLabelCount,
+            postedDateCount: attempt.postedDateCount,
+            createdDateCount: attempt.createdDateCount,
+            updatedDateCount: attempt.updatedDateCount,
+            anchoredAgeCount: attempt.anchoredAgeCount,
+            unanchoredAgeCount: attempt.unanchoredAgeCount,
+            noRecognizableDateCount: attempt.noRecognizableDateCount,
+            invalidDateCount: attempt.invalidDateCount,
+            offTargetIdCount: attempt.offTargetIdCount,
+            skippedCount: attempt.skippedCount,
+          },
+        );
+      }
       domainLog(
         failed || !accepted || enrichmentFailed ? "warn" : "info",
         "jobs-scraper.discovery.board",

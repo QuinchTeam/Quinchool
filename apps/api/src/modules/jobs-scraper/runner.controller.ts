@@ -105,6 +105,7 @@ export class RunnerController {
       input.listings,
       input.stats,
       input.alertHtml,
+      input.alertStats,
     );
   }
 
