@@ -97,7 +97,7 @@ export function JobsScraperResults(props: ListFilters) {
       <EmptyState
         icon={MagnifyingGlassIcon}
         title="No Scan Yet"
-        description="Scan for developer jobs posted today in the Philippines."
+        description="Scan for developer jobs posted today. If the original posting date is unavailable, a same-day listing creation date can qualify; an update date can qualify only when no creation date is known."
       />
     </div>
   );

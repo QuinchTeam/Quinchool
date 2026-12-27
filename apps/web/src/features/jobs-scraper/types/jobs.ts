@@ -14,6 +14,7 @@ export interface SavedJob {
   isManualClassification: boolean;
   isSearchResult: boolean;
   employmentType?: string | null;
+  listingCreatedDate?: string | null;
   listingUpdatedDate?: string | null;
   isNew: boolean;
   lastSeenAt: string;

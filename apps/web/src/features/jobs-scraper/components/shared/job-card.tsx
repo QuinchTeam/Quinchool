@@ -215,6 +215,19 @@ function JobDates({ job }: { job: SavedJob }) {
           value={(job.postedAt ? formatDateTime : formatDate)(posted)}
           age={formatAge(posted, !job.postedAt)}
         />
+      ) : (
+        <JobDate
+          label={`Posted on ${job.source}`}
+          value="Unknown"
+          age="Original posting date unavailable"
+        />
+      )}
+      {job.listingCreatedDate ? (
+        <JobDate
+          label={`Created on ${job.source}`}
+          value={formatDate(job.listingCreatedDate)}
+          age={formatAge(job.listingCreatedDate + "T00:00:00+08:00", true)}
+        />
       ) : null}
       {job.listingUpdatedDate ? (
         <JobDate
@@ -224,7 +237,7 @@ function JobDates({ job }: { job: SavedJob }) {
         />
       ) : null}
       <JobDate
-        label="Added"
+        label="First seen"
         value={formatDateTime(job.firstSeenAt)}
         age={formatAge(job.firstSeenAt)}
       />

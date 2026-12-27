@@ -63,7 +63,7 @@ export function JobResults({
           <EmptyState
             icon={BriefcaseIcon}
             title="No Saved Jobs"
-            description={`No Philippine developer jobs with a confirmed posting date today were saved.${
+            description={`No Philippine developer jobs with an original posting date today, or an eligible same-day listing creation or update date (when no creation date is known), were saved.${
               state.classificationCounts.REJECTED > 0
                 ? ` ${state.classificationCounts.REJECTED} listings were rejected — review them to check the verdicts.`
                 : ""
