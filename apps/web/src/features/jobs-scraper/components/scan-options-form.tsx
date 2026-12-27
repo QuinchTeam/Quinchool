@@ -15,6 +15,10 @@ import {
   FormMessage,
 } from "@/shared/components/ui/form";
 import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
+import {
+  alertFolder,
+  localRunner,
+} from "@/features/jobs-scraper/constants/runner";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper.query";
 import { useIsScanning } from "@/features/jobs-scraper/hooks/use-scan.selector";
 import { useStartScan } from "@/features/jobs-scraper/hooks/use-jobs-scraper.mutation";
@@ -135,8 +139,10 @@ export function ScanOptionsForm() {
             {devices.isPending
               ? "Checking devices…"
               : devices.data?.some((d) => d.online)
-                ? "Search uses your selected subscriptions. Scans also send HTML from ~/.quinchool/job-alerts to Quinchool. Clear all agents for HTML only."
-                : "Connect a computer with Codex, Claude or Antigravity to search for jobs."}
+                ? `Search uses your selected subscriptions. Quinchool reads each public job page when allowed. Scans also send HTML from .html and .mhtml files in ${alertFolder} to Quinchool. Clear all agents for saved pages only.`
+                : localRunner
+                  ? "Run pnpm runner:local, then connect this computer to the local API."
+                  : "Connect a computer with Codex, Claude or Antigravity to search for jobs."}
           </p>
           {devices.data?.map((device) => (
             <div key={device.id} className="grid gap-2 text-sm">

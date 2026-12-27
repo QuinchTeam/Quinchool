@@ -4,10 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { useApproveRunner } from "@/features/jobs-scraper/hooks/use-runners.mutation";
+import {
+  alertFolder,
+  pairingUrl,
+} from "@/features/jobs-scraper/constants/runner";
 import { useSession } from "@/shared/clients/auth";
 
 const stateKey = "quinchool:runner-connect";
-const local = "http://127.0.0.1:43821";
 const invalid =
   "Connection expired. Choose Connect device in Jobs Scraper to try again.";
 
@@ -86,7 +89,7 @@ export function RunnerConnection() {
     if (pairing.status === "start") {
       const state = crypto.randomUUID().replaceAll("-", "");
       sessionStorage.setItem(stateKey, state);
-      window.location.replace(local + "/connect?state=" + state);
+      window.location.replace(pairingUrl + "/connect?state=" + state);
     } else if (pairing.status === "finished") {
       sessionStorage.removeItem(stateKey);
     }
@@ -110,8 +113,8 @@ export function RunnerConnection() {
             <p>Detected {device.providers}.</p>
             <p>
               Connect to {session?.user.email ?? "your account"}? Selected
-              agents use your subscriptions for searches. HTML exports placed in
-              the dedicated job-alerts folder are sent to Quinchool for parsing.
+              agents use your subscriptions for searches. Scans send HTML from
+              saved pages and alerts in {alertFolder} to Quinchool for parsing.
               You can revoke access in Jobs Scraper.
             </p>
           </div>
@@ -124,7 +127,7 @@ export function RunnerConnection() {
               approve.mutate(device.challenge, {
                 onSuccess: () =>
                   window.location.replace(
-                    local + "/finish?state=" + device.state,
+                    pairingUrl + "/finish?state=" + device.state,
                   ),
               });
             }}

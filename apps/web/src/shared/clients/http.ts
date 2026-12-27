@@ -1,7 +1,4 @@
-// Use localhost consistently; session cookies do not cross to 127.0.0.1.
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001"
-).replace(/\/$/, "");
+import { API_BASE_URL } from "@/shared/utils/api-base-url";
 
 export function apiUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
