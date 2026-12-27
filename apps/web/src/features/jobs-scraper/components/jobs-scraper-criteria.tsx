@@ -3,15 +3,6 @@
 import { FunnelIcon } from "@phosphor-icons/react/dist/ssr/Funnel";
 
 import { Button } from "@/shared/components/ui/button";
-import { AppIcon } from "@/shared/components/ui/icon";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/shared/components/ui/sheet";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { SectionCard } from "@/features/jobs-scraper/components/shared/section-card";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper.query";
@@ -23,40 +14,24 @@ import {
 import { normalizeTerm } from "@/features/jobs-scraper/matching/job-match.pure";
 import type { JobScraperState } from "@/features/jobs-scraper/types/jobs";
 import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
+import { useScraperSettings } from "../hooks/use-scraper-settings.workflow";
 
-export function JobsScraperCriteria(props: ListFilters) {
+export function JobsScraperCriteria() {
   const { data: state } = useJobsScraper();
-  const criteria = state ? (
-    <FilterControls state={state} {...props} />
-  ) : (
-    <CriteriaLoading />
-  );
+  const { filters, setFilters, ready } = useScraperSettings();
 
   return (
-    <>
-      <div className="max-md:hidden">
-        <SectionCard icon={FunnelIcon} title="List filters">
-          {criteria}
-        </SectionCard>
-      </div>
-      <Sheet>
-        <SheetTrigger
-          render={<Button variant="outline" className="w-full md:hidden" />}
-        >
-          <AppIcon icon={FunnelIcon} />
-          List filters
-        </SheetTrigger>
-        <SheetContent side="right">
-          <SheetHeader>
-            <SheetTitle className="flex items-center gap-2">
-              <AppIcon icon={FunnelIcon} className="text-muted-foreground" />
-              List filters
-            </SheetTitle>
-          </SheetHeader>
-          <SheetBody className="grid content-start gap-6">{criteria}</SheetBody>
-        </SheetContent>
-      </Sheet>
-    </>
+    <SectionCard icon={FunnelIcon} title="List filters">
+      {state && ready ? (
+        <FilterControls
+          state={state}
+          filters={filters}
+          setFilters={setFilters}
+        />
+      ) : (
+        <CriteriaLoading />
+      )}
+    </SectionCard>
   );
 }
 

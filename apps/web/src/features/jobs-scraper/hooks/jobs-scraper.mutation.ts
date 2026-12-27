@@ -27,7 +27,7 @@ export const startScanOptions = mutationOptions({
       body: JSON.stringify({
         discovery: "automatic",
         deviceId: options.deviceId,
-        provider: options.providers[0] ?? options.provider,
+        provider: options.providers[0],
         providers: options.providers,
       }),
     }),

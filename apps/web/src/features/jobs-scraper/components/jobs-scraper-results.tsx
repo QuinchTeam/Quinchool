@@ -18,9 +18,11 @@ import {
 } from "@/features/jobs-scraper/hooks/use-scan.selector";
 
 import type { ListFilters } from "@/features/jobs-scraper/matching/criteria";
+import { useJobScan } from "../hooks/use-job-scan.workflow";
 
 export function JobsScraperResults(props: ListFilters) {
   const query = useJobsScraper();
+  const { startScan } = useJobScan();
   const { data: state, isLoading, refetch } = query;
   const { error, reconnecting } = scanFeedback(query);
   const isScanning = useIsScanning(state?.scan);
@@ -71,11 +73,7 @@ export function JobsScraperResults(props: ListFilters) {
       <ErrorState
         error={scanError}
         failureTitle={status === "FAILED" ? "Scan stopped" : undefined}
-        retry={() =>
-          document
-            .querySelector<HTMLFormElement>("#scan-options")
-            ?.requestSubmit()
-        }
+        retry={startScan}
       />
     ) : null;
 
@@ -97,7 +95,7 @@ export function JobsScraperResults(props: ListFilters) {
       <EmptyState
         icon={MagnifyingGlassIcon}
         title="No Scan Yet"
-        description="Scan for developer jobs posted today. If the original posting date is unavailable, a same-day listing creation date can qualify; an update date can qualify only when no creation date is known."
+        description="Find developer jobs from the past week. We also save leads with a title and link when the date or details are missing."
       />
     </div>
   );

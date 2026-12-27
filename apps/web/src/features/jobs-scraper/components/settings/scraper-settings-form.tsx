@@ -29,6 +29,8 @@ import {
   TechnologiesSection,
 } from "./criteria-sections";
 import { LocationsSection } from "./locations-section";
+import { ConnectedAgents } from "./connected-agents";
+import { JobsScraperCriteria } from "../jobs-scraper-criteria";
 
 const FORM_ID = "job-scraper-settings";
 
@@ -58,8 +60,8 @@ export function ScraperSettingsForm() {
       <div className="px-6 pt-6">
         <AppHeader
           icon={SlidersHorizontalIcon}
-          title="Scraper Settings"
-          description="Preferences update match scores and optional list filters. Scans always cover all developer roles in the Philippines."
+          title="Settings"
+          description="Agents and list filters save automatically on this device. Save your preferences to update match scores."
         >
           <Button
             variant="outline"
@@ -88,23 +90,29 @@ export function ScraperSettingsForm() {
         ) : isLoading || !state ? (
           <SettingsLoading />
         ) : (
-          <Form {...form}>
-            <form
-              id={FORM_ID}
-              noValidate
-              onSubmit={form.handleSubmit(save, (errors) =>
-                toast.error("Review the settings", {
-                  description: Object.values(errors)[0]?.message,
-                }),
-              )}
-              className="grid gap-6 lg:grid-cols-2"
-            >
-              <LocationsSection />
-              <RolesSection />
-              <LevelsSection />
-              <TechnologiesSection />
-            </form>
-          </Form>
+          <div className="grid items-start gap-6 lg:grid-cols-3">
+            <aside className="grid min-w-0 gap-6">
+              <ConnectedAgents />
+              <JobsScraperCriteria />
+            </aside>
+            <Form {...form}>
+              <form
+                id={FORM_ID}
+                noValidate
+                onSubmit={form.handleSubmit(save, (errors) =>
+                  toast.error("Review the settings", {
+                    description: Object.values(errors)[0]?.message,
+                  }),
+                )}
+                className="grid min-w-0 gap-6 md:grid-cols-2 lg:col-span-2 lg:grid-cols-1 xl:grid-cols-2"
+              >
+                <LocationsSection />
+                <RolesSection />
+                <LevelsSection />
+                <TechnologiesSection />
+              </form>
+            </Form>
+          </div>
         )}
       </div>
     </>

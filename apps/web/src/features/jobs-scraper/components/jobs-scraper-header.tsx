@@ -15,10 +15,12 @@ import { AppIcon } from "@/shared/components/ui/icon";
 import { useCancelScan } from "@/features/jobs-scraper/hooks/use-jobs-scraper.mutation";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper.query";
 import { useIsScanning } from "@/features/jobs-scraper/hooks/use-scan.selector";
+import { useJobScan } from "../hooks/use-job-scan.workflow";
 
 export function JobsScraperHeader() {
   const { data: state } = useJobsScraper();
   const cancel = useCancelScan();
+  const { startScan, checkingAgents } = useJobScan();
   const isScanning = useIsScanning(state?.scan);
   const activeId = state?.scan.id;
 
@@ -26,7 +28,7 @@ export function JobsScraperHeader() {
     <AppHeader
       icon={BriefcaseIcon}
       title="Jobs Scraper"
-      description="Today’s developer jobs in the Philippines · LinkedIn, JobStreet and OnlineJobs.ph"
+      description="Philippine developer jobs · Last 7 days and undated leads"
     >
       <Button
         variant="outline"
@@ -43,7 +45,7 @@ export function JobsScraperHeader() {
         render={<Link href="/jobs-scraper/settings" />}
       >
         <AppIcon icon={SlidersHorizontalIcon} />
-        Edit preferences
+        Settings
       </Button>
       {isScanning && activeId ? (
         <Button
@@ -59,9 +61,8 @@ export function JobsScraperHeader() {
         </Button>
       ) : null}
       <Button
-        form="scan-options"
-        type="submit"
-        disabled={!state}
+        onClick={startScan}
+        disabled={!state || checkingAgents}
         loading={isScanning}
         loadingText="Scanning jobs..."
       >

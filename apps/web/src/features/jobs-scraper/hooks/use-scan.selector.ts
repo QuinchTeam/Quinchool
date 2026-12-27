@@ -1,6 +1,7 @@
 "use client";
 
 import { useIsMutating, useMutationState } from "@tanstack/react-query";
+import { ApiError } from "@/shared/clients/http";
 import type { JobScraperState } from "../types/jobs";
 import { startScanOptions } from "./jobs-scraper.mutation";
 // Read from the server state, so a refreshed page still knows a scan is running or failed.
@@ -20,6 +21,11 @@ export function useScanError(scan: JobScraperState["scan"] | undefined) {
 
   if (scan?.status === "FAILED")
     return new Error(scan.error ?? "The job scan failed.");
+  if (
+    failedStart?.error instanceof ApiError &&
+    failedStart.error.status === 422
+  )
+    return null;
   if (
     failedStart &&
     (!scan?.startedAt || failedStart.submittedAt > Date.parse(scan.startedAt))

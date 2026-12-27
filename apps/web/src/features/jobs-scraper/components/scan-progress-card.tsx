@@ -108,7 +108,7 @@ function describe(step: ScanStep, count: number | null): string {
     case "ANALYZING":
       return `Quinchbot is checking ${jobs("job")} for posting dates, location and skills…`;
     case "SAVING":
-      return "Saving today’s developer jobs…";
+      return "Saving jobs and partial listings…";
   }
 }
 

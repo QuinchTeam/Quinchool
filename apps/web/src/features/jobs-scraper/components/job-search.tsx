@@ -1,24 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { emptyFilters } from "@/features/jobs-scraper/matching/criteria";
-import { JobsScraperCriteria } from "@/features/jobs-scraper/components/jobs-scraper-criteria";
-import { JobsScraperResults } from "@/features/jobs-scraper/components/jobs-scraper-results";
-
-import { ScanOptionsForm } from "./scan-options-form";
+import { JobsScraperResults } from "./jobs-scraper-results";
+import { useScraperSettings } from "../hooks/use-scraper-settings.workflow";
 
 export function JobSearch() {
-  const [filters, setFilters] = useState(emptyFilters);
+  const { filters, setFilters } = useScraperSettings();
   return (
-    <div className="grid w-full gap-8 px-6 py-6 lg:grid-cols-4">
-      <aside className="grid min-w-0 content-start gap-6 lg:col-span-1">
-        <ScanOptionsForm />
-        <JobsScraperCriteria filters={filters} setFilters={setFilters} />
-      </aside>
-
-      <section className="min-w-0 lg:col-span-3">
-        <JobsScraperResults filters={filters} setFilters={setFilters} />
-      </section>
-    </div>
+    <section className="min-w-0 p-6">
+      <JobsScraperResults filters={filters} setFilters={setFilters} />
+    </section>
   );
 }
