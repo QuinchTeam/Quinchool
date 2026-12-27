@@ -8,7 +8,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from app.lib.jobs_scraper.rules import get_today_in_manila, infer_posted_at
+from app.lib.jobs_scraper.rules import (
+    get_today_in_manila,
+    infer_posted_at,
+    job_window_start,
+)
 
 # Unlabeled dates can be application deadlines or page updates.
 _LABEL = re.compile(
@@ -223,11 +227,13 @@ def _relative_day(
                 else (None, "no-snapshot")
             )
         if age[0].lower().endswith(("yesterday", "kahapon")):
-            return None, "outside-window"
+            if not anchored:
+                return None, "no-snapshot"
+            return get_today_in_manila(snapshot - timedelta(days=1)), "relative"
         earliest, latest = _age_range(age, snapshot)
         day = get_today_in_manila(latest)
         # Without a snapshot, the scan time only bounds the latest possible posting.
-        if day < get_today_in_manila(now):
+        if day < job_window_start(now):
             return None, "outside-window"
         if not anchored:
             return None, "no-snapshot"
@@ -320,7 +326,7 @@ def listing_dates(text: str, now: datetime, *, direct: bool = False) -> ListingD
             missing = "no-snapshot"
         elif counts["unlabeledDateCount"]:
             missing = "unlabeled"
-    priority = ("posted", "created", "updated")
+    priority = ("posted", "updated", "created")
     kind = next((key for key in priority if key in values or key in stale), "none")
     outcome = missing
     shape = "relative" if counts["relativeAgeCount"] else "none"
@@ -328,13 +334,13 @@ def listing_dates(text: str, now: datetime, *, direct: bool = False) -> ListingD
         outcome = "outside-window"
     elif kind in values:
         day, _, _, shape = values[kind]
-        if kind in stale and day == today:
+        if kind in stale and job_window_start(now) <= day <= today:
             conflicts.add(kind)
         if kind in conflicts:
             outcome = "conflict"
         elif kind in future:
             outcome = "future"
-        elif day != today:
+        elif day < job_window_start(now):
             outcome = "outside-window"
             counts["daysOutsideWindow"] = (
                 datetime.fromisoformat(today) - datetime.fromisoformat(day)
@@ -349,13 +355,13 @@ def listing_dates(text: str, now: datetime, *, direct: bool = False) -> ListingD
         counts["conflictingDateCount"] = len(conflicts)
     if future:
         counts["futureDateCount"] = len(future)
-    for field in (future | conflicts) - {kind}:
+    for field in future | conflicts:
         values.pop(field, None)
     posted = values.get("posted")
     return ListingDates(
         posted[0] if posted else None,
         posted[1] if posted else None,
-        posted[2] if posted else "",
+        posted[2] if posted else next((v for k, v in labels if k == "posted"), ""),
         values["created"][0] if "created" in values else None,
         values["updated"][0] if "updated" in values else None,
         kind,

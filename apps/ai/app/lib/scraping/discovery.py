@@ -218,31 +218,38 @@ def prepare_documents(
             documents[key] = JobDocument(
                 url=page.url, source=key[0], content=page.content
             )
+    if pages is not None:
+        targets = {listing_identity(item.url) for item in request.listings}
+        for key, document in documents.items():
+            if key in targets or key in pages:
+                document.detail_missing = key not in pages or not pages[key].detail_read
     if request.discovery == "automatic":
         from datetime import UTC, datetime
 
         now = request.scanned_at or datetime.now(UTC)
 
-        def rank(item: tuple[JobKey, JobDocument]) -> int:
+        def rank(item: tuple[JobKey, JobDocument]) -> tuple[int, str, bool]:
             key, document = item
             dates = listing_dates(document.content, now)
             if dates.outcome != "confirmed":
                 return (
-                    4
-                    if dates.outcome in {"outside-window", "future", "conflict"}
-                    else 3
+                    0 if dates.outcome in {"outside-window", "future"} else 1,
+                    "",
+                    False,
                 )
             if counts[document.source] <= MAX_JOBS_PER_SOURCE:
-                return 0
+                return 4, "", False
             facts = parse_listing(document)
             if not accepts_philippine_applicants(document, facts):
-                return 2
+                return 2, "", False
             if not is_developer_job(facts.title, document.content):
-                return 1
-            return -1 if document.source == "LinkedIn" and pages and key in pages else 0
+                return 3, "", False
+            day = dates.posted or dates.updated or dates.created or ""
+            live = document.source == "LinkedIn" and pages is not None and key in pages
+            return 4, day, live
 
         # Resolve duplicate and conflicting dates before applying the per-board cap.
-        ordered = sorted(documents.items(), key=rank)
+        ordered = sorted(documents.items(), key=rank, reverse=True)
         counts = dict.fromkeys(sources, 0)
         documents = {}
         for key, document in ordered:

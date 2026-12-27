@@ -50,7 +50,7 @@ PARSE_ERRORS = (
 )
 RESULT_PATHS: dict[JobSource, tuple[str, ...]] = {
     "LinkedIn": (
-        "/jobs/search/?keywords=Software%20Engineer&location=Philippines&f_TPR=r86400",
+        "/jobs/search/?keywords=Software%20Engineer&location=Philippines&f_TPR=r604800",
     ),
     "OnlineJobs.ph": (
         "/jobseekers/jobsearch",
@@ -185,7 +185,7 @@ def _select_cards(
             if not is_developer_job(title, card.content):
                 continue
             dates = listing_dates(card.content, now)
-            if dates.outcome in {"outside-window", "conflict", "future"}:
+            if dates.outcome in {"outside-window", "future"}:
                 counts["skippedCount"] += 1
                 if dates.outcome == "outside-window":
                     counts["outsideWindowCount"] += 1
@@ -210,6 +210,7 @@ async def _read_board(
     details: Counter[str],
     paths: tuple[str, ...],
     results: Counter[str],
+    retry_listings: list[Listing],
 ) -> None:
     async with httpx.AsyncClient(
         timeout=8,
@@ -334,6 +335,18 @@ async def _read_board(
         if results["blockedCount"]:
             return
 
+        # Retry undated leads only in spare slots after fresh links.
+        retries: dict[JobKey, Listing] = {}
+        for lead in retry_listings:
+            if len(targets) >= MAX_JOBS_PER_SOURCE:
+                break
+            normalized = normalized_listing(lead.url)
+            if normalized and normalized[0][0] == source:
+                key, link = normalized
+                if key not in targets:
+                    targets[key] = link
+                    retries[key] = lead
+
         for key, url in targets.items():
             response = await fetch(url, details, key)
             if details["blockedCount"]:
@@ -352,12 +365,16 @@ async def _read_board(
             details.update(signals)
             if details["blockedCount"]:
                 break
-            if not content:
+            if not content or ("\n" not in content and content.startswith("Title:")):
                 details["emptyPageCount"] += 1
                 continue
             if card := pages.get(key):
                 content = merge_listing_text(content, card.content, limit=30_000)
-            pages[key] = Listing(url=url, content=content)
+            elif key in retries and not listing_field(content, "title|job title"):
+                content = merge_listing_text(
+                    retries[key].content, content, limit=30_000
+                )
+            pages[key] = Listing(url=url, content=content, detail_read=True)
             details["acceptedCount"] += 1
 
 
@@ -392,7 +409,15 @@ async def read_listing_pages(
             if budget <= 0:
                 raise TimeoutError
             async with asyncio.timeout(budget):
-                await _read_board(source, targets, pages, counts, paths, results)
+                await _read_board(
+                    source,
+                    targets,
+                    pages,
+                    counts,
+                    paths,
+                    results,
+                    request.retry_listings if request.search_boards else [],
+                )
         except (TimeoutError, httpx.TimeoutException):
             counts["timeoutCount"] += 1
         except READ_ERRORS:
@@ -430,7 +455,7 @@ async def read_listing_pages(
         elif not total and results["listingCount"]:
             message = (
                 f"Checked {results['listingCount']} distinct public listings. "
-                "No coding jobs qualified for today (Philippine time)."
+                "No coding jobs qualified in the last seven days."
             )
         elif not total and paths and not results["pageCount"]:
             message = "Could not read the board's public search results."

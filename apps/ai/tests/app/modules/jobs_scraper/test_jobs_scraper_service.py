@@ -43,14 +43,16 @@ class AutomaticScanTest(IsolatedAsyncioTestCase):
             request, datetime.fromisoformat("2026-12-26T12:00:00+08:00")
         )
         jobs = {job.source: job for job in result.jobs}
-        self.assertEqual(set(jobs), {"JobStreet", "OnlineJobs.ph"})
+        self.assertEqual(set(jobs), {"JobStreet", "OnlineJobs.ph", "LinkedIn"})
         for job in jobs.values():
-            self.assertEqual(job.country, "Philippines")
+            self.assertEqual(
+                job.country, "Unknown" if job.source == "LinkedIn" else "Philippines"
+            )
             self.assertEqual(job.location, "Unknown")
         self.assertEqual(jobs["OnlineJobs.ph"].listing_updated_date, "2026-12-26")
         self.assertIsNone(jobs["OnlineJobs.ph"].posted_date)
         self.assertEqual(jobs["JobStreet"].posted_date, "2026-12-26")
-        self.assertEqual({issue.source for issue in result.source_issues}, {"LinkedIn"})
+        self.assertFalse(result.source_issues)
 
     async def test_listing_pages_supply_missing_fields_before_grading(self):
         now = datetime.fromisoformat("2026-12-26T12:00:00+08:00")
@@ -145,7 +147,12 @@ class AutomaticScanTest(IsolatedAsyncioTestCase):
         self.assertEqual(result.scanned_at, started)
         self.assertEqual(result.document_count, 5)
         jobs = {job.source_job_id: job for job in result.jobs}
-        self.assertEqual(set(jobs), {"1", "4"})
+        self.assertEqual(set(jobs), {"1", "2", "3", "4"})
+        self.assertIsNone(jobs["2"].posted_date)
+        self.assertEqual(jobs["2"].posted_text, "2h ago")
+        self.assertIsNone(jobs["3"].posted_date)
+        self.assertIn("conflicting dates", " ".join(jobs["3"].review_reasons))
+        self.assertIn("detail page was unavailable", " ".join(jobs["4"].review_reasons))
         self.assertEqual(jobs["1"].title, "Software Engineer")
         self.assertEqual(jobs["1"].company, "Acme")
         self.assertEqual(jobs["1"].location, "Makati")
@@ -156,9 +163,8 @@ class AutomaticScanTest(IsolatedAsyncioTestCase):
         self.assertIn("Docker", jobs["1"].matched_skills)
         issues = " ".join(issue.message for issue in result.source_issues)
         self.assertIn("4 of 5", issues)
-        self.assertIn("relative age", issues)
-        self.assertIn("conflicting job dates", issues)
-        self.assertIn("without a confirmed Philippine location", issues)
+        self.assertNotIn("relative age", issues)
+        self.assertIn("outside the Philippine search", issues)
 
     async def test_pasted_and_saved_only_scans_skip_the_reader(self):
         config = JobScraperConfig(sources=["JobStreet"])

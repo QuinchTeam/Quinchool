@@ -11,7 +11,7 @@ JOBSTREET = "https://ph.jobstreet.com/job/"
 LINKEDIN = "https://www.linkedin.com/jobs/view/"
 LINKEDIN_SEARCH = (
     "https://www.linkedin.com/jobs/search/"
-    "?keywords=Software%20Engineer&location=Philippines&f_TPR=r86400"
+    "?keywords=Software%20Engineer&location=Philippines&f_TPR=r604800"
 )
 LINKEDIN_CARD = """
 <li><div class="job-search-card">
@@ -192,6 +192,36 @@ class PageReaderTest(IsolatedAsyncioTestCase):
         )
         self.assertNotIn("Snapshot:", pages["JobStreet", "2"].content)
 
+    async def test_retries_use_spare_slots_and_do_not_fabricate_failed_results(self):
+        self.responses[JOBSTREET + "3"] = httpx.Response(
+            200,
+            html='<script type="application/ld+json">{"@type":"JobPosting","url":"/job/3","datePosted":"2026-12-25"}</script>',
+        )
+        self.responses[JOBSTREET + "4"] = httpx.Response(404)
+        request = search(
+            JOBSTREET + "1",
+            providers=["codex"],
+            retry_listings=[
+                Listing(url=url, content="Title: Saved Engineer")
+                for url in (
+                    JOBSTREET + "1",
+                    JOBSTREET + "3",
+                    JOBSTREET + "4",
+                    LINKEDIN + "7",
+                )
+            ],
+        )
+        pages, _ = await read_listing_pages(request)
+        self.assertEqual(set(pages), {("JobStreet", "1"), ("JobStreet", "3")})
+        self.assertEqual(self.requests.count(JOBSTREET + "1"), 1)
+        self.assertNotIn(LINKEDIN + "7", self.requests)
+        self.assertTrue(pages["JobStreet", "3"].detail_read)
+        self.assertIn("Title: Saved Engineer", pages["JobStreet", "3"].content)
+        self.assertIn("Posted: 2026-12-25", pages["JobStreet", "3"].content)
+        self.assertLess(
+            self.requests.index(JOBSTREET + "1"), self.requests.index(JOBSTREET + "3")
+        )
+
     async def test_automatic_search_uses_public_cards_without_agent_links(self):
         self.rules = "User-agent: *\nDisallow: *?\nDisallow: /job/12$"
         self.responses["https://ph.jobstreet.com/programmer-jobs"] = httpx.Response(
@@ -202,7 +232,7 @@ class PageReaderTest(IsolatedAsyncioTestCase):
               <article><a href="/job/12">Developer</a>
                 <span>Posted 3h ago</span></article>
               <article><a href="/job/13">Developer</a>
-                <span>Posted 3d ago</span></article>
+                <span>Posted 8d ago</span></article>
               <article><a href="{ONLINEJOBS}dev-14">Developer</a>
                 <span>Posted 2h ago</span></article>
             """,

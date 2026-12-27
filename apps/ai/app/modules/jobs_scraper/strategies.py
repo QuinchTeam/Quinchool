@@ -118,6 +118,16 @@ def _candidate(
         )
 
     reasons = ["Check the original listing before applying."] if search_results else []
+    if document.detail_missing:
+        reasons.append(
+            "The detail page was unavailable. This lead uses saved or search results."
+        )
+    if dates.outcome == "conflict":
+        reasons.append("The listing contains conflicting dates.")
+    elif dates.outcome in {"no-snapshot", "crosses-midnight", "invalid-snapshot"}:
+        reasons.append("The displayed age could not confirm a posting day.")
+    elif dates.outcome in {"invalid", "unlabeled"}:
+        reasons.append("The available date could not be verified as a job date.")
     missing = []
     if not facts.company.strip():
         missing.append("employer")
@@ -247,6 +257,10 @@ async def extract_jobs(
     for source, jobs in by_source.items():
         coverage = {
             "candidateCount": len(jobs),
+            "missingDetailCount": sum(
+                doc.source == source and doc.detail_missing
+                for doc in prepared.documents
+            ),
             "missingCompanyCount": sum(job.company == "Unknown" for job in jobs),
             "missingLocationCount": sum(job.location == "Unknown" for job in jobs),
             "missingLevelCount": sum(job.level == "Unknown" for job in jobs),

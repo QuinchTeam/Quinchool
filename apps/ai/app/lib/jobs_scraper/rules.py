@@ -36,11 +36,21 @@ def infer_posted_at(posted_text: str | None, scanned_at: datetime) -> str | None
     return (scanned_at - delta).isoformat()
 
 
-def dated_today(job: DiscoveredJob | PotentialJob, now: datetime) -> bool:
-    if job.date_issue:
+def job_window_start(now: datetime) -> str:
+    return get_today_in_manila(now - timedelta(days=6))
+
+
+def within_job_window(job: DiscoveredJob | PotentialJob, now: datetime) -> bool:
+    if job.date_issue in {"future", "outside-window"}:
         return False
-    day = job.posted_date or job.listing_created_date or job.listing_updated_date
-    return posted_today(day, job.posted_at, now)
+    day = job.posted_date
+    if job.posted_at:
+        stamp = datetime.fromisoformat(job.posted_at)
+        if stamp > now or day and day != get_today_in_manila(stamp):
+            return False
+        day = get_today_in_manila(stamp)
+    day = day or job.listing_updated_date or job.listing_created_date
+    return not day or job_window_start(now) <= day <= get_today_in_manila(now)
 
 
 def get_job_rejection_reasons(
@@ -59,8 +69,8 @@ def get_job_rejection_reasons(
     if job.source not in config.sources:
         reasons.append(f"{job.source} is not one of your enabled sources.")
 
-    if not dated_today(job, now):
-        reasons.append("The listing does not have a confirmed job date today.")
+    if not within_job_window(job, now):
+        reasons.append("The listing is outside the last seven days.")
 
     if not is_developer_job(job.title, f"{job.summary} {description}"):
         reasons.append("The listing does not describe a coding role.")
@@ -121,16 +131,6 @@ def text_matches_criterion(text: str, criterion: str) -> bool:
     return re.search(prefix + escaped + suffix, text, re.IGNORECASE) is not None
 
 
-def posted_today(posted_date: str | None, posted_at: str | None, now: datetime) -> bool:
-    today = get_today_in_manila(now)
-    if posted_date != today:
-        return False
-    if not posted_at:
-        return True
-    stamp = datetime.fromisoformat(posted_at)
-    return bool(stamp.tzinfo and stamp <= now and get_today_in_manila(stamp) == today)
-
-
 def get_today_in_manila(now: datetime) -> str:
     return now.astimezone(MANILA).date().isoformat()
 
@@ -186,14 +186,19 @@ _NO_PLACE = re.compile(
 )
 
 
+def missing_location(country: str, location: str) -> bool:
+    return country.strip().casefold() in ("", "unknown") and bool(
+        _NO_PLACE.fullmatch(location.strip())
+    )
+
+
 def accepts_philippine_applicants(document: JobDocument, facts: ListingFacts) -> bool:
     if document.source == "OnlineJobs.ph":
         return True
     if (
         document.source == "JobStreet"
         and document.url.startswith(JOB_URL_PREFIXES["JobStreet"])
-        and facts.country.strip().casefold() in ("", "unknown")
-        and _NO_PLACE.fullmatch(facts.location.strip())
+        and missing_location(facts.country, facts.location)
     ):
         return True
     return philippine_location(facts.country, facts.location, document.content)

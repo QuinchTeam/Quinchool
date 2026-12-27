@@ -328,7 +328,7 @@ class AlertJsonLdTest(TestCase):
             with self.subTest(html=variant, capture=capture):
                 [other] = alert_listings(variant, captured_at=capture)
                 self.assertNotEqual(
-                    listing_dates(other.content, now).outcome, "confirmed"
+                    listing_dates(other.content, now).posted, "2026-12-27"
                 )
 
     def test_linkedin_search_dates_stay_with_their_own_card(self):
@@ -381,7 +381,9 @@ class AlertJsonLdTest(TestCase):
           <time itemprop="datePosted" datetime="2026-12-26">Today</time>
         </article>
         """
-        self.assertEqual(list(alert_listings(html)), [])
+        [listing] = alert_listings(html)
+        self.assertEqual(listing.url, "https://www.linkedin.com/jobs/view/401")
+        self.assertEqual(listing.content, "Title: Frontend Developer")
 
     def test_card_preserves_split_labels_and_conflicting_days_for_grading(self):
         html = """
@@ -481,7 +483,9 @@ class AlertJsonLdTest(TestCase):
         </script>
         """
 
-        self.assertEqual(list(alert_listings(html)), [])
+        [page] = alert_listings(html)
+        self.assertEqual(page.url, "https://ph.jobstreet.com/job/699")
+        self.assertEqual(page.content, "Title: One nested job")
 
     def test_action_link_keeps_heading_and_nested_skill_list(self):
         html = """
@@ -777,7 +781,10 @@ class AlertJsonLdTest(TestCase):
 
         listings = list(alert_listings(html, counts))
 
-        self.assertEqual(len(listings), 1)
-        self.assertIn("Posting age: 3h", listings[0].content)
+        invalid, unanchored = listings
+        self.assertEqual(invalid.url, "https://ph.jobstreet.com/job/910")
+        self.assertEqual(invalid.content, "Title: Data Engineer")
+        self.assertEqual(unanchored.url, "https://ph.jobstreet.com/job/911")
+        self.assertIn("Posting age: 3h", unanchored.content)
         self.assertGreaterEqual(counts["invalidJobDateCount"], 1)
         self.assertGreaterEqual(counts["unanchoredAgeCount"], 1)

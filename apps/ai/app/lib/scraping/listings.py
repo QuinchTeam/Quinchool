@@ -41,17 +41,22 @@ def listing_field(text: str, name: str) -> str:
         text,
         re.IGNORECASE | re.MULTILINE,
     )
-    return match[1].strip() if match else ""
+    value = match[1].strip() if match else ""
+    return "" if METADATA_LINE.match(value) else value
 
 
 def parse_listing(document: JobDocument) -> ListingFacts:
     text = document.content
     lines = [
-        line.strip(" #*\t") for line in text.splitlines() if line.strip(" #*\t")
-    ] or ["Unknown"]
+        line
+        for raw in text.splitlines()
+        if (line := raw.strip(" #*\t"))
+        and not METADATA_LINE.match(line)
+        and not line.lower().startswith(("skills:", "https://", "http://"))
+    ]
     title = listing_field(text, "title|job title") or next(
         (line for line in lines if is_developer_job(line)),
-        lines[0],
+        lines[0] if lines else "Unknown",
     )
     title = re.sub(
         r"\s+(?:\d+ - OnlineJobs\.ph|\| LinkedIn(?: Jobs)?)$",

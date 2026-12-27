@@ -41,22 +41,41 @@ class ListingDatesTest(TestCase):
                 "crosses-midnight",
             ),
             ("Posted: 2026-12-26T23:59:59+08:00", "future"),
-            ("Created: 2026-12-25\nUpdated: 2026-12-26", "outside-window"),
-            ("Posted: 2026-12-24\nCreated: 2026-12-26", "outside-window"),
+            ("Created: 2026-12-15\nUpdated: 2026-12-26", "confirmed"),
+            ("Posted: 2026-12-19\nCreated: 2026-12-26", "outside-window"),
             ("Posted: 2026-12-26\nListed on: Dec 24, 2026", "conflict"),
             ("Posted: 2026-02-29", "invalid"),
             ("Updated: 01/03/2026", "invalid"),
-            ("Posted: 4 days ago\nUpdated: 2026-12-26", "outside-window"),
+            ("Posted: 7 days ago\nUpdated: 2026-12-26", "outside-window"),
             ("Posted: 30d+ ago\nUpdated: 2026-12-26", "outside-window"),
             (
-                "Posting age: 4 days ago | Snapshot: 2026-12-26T02:40:00+08:00",
+                "Posting age: 8 days ago | Snapshot: 2026-12-26T02:40:00+08:00",
                 "outside-window",
             ),
-            ("Posted: yesterday\nUpdated: 2026-12-26", "outside-window"),
+            ("Posted: yesterday\nUpdated: 2026-12-26", "confirmed"),
             ("Apply by: 2026-12-26", "unlabeled"),
         ):
             with self.subTest(text=text):
                 self.assertEqual(listing_dates(text, NOW).outcome, outcome)
+
+    def test_seven_philippine_calendar_days_and_unverified_leads(self):
+        for label in ("2026-12-20", "2026-12-19T16:00:00Z", "2026-12-25"):
+            self.assertEqual(
+                listing_dates("Posted: " + label, NOW).outcome, "confirmed"
+            )
+        for label in ("2026-12-19T15:59:59Z", "7d ago", "1 week ago"):
+            self.assertEqual(
+                listing_dates("Posted: " + label, NOW).outcome, "outside-window"
+            )
+        date = listing_dates("Posted: 3h ago", NOW)
+        self.assertIsNone(date.posted)
+        self.assertEqual(date.posted_text, "3h ago")
+        self.assertEqual(
+            listing_dates("Posted: yesterday", NOW, direct=True).posted, "2026-12-25"
+        )
+        self.assertEqual(
+            listing_dates("Posted: 2026-12-25\nUpdated: 2026-12-26", NOW).kind, "posted"
+        )
 
     def test_same_snapshot_ages_only_establish_the_day(self):
         for phrase in (

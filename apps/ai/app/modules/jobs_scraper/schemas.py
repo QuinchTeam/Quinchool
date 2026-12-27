@@ -172,10 +172,12 @@ class JobDocument(BaseModel):
     content: str
     source: JobSource
     url: str
+    detail_missing: bool = Field(default=False, exclude=True)
 
 
 class Listing(CamelModel):
     url: Annotated[str, StringConstraints(max_length=2048)]
+    detail_read: bool = Field(default=False, exclude=True)
     content: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30_000)
     ]
@@ -196,6 +198,7 @@ class ScanRequest(CamelModel):
         default_factory=list, max_length=3
     )
     refresh: bool = False
+    retry_listings: list[Listing] = Field(default_factory=list, max_length=6)
     alert_html: list[AlertHtml | BrowserSnapshot] = Field(
         default_factory=list, max_length=5
     )
@@ -271,12 +274,20 @@ class ScannedJob(CamelModel):
     review_reasons: list[str]
 
 
+class ExpiredPosting(CamelModel):
+    source: JobSource
+    url: str
+    posted_date: str
+    posted_text: str | None
+
+
 class ScanResult(CamelModel):
     search_results: bool = False
     scan_id: str
     scanned_at: datetime
     document_count: int
     jobs: list[ScannedJob]
+    expired_postings: list[ExpiredPosting] = Field(default_factory=list)
     source_issues: list[JobSourceIssue]
 
 

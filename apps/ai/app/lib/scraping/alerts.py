@@ -278,7 +278,9 @@ def _listing(
     if not isinstance(link, str) or not link.startswith("https://") or len(link) > 2048:
         return None
     heading = " ".join(title.split())[:300] if isinstance(title, str) else ""
-    if (not heading and not known_job) or not (dates or any(details)):
+    if not heading and (not known_job or not (dates or any(details))):
+        return None
+    if heading and _action_title(heading):
         return None
     lines = [f"Title: {heading}"] if heading else []
     return Listing(url=link, content="\n".join([*lines, *dates, *details])[:limit])

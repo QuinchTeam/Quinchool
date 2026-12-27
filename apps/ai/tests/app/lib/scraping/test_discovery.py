@@ -148,8 +148,11 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
                 )
                 result = await scan_jobs(request, now, evidence=[facts])
                 self.assertTrue(result.search_results)
-                self.assertFalse(result.jobs)
-                self.assertEqual(len(result.source_issues), 3)
+                [lead] = result.jobs
+                self.assertIsNone(lead.posted_at)
+                self.assertIsNone(lead.posted_date)
+                self.assertEqual(lead.classification, "POTENTIAL")
+                self.assertEqual(len(result.source_issues), 2)
             llm.assert_awaited_once()
         full = await scan_jobs(
             ScanRequest(config=DEFAULT_JOB_SCRAPER_CONFIG, listings=[listing]), now
@@ -195,7 +198,7 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
                 {"React", "Vue.js", "Flask", "AWS"}.issubset(job.matched_skills)
             )
 
-    async def test_only_confirmed_philippine_jobs_survive_and_skills_ignore_preferences(
+    async def test_unverified_locations_survive_and_skills_ignore_preferences(
         self,
     ):
         config = DEFAULT_JOB_SCRAPER_CONFIG.model_copy(
@@ -226,9 +229,12 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         result = await scan_jobs(
             request, datetime.fromisoformat("2026-12-24T10:30:00+08:00")
         )
-        self.assertEqual({j.source_job_id for j in result.jobs}, {"0", "3"})
+        self.assertEqual({j.source_job_id for j in result.jobs}, {"0", "2", "3", "4"})
         for job in result.jobs:
-            self.assertEqual(job.country, "Philippines")
+            self.assertEqual(
+                job.country,
+                "Philippines" if job.source_job_id in {"0", "3"} else "Unknown",
+            )
             self.assertEqual(job.level, "Senior")
             self.assertEqual(job.work_mode, "Onsite")
             self.assertEqual(job.classification, "POTENTIAL")
@@ -274,11 +280,41 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             request, datetime.fromisoformat("2026-12-27T00:15:00+08:00")
         )
         self.assertEqual(
-            {j.source_job_id for j in result.jobs}, {"1", "2", "5", "6", "8"}
+            {j.source_job_id for j in result.jobs}, {"1", "2", "5", "6", "7", "8"}
         )
         for job in result.jobs:
-            self.assertEqual(job.country, "Philippines")
+            self.assertEqual(
+                job.country, "Unknown" if job.source_job_id == "7" else "Philippines"
+            )
             self.assertEqual(job.posted_date, "2026-12-27")
+
+    async def test_title_and_individual_link_survive_an_empty_detail_response(self):
+        request = ScanRequest(
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            discovery="automatic",
+            listings=[
+                Listing(
+                    url="https://ph.linkedin.com/jobs/view/27",
+                    content="Title: Backend Engineer",
+                ),
+                Listing(
+                    url="https://ph.linkedin.com/jobs/view/28",
+                    content="Location: Manila\nPosted: 2026-12-23",
+                ),
+                Listing(
+                    url="https://ph.linkedin.com/jobs/search",
+                    content="Title: Backend Engineer",
+                ),
+            ],
+        )
+        result = await scan_jobs(request, datetime(2026, 12, 23, 8, tzinfo=UTC))
+        [job] = result.jobs
+        self.assertEqual(job.url, "https://www.linkedin.com/jobs/view/27")
+        self.assertEqual(job.title, "Backend Engineer")
+        self.assertEqual(job.country, "Unknown")
+        self.assertEqual(job.classification, "POTENTIAL")
+        self.assertIsNone(job.posted_date)
+        self.assertIn("detail page was unavailable", " ".join(job.review_reasons))
 
     async def test_linkedin_headline_and_explicit_posting_date(self):
         listing = {
@@ -295,7 +331,7 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         self.assertEqual(job.location, "Manila, Philippines")
         self.assertEqual(job.posted_date, "2026-12-23")
 
-    async def test_only_explicit_today_in_manila_including_midnight(self):
+    async def test_accepts_the_week_and_undated_leads_across_philippine_midnight(self):
         now = datetime.fromisoformat("2026-12-24T00:15:00+08:00")
         labels = [
             "Posted: 2026-12-23",
@@ -308,6 +344,8 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             "Unknown",
             "Posted: 2026-12-24\nPosted: 2026-11-10",
             "Posted: Updated 2026-12-24",
+            "Posted: 2026-12-17T16:00:00Z",
+            "Posted: 2026-12-17T15:59:59Z",
         ]
         request = ScanRequest(
             config=DEFAULT_JOB_SCRAPER_CONFIG,
@@ -321,7 +359,15 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             ],
         )
         result = await scan_jobs(request, now)
-        self.assertEqual({job.source_job_id for job in result.jobs}, {"1", "3", "5"})
+        jobs = {job.source_job_id: job for job in result.jobs}
+        self.assertEqual(set(jobs), {"0", "1", "2", "3", "5", "6", "7", "8", "9", "10"})
+        self.assertEqual(jobs["10"].posted_date, "2026-12-18")
+        self.assertIsNone(jobs["2"].posted_date)
+        self.assertIsNone(jobs["8"].posted_date)
+        self.assertIn("2026-11-10", jobs["8"].description)
+        [stale] = result.expired_postings
+        self.assertEqual(stale.posted_date, "2026-12-17")
+        self.assertEqual(stale.url, "https://ph.jobstreet.com/job/11")
 
     async def test_html_and_jsonld_combine_with_agent_failures_without_fetching_links(
         self,
@@ -347,7 +393,7 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         result = await scan_jobs(
             request, datetime.fromisoformat("2026-12-24T00:15:00+08:00")
         )
-        self.assertEqual({job.source_job_id for job in result.jobs}, {"23", "42"})
+        self.assertEqual({job.source_job_id for job in result.jobs}, {"23", "42", "44"})
 
     async def test_publication_labels_and_snapshot_bound_ages(self):
         now = datetime.fromisoformat("2026-12-24T10:30:00+08:00")
@@ -381,13 +427,13 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         result = await scan_jobs(request, now)
         self.assertEqual(
             {j.source_job_id for j in result.jobs},
-            {"0", "1", "2", "3", "4", "9", "12", "13"},
+            {str(i) for i in range(len(labels)) if i != 6},
         )
         self.assertTrue(
             all(
                 j.posted_date == "2026-12-24"
                 for j in result.jobs
-                if j.source_job_id != "9"
+                if j.source_job_id in {"0", "1", "2", "3", "4", "12", "13"}
             )
         )
         updated = next(j for j in result.jobs if j.source_job_id == "9")
@@ -396,9 +442,10 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         self.assertTrue(
             all(not j.posted_at for j in result.jobs if j.source_job_id in {"3", "4"})
         )
-        self.assertTrue(
-            any("relative age" in issue.message for issue in result.source_issues)
-        )
+        for job in result.jobs:
+            if job.source_job_id in {"5", "7", "8", "10", "11"}:
+                self.assertIsNone(job.posted_date)
+                self.assertEqual(job.classification, "POTENTIAL")
 
     async def test_saved_individual_pages_use_board_metadata_and_keep_updates_separate(
         self,
@@ -510,7 +557,8 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         result = await scan_jobs(
             request, datetime.fromisoformat("2026-12-24T10:30:00+08:00")
         )
-        self.assertEqual([job.source_job_id for job in result.jobs], ["999"])
+        self.assertEqual(len(result.jobs), 30)
+        self.assertEqual(result.jobs[0].source_job_id, "999")
 
     async def test_old_alerts_do_not_crowd_out_a_verified_link(self):
         listings = [
