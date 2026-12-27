@@ -1,264 +1,160 @@
 "use client";
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/ssr/ArrowSquareOut";
+import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText";
 import { InfoIcon } from "@phosphor-icons/react/dist/ssr/Info";
 import { MapPinIcon } from "@phosphor-icons/react/dist/ssr/MapPin";
-import { RobotIcon } from "@phosphor-icons/react/dist/ssr/Robot";
-import { SparkleIcon } from "@phosphor-icons/react/dist/ssr/Sparkle";
-import { AppIcon } from "@/shared/components/ui/icon";
 import type { ReactNode } from "react";
-
 import { Badge } from "@/shared/components/ui/badge";
-import { Button, buttonVariants } from "@/shared/components/ui/button";
-import { Card, CardContent } from "@/shared/components/ui/card";
+import { Button } from "@/shared/components/ui/button";
+import { Card } from "@/shared/components/ui/card";
+import { AppIcon } from "@/shared/components/ui/icon";
+import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+} from "@/shared/components/ui/sheet";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/shared/components/ui/tooltip";
-import { normalizeTerm } from "@/features/jobs-scraper/matching/job-match.pure";
-import { JobMatchBadge } from "@/features/jobs-scraper/components/shared/job-match-badge";
-import { SourceLogo } from "@/features/jobs-scraper/components/shared/source-logo";
-import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
-import { JOB_CLASSIFICATION_LABELS } from "@/features/jobs-scraper/constants/jobs";
-import {
-  formatAge,
-  formatDate,
-  formatDateTime,
-} from "@/features/jobs-scraper/utils/dates";
-import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
+import { getJobMatch } from "../../matching/job-match.pure";
+import type { JobScraperConfig } from "../../schemas/job-scraper-config";
+import type { SavedJob } from "../../types/jobs";
+import { formatDate } from "../../utils/dates";
+import { JobDetails } from "./job-details";
+import { SourceLogo } from "./source-logo";
 
-const QUINCHBOT_HEADINGS: Record<SavedJob["classification"], string> = {
-  MATCH: "Summary",
-  POTENTIAL: "Needs review",
-  REJECTED: "Why it was rejected",
-};
+function displayDate(job: SavedJob) {
+  const posted = job.postedAt ?? job.postedDate;
+  if (posted) return { label: "Posted", value: posted };
+  if (job.listingUpdatedDate)
+    return { label: "Updated", value: job.listingUpdatedDate };
+  if (job.listingCreatedDate)
+    return { label: "Created", value: job.listingCreatedDate };
+  return { label: "First seen", value: job.firstSeenAt };
+}
 
-export function JobCard({
-  config,
-  footer,
-  isGeneratingResume = false,
-  job,
-  onGenerateResume,
-  resumeDisabled = false,
-  showClassification = false,
-}: {
+export interface JobCardProps {
   config: JobScraperConfig;
   footer?: ReactNode;
-  isGeneratingResume?: boolean;
+  isGeneratingResume: boolean;
   job: SavedJob;
-  onGenerateResume?: () => void;
-  resumeDisabled?: boolean;
-  showClassification?: boolean;
-}) {
-  const company = job.company === "Unknown" ? null : job.company;
+  onGenerateResume: () => void;
+  resumeDisabled: boolean;
+}
+
+export function JobCard(props: JobCardProps) {
+  const { config, job, isGeneratingResume, onGenerateResume, resumeDisabled } =
+    props;
+  const { percent } = getJobMatch(job, config);
+  const date = displayDate(job);
   const location =
     job.location !== "Unknown"
       ? job.location
       : job.country !== "Unknown"
         ? job.country
-        : null;
-  // matchedSkills is the job's whole stack as the model read it, not only your matches.
-  const requiredStack = new Set(config.requiredTechnologies.map(normalizeTerm));
-  // Matches first; toSorted is stable, so each group keeps the model's order.
-  const stack = job.matchedSkills
-    .map((skill) => ({
-      isMatch: requiredStack.has(normalizeTerm(skill)),
-      skill,
-    }))
-    .toSorted((a, b) => Number(b.isMatch) - Number(a.isMatch));
+        : "Location unknown";
 
   return (
-    <Card>
-      <CardContent className="grid gap-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <JobMatchBadge job={job} config={config} />
-            {job.isNew ? <Badge>New</Badge> : null}
-            {showClassification ? (
-              <Badge
-                variant={
-                  job.classification === "REJECTED"
-                    ? "destructive"
-                    : "secondary"
+    <Card variant="minimal" className="@container px-3 py-2 sm:px-4">
+      <div className="grid min-w-0 grid-cols-2 items-center gap-x-2 gap-y-1.5 @4xl:flex @4xl:gap-4">
+        <div className="col-span-2 flex flex-wrap items-center gap-4 @lg:col-span-1 @4xl:contents">
+          <div className="w-44 shrink-0">
+            <SourceLogo source={job.source} />
+          </div>
+          <Badge variant="secondary" className="w-32 tabular-nums">
+            {percent}% match
+          </Badge>
+        </div>
+        <h3
+          className="col-span-2 min-w-0 text-sm font-semibold wrap-anywhere @4xl:line-clamp-2 @4xl:flex-1"
+          title={job.title}
+        >
+          {job.title}
+        </h3>
+        <div className="flex min-w-0 flex-col gap-0.5 text-xs text-muted-foreground @lg:col-span-2 @lg:flex-row @lg:gap-4 @4xl:contents">
+          <span
+            className="flex min-w-0 items-center gap-1 @4xl:w-1/6 @4xl:shrink-0"
+            title={location}
+          >
+            <AppIcon icon={MapPinIcon} className="size-4 shrink-0" />
+            <span className="truncate">{location}</span>
+          </span>
+          <span className="shrink-0 tabular-nums @lg:ml-auto @lg:w-52 @lg:whitespace-nowrap">
+            {date.label}{" "}
+            <time dateTime={date.value}>{formatDate(date.value)}</time>
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center justify-self-end @lg:col-start-2 @lg:row-start-1">
+          <Sheet>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <SheetTrigger
+                    render={
+                      <Button type="button" size="icon-xs" variant="ghost" />
+                    }
+                  />
                 }
+                aria-label={"Job details for " + job.title}
               >
-                {JOB_CLASSIFICATION_LABELS[job.classification]}
-              </Badge>
-            ) : null}
-            {job.isManualClassification ? (
-              <Badge variant="outline">Set by you</Badge>
-            ) : null}
-            {job.employmentType ? (
-              <Badge variant="secondary">{job.employmentType}</Badge>
-            ) : null}
-            {job.workMode !== "Unclear" ? (
-              <Badge variant="secondary">{job.workMode}</Badge>
-            ) : null}
-            {job.level !== "Unknown" ? (
-              <Badge variant="outline">{job.level}</Badge>
-            ) : null}
-          </div>
-          <SourceLogo source={job.source} />
-        </div>
-
-        <div className="grid gap-1">
-          <h3 className="text-base font-semibold">{job.title}</h3>
-          {company || location ? (
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-              {company ? <span>{company}</span> : null}
-              {/* Pin stays full size and aligned to the first line when the location wraps. */}
-              {location ? (
-                <span className="flex min-w-0 items-start gap-1">
-                  <AppIcon icon={MapPinIcon} className="h-lh w-4 shrink-0" />
-                  <span className="min-w-0">{location}</span>
-                </span>
-              ) : null}
-            </p>
-          ) : null}
-        </div>
-
-        {job.matchedSkills.length > 0 ? (
-          <div className="grid gap-2">
-            <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              Stack
-              <Tooltip>
-                <TooltipTrigger
-                  render={<Button control="info" type="button" />}
-                  aria-label="What the highlighted stack means"
-                >
-                  <AppIcon icon={InfoIcon} className="size-4" />
-                </TooltipTrigger>
-                <TooltipContent>
-                  Highlighted skills match your preferred stack.
-                </TooltipContent>
-              </Tooltip>
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {stack.map(({ isMatch, skill }) => (
-                <Badge key={skill} variant={isMatch ? "default" : "outline"}>
-                  {skill}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        <div className="grid gap-3 rounded-md border border-primary/30 bg-primary/5 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-medium">
-              {QUINCHBOT_HEADINGS[job.classification]}
-            </p>
-            <p className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-primary">
-              <AppIcon icon={RobotIcon} className="size-5" />
-              Quinchbot AI
-            </p>
-          </div>
-          <p className="text-sm leading-relaxed">{job.summary}</p>
-          {job.reviewReasons.length > 0 ? (
-            <ul className="ml-2 grid list-disc gap-1.5 pl-5 text-sm text-muted-foreground marker:text-primary">
-              {job.reviewReasons.map((reason) => (
-                <li key={reason}>{reason}</li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-
-        <JobDates job={job} />
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          {footer ?? <span />}
-          <div className="flex flex-wrap gap-2 max-md:w-full max-md:flex-col">
-            {onGenerateResume ? (
-              <Button
-                type="button"
-                className="max-md:w-full"
-                disabled={resumeDisabled}
-                loading={isGeneratingResume}
-                loadingText="Generating..."
-                onClick={onGenerateResume}
-              >
-                <AppIcon icon={SparkleIcon} />
-                Generate Resume
-              </Button>
-            ) : null}
-            <a
-              href={job.url}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({
-                variant: "outline",
-                className: "max-md:w-full",
-              })}
+                <AppIcon icon={InfoIcon} />
+              </TooltipTrigger>
+              <TooltipContent>Job details</TooltipContent>
+            </Tooltip>
+            <SheetContent
+              side="left"
+              className="data-[side=left]:w-full data-[side=left]:sm:max-w-xl"
             >
-              View job
+              <JobDetails {...props} location={location} />
+            </SheetContent>
+          </Sheet>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  nativeButton={false}
+                  render={
+                    <a
+                      href={job.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    />
+                  }
+                />
+              }
+              aria-label={"Open " + job.title + " on " + job.source}
+            >
               <AppIcon icon={ArrowSquareOutIcon} />
-            </a>
-          </div>
+            </TooltipTrigger>
+            <TooltipContent>Open on {job.source}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  disabled={resumeDisabled}
+                  loading={isGeneratingResume}
+                  onClick={onGenerateResume}
+                />
+              }
+              aria-label={"Generate resume for " + job.title}
+            >
+              <AppIcon icon={FileTextIcon} className="text-primary" />
+            </TooltipTrigger>
+            <TooltipContent>
+              {isGeneratingResume ? "Generating resume…" : "Generate resume"}
+            </TooltipContent>
+          </Tooltip>
         </div>
-      </CardContent>
+      </div>
     </Card>
-  );
-}
-
-// The site's posted date next to our own dates shows staleness at a glance.
-function JobDates({ job }: { job: SavedJob }) {
-  const posted =
-    job.postedAt ??
-    (job.postedDate ? `${job.postedDate}T00:00:00+08:00` : null);
-
-  return (
-    <dl className="grid grid-cols-2 gap-3 rounded-md border p-3">
-      {posted ? (
-        <JobDate
-          label={`Posted on ${job.source}`}
-          value={(job.postedAt ? formatDateTime : formatDate)(posted)}
-          age={formatAge(posted, !job.postedAt)}
-        />
-      ) : (
-        <JobDate
-          label={`Posted on ${job.source}`}
-          value="Unknown"
-          age="Original posting date unavailable"
-        />
-      )}
-      {job.listingCreatedDate ? (
-        <JobDate
-          label={`Created on ${job.source}`}
-          value={formatDate(job.listingCreatedDate)}
-          age={formatAge(job.listingCreatedDate + "T00:00:00+08:00", true)}
-        />
-      ) : null}
-      {job.listingUpdatedDate ? (
-        <JobDate
-          label={"Updated on " + job.source}
-          value={formatDate(job.listingUpdatedDate)}
-          age={formatAge(job.listingUpdatedDate + "T00:00:00+08:00", true)}
-        />
-      ) : null}
-      <JobDate
-        label="First seen"
-        value={formatDateTime(job.firstSeenAt)}
-        age={formatAge(job.firstSeenAt)}
-      />
-    </dl>
-  );
-}
-
-function JobDate({
-  age,
-  label,
-  value,
-}: {
-  age: string | null;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="grid content-start gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium">{value}</dd>
-      {age ? <dd className="text-xs text-muted-foreground">{age}</dd> : null}
-    </div>
   );
 }

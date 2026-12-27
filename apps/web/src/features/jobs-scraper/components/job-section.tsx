@@ -1,44 +1,37 @@
-import { JobCard } from "@/features/jobs-scraper/components/shared/job-card";
-import { useResumeGeneration } from "@/features/jobs-scraper/hooks/use-resume-generation.workflow";
-import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
-import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
+"use client";
+
+import { JobCard } from "./shared/job-card";
+import { MoveJobActions } from "./review/move-job-actions";
+import { useResumeGeneration } from "../hooks/use-resume-generation.workflow";
+import type { JobScraperConfig } from "../schemas/job-scraper-config";
+import type { SavedJob } from "../types/jobs";
 
 export function JobSection({
   config,
-  description,
   jobs,
-  title,
+  review = false,
 }: {
   config: JobScraperConfig;
-  description?: string;
   jobs: SavedJob[];
-  title: string;
+  review?: boolean;
 }) {
   const { generateResume, generatingJobId, isProfileLoading, isPending } =
     useResumeGeneration();
 
   return (
-    <section className="grid gap-3">
-      <div>
-        <h2 className="text-base font-semibold">
-          {title} <span className="text-muted-foreground">{jobs.length}</span>
-        </h2>
-        {description ? (
-          <p className="text-sm text-muted-foreground">{description}</p>
-        ) : null}
-      </div>
-      <div className="grid gap-4">
-        {jobs.map((job) => (
+    <ul className="grid min-w-0 gap-2">
+      {jobs.map((job) => (
+        <li key={job.id} className="min-w-0">
           <JobCard
-            key={job.id}
             config={config}
             job={job}
             isGeneratingResume={generatingJobId === job.id}
             resumeDisabled={isProfileLoading || isPending}
             onGenerateResume={() => generateResume(job)}
+            footer={review ? <MoveJobActions job={job} /> : undefined}
           />
-        ))}
-      </div>
-    </section>
+        </li>
+      ))}
+    </ul>
   );
 }

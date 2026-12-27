@@ -11,8 +11,8 @@ export function LoadingResults() {
         </div>
         <Skeleton className="h-4 w-40" />
       </div>
-      <div className="grid gap-4">
-        {[0, 1, 2].map((item) => (
+      <div className="grid gap-2">
+        {[0, 1, 2, 3, 4, 5].map((item) => (
           <JobCardSkeleton key={item} />
         ))}
       </div>

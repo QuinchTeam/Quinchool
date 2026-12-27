@@ -6,8 +6,7 @@ import { BriefcaseIcon } from "@phosphor-icons/react/dist/ssr/Briefcase";
 
 import { EmptyState } from "@/shared/components/feedback/empty-state";
 import { ErrorState } from "@/shared/components/feedback/error-state";
-import { MoveJobActions } from "@/features/jobs-scraper/components/review/move-job-actions";
-import { JobCard } from "@/features/jobs-scraper/components/shared/job-card";
+import { JobSection } from "../job-section";
 import { JobCardSkeleton } from "@/features/jobs-scraper/components/shared/job-card-skeleton";
 import { useJobsScraper } from "@/features/jobs-scraper/hooks/use-jobs-scraper.query";
 import { useReviewFilter } from "@/features/jobs-scraper/hooks/use-review-filter.param";
@@ -40,25 +39,13 @@ export function ReviewJobList() {
     );
   }
 
-  return (
-    <div className="gap-4 *:mb-4 *:break-inside-avoid lg:columns-2">
-      {jobs.map((job) => (
-        <JobCard
-          key={job.id}
-          config={state.config}
-          job={job}
-          showClassification
-          footer={<MoveJobActions job={job} />}
-        />
-      ))}
-    </div>
-  );
+  return <JobSection config={state.config} jobs={jobs} review />;
 }
 
 function ReviewLoading() {
   return (
     <output
-      className="gap-4 *:mb-4 *:break-inside-avoid lg:columns-2"
+      className="grid gap-2"
       aria-busy="true"
       aria-label="Loading scanned jobs"
     >

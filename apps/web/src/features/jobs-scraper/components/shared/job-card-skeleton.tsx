@@ -1,17 +1,16 @@
-import { Card, CardContent } from "@/shared/components/ui/card";
+import { Card } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 
 export function JobCardSkeleton() {
   return (
-    <Card>
-      <CardContent className="grid gap-4">
-        <div className="flex gap-2">
-          <Skeleton className="h-5 w-16" />
-          <Skeleton className="h-5 w-20" />
-        </div>
-        <Skeleton className="h-5 w-3/4" />
-        <Skeleton className="h-16 w-full" />
-      </CardContent>
+    <Card
+      variant="minimal"
+      className="flex-row flex-wrap items-center gap-4 px-4 py-3"
+    >
+      <Skeleton className="h-5 w-28" />
+      <Skeleton className="h-6 w-20" />
+      <Skeleton className="h-5 w-1/3" />
+      <Skeleton className="ml-auto h-8 w-28" />
     </Card>
   );
 }

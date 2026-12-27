@@ -33,6 +33,18 @@ export const jobsOptions = queryOptions({
       : untilManilaMidnight(),
 });
 
+export function jobDetailsOptions(id: string, lastSeenAt: string) {
+  return queryOptions({
+    queryKey: [...jobsOptions.queryKey, "details", id, lastSeenAt],
+    queryFn: ({ signal }) =>
+      requestJobsScraper<{ description: string }>(
+        "/jobs/" + encodeURIComponent(id),
+        { signal },
+      ),
+    staleTime: Infinity,
+  });
+}
+
 export function scanFeedback(query: UseQueryResult<JobScraperState>) {
   const reconnecting =
     query.data?.scan.status === "RUNNING" &&
