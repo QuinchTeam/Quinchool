@@ -8,7 +8,7 @@ through `app/core/` and domain functions through `app/lib/`.
 - `chatbot` handles responses, summaries and titles. Nest owns conversation history and tool execution.
 - `resume` tailors the supplied profile and job information.
 - `text_generation` uses the ordered model catalog in `lib/llm/models.py`. Adapters in `lib/llm/providers.py` perform provider requests.
-- `jobs_scraper` validates pasted listings and search snippets in `lib/scraping/discovery.py`. Its strategies produce quoted facts. Matching and Manila date rules live in `lib/jobs_scraper/rules.py`.
+- `jobs_scraper` normalizes board URLs in `lib/scraping/discovery.py`. Only `lib/scraping/pages.py` makes bounded HTTP requests for public job cards and detail pages. It reads LinkedIn public job URLs directly and checks crawl rules for JobStreet and OnlineJobs.ph. `lib/scraping/alerts.py` parses live HTML and saved exports without executing scripts. Discovery merges evidence by board and numeric job ID before grading. Matching and Philippine date checks live in `lib/jobs_scraper/`.
 
 The API authenticates to Modal with the proxy token. Local Uvicorn listens on
 loopback. The AI middleware rejects browser POSTs and non-JSON bodies. FastAPI

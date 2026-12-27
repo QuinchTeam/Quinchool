@@ -12,15 +12,12 @@ from httpx import HTTPError
 
 from app.core.logging import log_jobs_scraper
 from app.core.telemetry import annotate, domain_operation
-from app.lib.jobs_scraper.dates import absolute_date, posting_evidence
-from app.lib.jobs_scraper.rules import (
-    find_matching_criterion,
-    is_developer_job,
-    philippine_location,
-)
+from app.lib.jobs_scraper.dates import listing_dates
+from app.lib.jobs_scraper.rules import accepts_philippine_applicants
 from app.lib.jobs_scraper.technologies import extract_skills
 from app.lib.llm.errors import ProviderHttpError
 from app.lib.llm.providers import extract_cloudflare_json
+from app.lib.scraping.listings import METADATA_LINE, listing_field, parse_listing
 from app.modules.jobs_scraper.schemas import (
     DiscoveredJob,
     JobDocument,
@@ -41,78 +38,6 @@ INSTRUCTION = (
 )
 
 
-def _field(text: str, name: str) -> str:
-    match = re.search(
-        rf"^[ \t#*]*(?:{name})[ \t]*(?::[ \t]*|\n[ \t]*)([^\n]+)",
-        text,
-        re.IGNORECASE | re.MULTILINE,
-    )
-    return match[1].strip() if match else ""
-
-
-def parse_listing(document: JobDocument) -> ListingFacts:
-    text = document.content
-    lines = [
-        line.strip(" #*\t") for line in text.splitlines() if line.strip(" #*\t")
-    ] or ["Unknown"]
-    title = _field(text, "title|job title") or next(
-        (line for line in lines if is_developer_job(line)),
-        lines[0],
-    )
-    title = re.sub(
-        r"\s+(?:\d+ - OnlineJobs\.ph|\| LinkedIn(?: Jobs)?)$",
-        "",
-        title,
-        flags=re.IGNORECASE,
-    )
-    company = _field(text, "company|employer")
-    location = _field(text, "location")
-    if document.source == "LinkedIn" and (
-        match := re.fullmatch(r"(.+?) hiring (.+?) in (.+)", title, re.IGNORECASE)
-    ):
-        company = company or match[1]
-        title = match[2]
-        location = location or match[3]
-    relative = re.search(
-        r"\b\d{1,4}\s*(?:m|mins?|minutes?|h|hrs?|hours?)\s+ago\b", text, re.IGNORECASE
-    )
-    return ListingFacts(
-        title=title[:300],
-        company=company,
-        location=location,
-        country=_field(text, "country"),
-        level=_field(text, "level|seniority")
-        or find_matching_criterion(
-            title,
-            [
-                "Principal",
-                "Staff",
-                "Lead",
-                "Senior",
-                "Sr",
-                "Mid",
-                "Junior",
-                "Jr",
-                "Entry",
-                "Intern",
-                "Associate",
-                "Manager",
-                "Director",
-                "Head",
-                "CTO",
-            ],
-        )
-        or "",
-        work_mode=_field(text, "work mode")
-        or find_matching_criterion(
-            text, ["Hybrid", "Onsite", "On-site", "Remote", "Work from home", "WFH"]
-        )
-        or "",
-        posted_text=_field(text, "posted|date posted")
-        or (relative[0] if relative else ""),
-    )
-
-
 def quoted_facts(value: object, document: JobDocument) -> ListingFacts:
     facts = ListingFacts.model_validate(value)
     text = document.content.casefold()
@@ -130,6 +55,9 @@ def _candidate(
     config: JobScraperConfig,
     now: datetime,
     search_results: bool,
+    *,
+    scan_id: str | None = None,
+    document_index: int = 0,
 ) -> DiscoveredJob | PotentialJob:
     text = document.content
     # Keep explicitly labeled evidence even when a model omitted a field.
@@ -151,17 +79,8 @@ def _candidate(
     ):
         mode = "Remote"
 
-    updated_label = _field(text, "updated|date updated|last updated")
-    updated_date = absolute_date(updated_label)[0]
-    live_label = facts.posted_text.strip()
-    if (
-        search_results
-        or live_label.casefold() in updated_label.casefold()
-        or "updated" in live_label.lower()
-    ):
-        live_label = ""
-    date, stamp, posted_label = posting_evidence(text, now, live_label=live_label)
-    employment = _field(text, "type of work|employment type|job type")
+    dates = listing_dates(text, now, direct=not search_results)
+    employment = listing_field(text, "type of work|employment type|job type")
     if not employment and (
         match := re.search(
             r"\b(?:full[- ]time|part[- ]time|internship|freelance)\b",
@@ -175,9 +94,28 @@ def _candidate(
     )
     country = (
         "Philippines"
-        if philippine_location(facts.country, facts.location, text)
+        if accepts_philippine_applicants(document, facts)
         else facts.country.strip()
     )
+
+    if scan_id:
+        log_jobs_scraper(
+            "info",
+            "date.evidence",
+            scan_id,
+            {
+                "source": document.source,
+                "documentIndex": document_index,
+                "documentChars": len(text),
+                "unknownLocationCount": int(country != "Philippines"),
+                "missingCompanyCount": int(not facts.company.strip()),
+                "matchedSkillCount": len(skills),
+                "dateKind": dates.kind,
+                "dateFormat": dates.shape,
+                "dateOutcome": dates.outcome,
+                **dates.counts,
+            },
+        )
 
     reasons = ["Check the original listing before applying."] if search_results else []
     missing = []
@@ -185,18 +123,25 @@ def _candidate(
         missing.append("employer")
     if not facts.level.strip():
         missing.append("seniority")
-    if not date:
-        missing.append("posting time")
+    if not dates.posted:
+        missing.append("original posting date")
     if mode == "Unclear":
         missing.append("work arrangement")
     if not country:
         missing.append("country")
     if missing:
-        reasons.append("Still unconfirmed — " + ", ".join(missing) + ".")
+        prefix = (
+            "This search could not confirm "
+            if search_results
+            else "Still unconfirmed — "
+        )
+        reasons.append(prefix + ", ".join(missing) + ".")
     fields = {
         "source": document.source,
         "employment_type": employment[:80] or None,
-        "listing_updated_date": updated_date,
+        "listing_created_date": dates.created,
+        "listing_updated_date": dates.updated,
+        "date_issue": None if dates.outcome == "confirmed" else dates.outcome,
         "url": document.url,
         "title": facts.title.strip()[:300] or "Unknown",
         "level": facts.level.strip()[:120] or "Unknown",
@@ -204,19 +149,14 @@ def _candidate(
         "country": country[:120] or "Unknown",
         "location": facts.location.strip()[:300] or "Unknown",
         "work_mode": mode,
-        "posted_text": posted_label.strip()[:240] or None,
-        "posted_at": stamp,
-        "posted_date": date,
+        "posted_text": dates.posted_text.strip()[:240] or None,
+        "posted_at": dates.posted_at,
+        "posted_date": dates.posted,
         "matched_skills": skills,
         "summary": " ".join(
             line.strip()
             for line in text.splitlines()
-            if line.strip()
-            and not re.match(
-                r"^(?:title|company|country|location|level|work mode|employment type|updated|posted|posted on|listed on|posting age|dateposted|listingdate|published):",
-                line,
-                re.IGNORECASE,
-            )
+            if line.strip() and not METADATA_LINE.match(line.strip())
         )[:1000]
         or facts.title,
     }
@@ -288,13 +228,50 @@ async def extract_jobs(
             fallbacks += 1
             facts = parse_listing(document)
         candidate = _candidate(
-            facts, document, request.config, now, request.search_results
+            facts,
+            document,
+            request.config,
+            now,
+            request.search_results,
+            scan_id=request.scan_id,
+            document_index=index + 1,
         )
         if isinstance(candidate, PotentialJob):
             output.potential_jobs.append(candidate)
         else:
             output.jobs.append(candidate)
     annotate(failedCount=failed, fallbackCount=fallbacks)
+    by_source: dict[str, list[DiscoveredJob | PotentialJob]] = {}
+    for job in [*output.jobs, *output.potential_jobs]:
+        by_source.setdefault(job.source, []).append(job)
+    for source, jobs in by_source.items():
+        coverage = {
+            "candidateCount": len(jobs),
+            "missingCompanyCount": sum(job.company == "Unknown" for job in jobs),
+            "missingLocationCount": sum(job.location == "Unknown" for job in jobs),
+            "missingLevelCount": sum(job.level == "Unknown" for job in jobs),
+            "missingWorkModeCount": sum(job.work_mode == "Unclear" for job in jobs),
+            "missingCountryCount": sum(job.country == "Unknown" for job in jobs),
+            "missingDateCount": sum(
+                not (
+                    job.posted_date
+                    or job.listing_created_date
+                    or job.listing_updated_date
+                )
+                for job in jobs
+            ),
+            "postedDateCount": sum(bool(job.posted_date) for job in jobs),
+            "createdDateCount": sum(bool(job.listing_created_date) for job in jobs),
+            "updatedDateCount": sum(bool(job.listing_updated_date) for job in jobs),
+            "missingEmploymentTypeCount": sum(not job.employment_type for job in jobs),
+            "emptySkillsCount": sum(not job.matched_skills for job in jobs),
+        }
+        log_jobs_scraper(
+            "info",
+            "extraction.coverage",
+            request.scan_id,
+            {"mode": request.mode, "source": source, **coverage},
+        )
     if failed:
         log_jobs_scraper(
             "warn",

@@ -13,6 +13,14 @@ from app.modules.jobs_scraper.service import scan_jobs
 
 
 class DiscoveryTest(IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.enterContext(
+            patch(
+                "app.modules.jobs_scraper.service.read_listing_pages",
+                new=AsyncMock(return_value=({}, [])),
+            )
+        )
+
     def test_common_role_spellings_and_partial_search_errors(self):
         for title in (
             "Mid Full-Stack Developer",
@@ -26,6 +34,11 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             self.assertTrue(is_developer_job(title))
         self.assertFalse(is_developer_job("Business Developer"))
         self.assertFalse(is_developer_job("Technical Recruiter"))
+        self.assertFalse(
+            is_developer_job(
+                "Paid Ads & Performance Marketing Specialist", "We build websites."
+            )
+        )
         self.assertTrue(is_developer_job("Product Engineer", "Build web applications"))
         prepared = prepare_documents(
             ScanRequest(
@@ -48,6 +61,21 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             "https://ph.jobstreet.com/job/123",
         ):
             self.assertEqual(normalize_job_url(url, "OnlineJobs.ph"), "")
+
+    def test_jobstreet_apply_links_normalize_to_individual_listings(self):
+        self.assertEqual(
+            normalize_job_url("https://ph.jobstreet.com/job/123/apply/", "JobStreet"),
+            "https://ph.jobstreet.com/job/123",
+        )
+        for url in (
+            "https://sg.jobstreet.com/job/123",
+            "https://jobstreet.com/job/123",
+            "https://other.ph.jobstreet.com/job/123",
+            "https://ph.jobstreet.com/job/123/application",
+            "https://ph.jobstreet.com/job/123/apply/extra",
+            "https://ph.jobstreet.com/job/123/apply-now",
+        ):
+            self.assertEqual(normalize_job_url(url, "JobStreet"), "")
 
     def test_google_import_deduplicates_and_keeps_the_longer_excerpt(self):
         request = ScanRequest(
@@ -181,7 +209,7 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             discovery="automatic",
             listings=[
                 Listing(
-                    url=f"https://ph.jobstreet.com/job/{i}",
+                    url=f"https://ph.linkedin.com/jobs/view/{i}",
                     content=f"Title: Senior AI Engineer\nPosted: 2026-12-24\n{location}\nOnsite. Next JS, ReactJS, Node.js, CustomDB, Java, C++, NoSQL",
                 )
                 for i, location in enumerate(
@@ -217,6 +245,40 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             )
             self.assertNotIn("SQL", job.matched_skills)
             self.assertNotIn("JavaScript", job.matched_skills)
+
+    async def test_nationwide_jobs_use_philippine_dates_and_keep_location_evidence(
+        self,
+    ):
+        rows = [
+            ("ph.jobstreet.com/job/1", "Location: Remote"),
+            ("ph.jobstreet.com/job/2", "Location: Puerto Princesa, Palawan"),
+            ("ph.jobstreet.com/job/3", "Location: Singapore"),
+            ("ph.jobstreet.com/job/4", "Country: US"),
+            ("www.linkedin.com/jobs/view/5", "Location: Lapu-Lapu City"),
+            ("ph.linkedin.com/jobs/view/6", "Location: Butuan, Caraga"),
+            ("www.linkedin.com/jobs/view/7", "Location: Remote"),
+            ("www.onlinejobs.ph/jobseekers/job/dev-8", "Location: Bataan"),
+        ]
+        request = ScanRequest(
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            discovery="automatic",
+            listings=[
+                Listing(
+                    url=f"https://{path}",
+                    content=f"Title: Developer\n{place}\nPosted: 2026-12-26T16:00:00Z",
+                )
+                for path, place in rows
+            ],
+        )
+        result = await scan_jobs(
+            request, datetime.fromisoformat("2026-12-27T00:15:00+08:00")
+        )
+        self.assertEqual(
+            {j.source_job_id for j in result.jobs}, {"1", "2", "5", "6", "8"}
+        )
+        for job in result.jobs:
+            self.assertEqual(job.country, "Philippines")
+            self.assertEqual(job.posted_date, "2026-12-27")
 
     async def test_linkedin_headline_and_explicit_posting_date(self):
         listing = {
@@ -259,7 +321,7 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             ],
         )
         result = await scan_jobs(request, now)
-        self.assertEqual({job.source_job_id for job in result.jobs}, {"3", "5"})
+        self.assertEqual({job.source_job_id for job in result.jobs}, {"1", "3", "5"})
 
     async def test_html_and_jsonld_combine_with_agent_failures_without_fetching_links(
         self,
@@ -319,19 +381,26 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         result = await scan_jobs(request, now)
         self.assertEqual(
             {j.source_job_id for j in result.jobs},
-            {"0", "1", "2", "3", "4", "12", "13"},
+            {"0", "1", "2", "3", "4", "9", "12", "13"},
         )
-        self.assertTrue(all(j.posted_date == "2026-12-24" for j in result.jobs))
+        self.assertTrue(
+            all(
+                j.posted_date == "2026-12-24"
+                for j in result.jobs
+                if j.source_job_id != "9"
+            )
+        )
+        updated = next(j for j in result.jobs if j.source_job_id == "9")
+        self.assertIsNone(updated.posted_date)
+        self.assertEqual(updated.listing_updated_date, "2026-12-24")
         self.assertTrue(
             all(not j.posted_at for j in result.jobs if j.source_job_id in {"3", "4"})
         )
         self.assertTrue(
-            any(
-                "only an update date" in issue.message for issue in result.source_issues
-            )
+            any("relative age" in issue.message for issue in result.source_issues)
         )
 
-    async def test_saved_individual_pages_use_board_metadata_and_reject_only_updated(
+    async def test_saved_individual_pages_use_board_metadata_and_keep_updates_separate(
         self,
     ):
         pages = [
@@ -363,7 +432,85 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         result = await scan_jobs(
             request, datetime.fromisoformat("2026-12-24T10:30:00+08:00")
         )
-        self.assertEqual({j.source_job_id for j in result.jobs}, {"123", "124", "125"})
+        self.assertEqual(
+            {j.source_job_id for j in result.jobs}, {"123", "124", "125", "126"}
+        )
+        updated = next(j for j in result.jobs if j.source_job_id == "126")
+        self.assertIsNone(updated.posted_date)
+        self.assertEqual(updated.listing_updated_date, "2026-12-24")
+
+    async def test_missing_date_export_can_supply_the_location_for_an_indexed_id(self):
+        request = ScanRequest(
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            discovery="automatic",
+            alert_html=[
+                (
+                    '<article><a href="https://ph.jobstreet.com/job/805">Web Developer</a>'
+                    '<span data-automation="jobLocation">Cebu City</span>'
+                    "<p>Build APIs using Python and Ruby.</p></article>"
+                )
+            ],
+            listings=[
+                Listing(
+                    url=f"https://ph.jobstreet.com/job/{job_id}",
+                    content="Title: Web Developer\nCreated: 2026-12-24",
+                )
+                for job_id in ("805", "806")
+            ],
+        )
+        result = await scan_jobs(
+            request, datetime.fromisoformat("2026-12-24T10:30:00+08:00")
+        )
+        jobs = {job.source_job_id: job for job in result.jobs}
+        self.assertEqual(set(jobs), {"805", "806"})
+        self.assertEqual(jobs["806"].location, "Unknown")
+        job = jobs["805"]
+        self.assertEqual(job.location, "Cebu City")
+        self.assertIn("Python", job.matched_skills)
+        self.assertEqual(job.listing_created_date, "2026-12-24")
+        self.assertIsNone(job.posted_date)
+
+    def test_full_linkedin_queue_keeps_a_live_job_over_equally_dated_snippets(self):
+        base = "https://www.linkedin.com/jobs/view/"
+        content = "Title: Developer\nLocation: Cebu\nPosted: 2026-12-27"
+        request = ScanRequest(
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            discovery="automatic",
+            providers=["codex"],
+            scanned_at=datetime.fromisoformat("2026-12-27T14:00:00+08:00"),
+            listings=[Listing(url=base + str(i), content=content) for i in range(30)],
+        )
+        live = Listing(url=base + "31", content=content + "\nBuild Python APIs.")
+        old = Listing(url=base + "32", content=content.replace("12-27", "12-26"))
+        prepared = prepare_documents(
+            request, {("LinkedIn", "31"): live, ("LinkedIn", "32"): old}
+        )
+        self.assertEqual(len(prepared.documents), 30)
+        self.assertIn(live.content, [doc.content for doc in prepared.documents])
+        self.assertNotIn(old.url, [doc.url for doc in prepared.documents])
+
+    async def test_undetermined_locations_do_not_crowd_out_a_verified_link(self):
+        request = ScanRequest(
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            discovery="automatic",
+            alert_html=[
+                "".join(
+                    f'<article><a href="https://ph.linkedin.com/jobs/view/{i}">Developer</a>'
+                    '<time itemprop="datePosted" datetime="2026-12-24">Today</time></article>'
+                    for i in range(30)
+                )
+            ],
+            listings=[
+                Listing(
+                    url="https://ph.linkedin.com/jobs/view/999",
+                    content="Title: Developer\nJob Location: Cebu\nListed on 24 December 2026",
+                )
+            ],
+        )
+        result = await scan_jobs(
+            request, datetime.fromisoformat("2026-12-24T10:30:00+08:00")
+        )
+        self.assertEqual([job.source_job_id for job in result.jobs], ["999"])
 
     async def test_old_alerts_do_not_crowd_out_a_verified_link(self):
         listings = [

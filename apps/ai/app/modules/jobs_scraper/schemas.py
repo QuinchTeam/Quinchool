@@ -91,7 +91,9 @@ DEFAULT_JOB_SCRAPER_CONFIG = JobScraperConfig(sources=list(JOB_SOURCES))
 class JobBase(CamelModel):
     title: Text
     employment_type: str | None = None
+    listing_created_date: str | None = None
     listing_updated_date: str | None = None
+    date_issue: str | None = Field(default=None, exclude=True)
     company: Text
     location: Text
     country: Text
@@ -179,18 +181,37 @@ class Listing(CamelModel):
     ]
 
 
+AlertHtml = Annotated[str, StringConstraints(min_length=1, max_length=180_000)]
+
+
+class BrowserSnapshot(CamelModel):
+    html: AlertHtml
+    page_url: Annotated[str, StringConstraints(max_length=2048)]
+    captured_at: Annotated[str, StringConstraints(max_length=48)]
+
+
 class ScanRequest(CamelModel):
     discovery: Literal["listing", "google", "codex", "automatic"] = "listing"
+    providers: list[Literal["codex", "claude", "agy"]] = Field(
+        default_factory=list, max_length=3
+    )
     refresh: bool = False
-    alert_html: list[Annotated[str, StringConstraints(max_length=180_000)]] = Field(
+    alert_html: list[AlertHtml | BrowserSnapshot] = Field(
         default_factory=list, max_length=5
     )
     search_text: str = Field(default="", max_length=60_000)
     failed_sources: list[JobSource] = Field(default_factory=list, max_length=3)
+    timed_out_sources: list[JobSource] = Field(default_factory=list, max_length=3)
 
     @property
     def search_results(self) -> bool:
         return self.discovery != "listing"
+
+    @property
+    def search_boards(self) -> bool:
+        return (
+            self.discovery == "automatic" and bool(self.providers) and not self.refresh
+        )
 
     mode: Literal["rule-based", "llm-based", "agentic"] = "rule-based"
     fallback: bool = False
@@ -203,6 +224,7 @@ class ScanRequest(CamelModel):
 class PreparedScan(CamelModel):
     documents: list[JobDocument] = Field(max_length=90)
     source_issues: list[JobSourceIssue]
+    checked_at: datetime | None = Field(default=None, exclude=True)
 
 
 class ListingFacts(CamelModel):
@@ -231,6 +253,7 @@ class ScannedJob(CamelModel):
     source: JobSource
     source_job_id: str
     employment_type: str | None = None
+    listing_created_date: str | None = None
     listing_updated_date: str | None = None
     url: str
     title: str

@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import cast, final, override
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
@@ -13,11 +13,179 @@ from app.modules.jobs_scraper.schemas import (
     DEFAULT_JOB_SCRAPER_CONFIG,
     DiscoveredJob,
     JobExtraction,
+    JobScraperConfig,
+    Listing,
     OnScanStep,
     PreparedScan,
+    ScanRequest,
     ScanResult,
 )
-from app.modules.jobs_scraper.service import classify_scanned_jobs
+from app.modules.jobs_scraper.service import classify_scanned_jobs, scan_jobs
+
+
+class AutomaticScanTest(IsolatedAsyncioTestCase):
+    async def test_philippine_boards_qualify_without_a_city(self):
+        request = ScanRequest(
+            discovery="automatic",
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            alert_html=[
+                """
+                <article><a href="https://www.onlinejobs.ph/jobseekers/job/dev-5">Developer</a>
+                  <p>DATE UPDATED</p><p>Dec 26, 2026</p></article>
+                <article><a href="https://ph.jobstreet.com/job/5">Developer</a>
+                  <p>Posted: Dec 26, 2026</p></article>
+                <article><a href="https://www.linkedin.com/jobs/view/5">Developer</a>
+                  <p>Posted: Dec 26, 2026</p></article>
+                """
+            ],
+        )
+        result = await scan_jobs(
+            request, datetime.fromisoformat("2026-12-26T12:00:00+08:00")
+        )
+        jobs = {job.source: job for job in result.jobs}
+        self.assertEqual(set(jobs), {"JobStreet", "OnlineJobs.ph"})
+        for job in jobs.values():
+            self.assertEqual(job.country, "Philippines")
+            self.assertEqual(job.location, "Unknown")
+        self.assertEqual(jobs["OnlineJobs.ph"].listing_updated_date, "2026-12-26")
+        self.assertIsNone(jobs["OnlineJobs.ph"].posted_date)
+        self.assertEqual(jobs["JobStreet"].posted_date, "2026-12-26")
+        self.assertEqual({issue.source for issue in result.source_issues}, {"LinkedIn"})
+
+    async def test_listing_pages_supply_missing_fields_before_grading(self):
+        now = datetime.fromisoformat("2026-12-26T12:00:00+08:00")
+        started = now - timedelta(minutes=3)
+        url = "https://ph.jobstreet.com/job/"
+        request = ScanRequest(
+            discovery="automatic",
+            config=JobScraperConfig(sources=["JobStreet"]),
+            listings=[
+                Listing(url=url + "1", content="Title: Old title\nSkills: Docker"),
+                Listing(url=url + "1/apply", content="Title: Developer\nLevel: Junior"),
+                Listing(url=url + "2", content="Title: Developer\nPosting age: 2h ago"),
+                Listing(
+                    url=url + "3",
+                    content="Title: Developer\nLocation: Manila\nPosted: 2026-12-26",
+                ),
+                Listing(
+                    url=url + "4",
+                    content="Title: Developer\nLocation: Cebu\nPosted: 2026-12-26",
+                ),
+                Listing(
+                    url=url + "5",
+                    content="Title: Developer\nCountry: PH\nPosted: 2026-12-26",
+                ),
+            ],
+        )
+        paths = []
+        steps = []
+
+        async def progress(step, count):
+            steps.append(step)
+
+        def respond(req):
+            paths.append(req.url.path)
+            self.assertEqual(steps[-1], "READING")
+            if req.url.path == "/robots.txt":
+                return httpx.Response(200, text="User-agent: *\nAllow: /")
+            if req.url.path == "/job/1":
+                return httpx.Response(
+                    200,
+                    html="""
+                    <h1>Software Engineer</h1>
+                    <div data-automation="job-detail-location">Makati</div>
+                    <div data-automation="job-detail-date">Posted 3h ago</div>
+                    <div data-automation="advertiser-name">Acme</div>
+                    <div data-automation="jobAdDetails">Build Python APIs.</div>
+                """,
+                )
+            if req.url.path == "/job/2":
+                return httpx.Response(
+                    200,
+                    html='<h1>Developer</h1><span itemprop="jobLocation">Cebu</span>',
+                )
+            if req.url.path == "/job/3":
+                return httpx.Response(
+                    200, html="<h1>Developer</h1><p>Posted: 2026-12-25</p>"
+                )
+            if req.url.path == "/job/5":
+                return httpx.Response(
+                    200,
+                    html="""
+                    <script type="application/ld+json">
+                    {"@type":"JobPosting","title":"Developer",
+                     "jobLocation":{"address":{"addressCountry":"US"}}}
+                    </script>
+                """,
+                )
+            return httpx.Response(404)
+
+        client = httpx.AsyncClient
+        with (
+            patch(
+                "app.lib.scraping.pages.httpx.AsyncClient",
+                side_effect=lambda **kw: client(
+                    transport=httpx.MockTransport(respond), **kw
+                ),
+            ),
+            patch("app.lib.scraping.pages.asyncio.sleep", new_callable=AsyncMock),
+            patch("app.lib.scraping.pages.datetime", wraps=datetime) as reader_clock,
+            patch(
+                "app.modules.jobs_scraper.service.datetime", wraps=datetime
+            ) as service_clock,
+        ):
+            reader_clock.now.return_value = now
+            service_clock.now.return_value = now
+            result = await scan_jobs(request, started, on_step=progress)
+
+        self.assertEqual(
+            paths, ["/robots.txt", "/job/1", "/job/2", "/job/3", "/job/4", "/job/5"]
+        )
+        self.assertEqual(steps[-1], "ANALYZING")
+        self.assertEqual(result.scanned_at, started)
+        self.assertEqual(result.document_count, 5)
+        jobs = {job.source_job_id: job for job in result.jobs}
+        self.assertEqual(set(jobs), {"1", "4"})
+        self.assertEqual(jobs["1"].title, "Software Engineer")
+        self.assertEqual(jobs["1"].company, "Acme")
+        self.assertEqual(jobs["1"].location, "Makati")
+        self.assertEqual(jobs["1"].level, "Junior")
+        self.assertEqual(jobs["1"].posted_date, "2026-12-26")
+        self.assertIsNone(jobs["1"].posted_at)
+        self.assertIn("Python", jobs["1"].matched_skills)
+        self.assertIn("Docker", jobs["1"].matched_skills)
+        issues = " ".join(issue.message for issue in result.source_issues)
+        self.assertIn("4 of 5", issues)
+        self.assertIn("relative age", issues)
+        self.assertIn("conflicting job dates", issues)
+        self.assertIn("without a confirmed Philippine location", issues)
+
+    async def test_pasted_and_saved_only_scans_skip_the_reader(self):
+        config = JobScraperConfig(sources=["JobStreet"])
+        listing = Listing(
+            url="https://ph.jobstreet.com/job/1", content="Title: Developer"
+        )
+        requests = [
+            ScanRequest(config=config, listings=[listing]),
+            ScanRequest(
+                config=config,
+                discovery="google",
+                search_text=f"{listing.url} Developer",
+            ),
+            ScanRequest(
+                config=config,
+                discovery="automatic",
+                alert_html=[
+                    f'<article><a href="{listing.url}">Developer</a><p>Posted: 2026-12-26</p></article>'
+                ],
+            ),
+        ]
+        with patch("app.modules.jobs_scraper.service.read_listing_pages") as reader:
+            for request in requests:
+                await scan_jobs(
+                    request, datetime.fromisoformat("2026-12-26T12:00:00+08:00")
+                )
+            reader.assert_not_awaited()
 
 
 @final

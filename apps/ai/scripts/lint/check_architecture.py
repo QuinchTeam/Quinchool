@@ -44,6 +44,7 @@ HTTP = {
     "openai",
     "anthropic",
 }
+PAGE_READER = Path("app/lib/scraping/pages.py")
 ROUTES = {
     "get",
     "post",
@@ -91,10 +92,13 @@ def dependency(path: Path, target: str) -> str | None:
         return "Keep persistence, Web and API dependencies out of AI."
     if (
         any(target == client or target.startswith(client + ".") for client in HTTP)
-        and (path.parts[1:3] != ("lib", "llm") or package != "httpx")
+        and (
+            package != "httpx"
+            or (path.parts[1:3] != ("lib", "llm") and path != PAGE_READER)
+        )
         and target != "httpx.HTTPError"
     ):
-        return "Send provider requests through app.lib.llm, never from a feature or scraper."
+        return "Send provider requests through app.lib.llm and board reads through app.lib.scraping.pages."
     if package in {"logging", "sentry_sdk", "opentelemetry"} and layer != "core":
         return "Use app.core.logging or app.core.telemetry for sanitized signals."
     if (
@@ -216,7 +220,9 @@ def checks(path: Path, tree: ast.Module) -> Iterator[tuple[int, str]]:
                 node.lineno,
                 "Send provider requests through the bounded asynchronous client.",
             )
-        if name in {"AsyncClient", "Client"} and path.parts[1:3] == ("lib", "llm"):
+        if name in {"AsyncClient", "Client"} and (
+            path.parts[1:3] == ("lib", "llm") or path == PAGE_READER
+        ):
             timeout = keyword(node, "timeout")
             seconds = (
                 constants.get(timeout.id)

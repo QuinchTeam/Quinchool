@@ -25,6 +25,13 @@ def problems(source, path="app/modules/example/service.py"):
         ("app/modules/a/service.py", "import sqlalchemy as db", "persistence"),
         ("app/modules/a/service.py", "from fastapi import Request", "HTTP handling"),
         ("app/modules/a/commands.py", "import httpx as net", "provider requests"),
+        ("app/lib/scraping/alerts.py", "import httpx", "provider requests"),
+        (
+            "app/lib/scraping/pages.py",
+            "import httpx\nhttpx.AsyncClient(timeout=6, follow_redirects=True)",
+            "redirects",
+        ),
+        ("app/lib/scraping/pages.py", "import requests", "provider requests"),
         (
             "app/modules/a/schemas.py",
             "from app.core.config import get_settings",
@@ -68,6 +75,13 @@ def test_forbidden_dependencies_and_routes(path, source, expected):
 )
 def test_rejects_untraced_operations_and_unsafe_signals(source):
     assert problems(source)
+
+
+def test_listing_reader_may_use_bounded_http():
+    assert not problems(
+        "import httpx\nhttpx.AsyncClient(timeout=6, follow_redirects=False)",
+        "app/lib/scraping/pages.py",
+    )
 
 
 def test_schema_routes_and_traced_services_are_valid():

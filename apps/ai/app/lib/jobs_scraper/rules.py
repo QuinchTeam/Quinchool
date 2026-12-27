@@ -8,8 +8,10 @@ from urllib.parse import urlparse
 from app.modules.jobs_scraper.schemas import (
     JOB_URL_PREFIXES,
     DiscoveredJob,
+    JobDocument,
     JobScraperConfig,
     JobSource,
+    ListingFacts,
     PotentialJob,
 )
 
@@ -34,6 +36,13 @@ def infer_posted_at(posted_text: str | None, scanned_at: datetime) -> str | None
     return (scanned_at - delta).isoformat()
 
 
+def dated_today(job: DiscoveredJob | PotentialJob, now: datetime) -> bool:
+    if job.date_issue:
+        return False
+    day = job.posted_date or job.listing_created_date or job.listing_updated_date
+    return posted_today(day, job.posted_at, now)
+
+
 def get_job_rejection_reasons(
     job: DiscoveredJob | PotentialJob,
     config: JobScraperConfig,
@@ -50,8 +59,8 @@ def get_job_rejection_reasons(
     if job.source not in config.sources:
         reasons.append(f"{job.source} is not one of your enabled sources.")
 
-    if not posted_today(job.posted_date, job.posted_at, now):
-        reasons.append("The listing does not have a confirmed posting date today.")
+    if not dated_today(job, now):
+        reasons.append("The listing does not have a confirmed job date today.")
 
     if not is_developer_job(job.title, f"{job.summary} {description}"):
         reasons.append("The listing does not describe a coding role.")
@@ -80,7 +89,7 @@ _CODING_WORK = re.compile(
 def is_developer_job(title: str, description: str = "") -> bool:
     title = re.sub(r"[‐‑–]", "-", title)
     if re.search(
-        r"\b(?:recruiter|sales|business developer|full[\s-]*stack designer|front[\s-]*end designer|real estate|property developer|medical coder|account executive|talent acquisition)\b",
+        r"\b(?:recruiter|sales|business developer|full[\s-]*stack designer|front[\s-]*end designer|real estate|property developer|medical coder|account executive|talent acquisition|performance marketing specialist)\b",
         title,
         re.IGNORECASE,
     ):
@@ -132,7 +141,7 @@ def get_job_source_from_url(url: str) -> JobSource | None:
     if hostname == "linkedin.com" or hostname.endswith(".linkedin.com"):
         return "LinkedIn"
 
-    if hostname == "jobstreet.com" or hostname.endswith(".jobstreet.com"):
+    if hostname == "ph.jobstreet.com":
         return "JobStreet"
 
     if hostname == "onlinejobs.ph" or hostname.endswith(".onlinejobs.ph"):
@@ -152,17 +161,46 @@ def get_source_job_id(url: str, source: JobSource) -> str:
     return match.group(1) if match else pathname.lower()
 
 
+# Names adapted from the Philippine Statistics Authority's PSGC summary (CC BY 4.0).
 _PH_LOCATION = re.compile(
-    r"\b(?:Philippines|Manila|Makati|Taguig|Pasig|Quezon City|Mandaluyong|"
-    r"Pasay|Parañaque|Muntinlupa|Alabang|Cebu|Davao|Iloilo|Bacolod|Baguio|"
-    r"Angeles City|Cagayan de Oro|Pampanga|Cavite|Rizal|Batangas|Bulacan|"
-    r"Calabarzon|Luzon|Visayas|Mindanao|Bonifacio Global City|BGC)\b",
+    r"\b(?:Philippines|Luzon|Visayas|Mindanao|National Capital Region|NCR|"
+    r"Manila|Makati|Taguig|Pasig|Quezon|Mandaluyong|Marikina|Caloocan|"
+    r"Pasay|Para[ñn]aque|Muntinlupa|Alabang|Las Pi[ñn]as|Malabon|Navotas|"
+    r"Valenzuela|Pateros|Bonifacio Global City|BGC|Cordillera|Abra|Apayao|"
+    r"Benguet|Ifugao|Kalinga|Mountain Province|Baguio|Ilocos|La Union|"
+    r"Pangasinan|Batanes|Cagayan|Isabela|Nueva Vizcaya|Quirino|Aurora|"
+    r"Bataan|Bulacan|Nueva Ecija|Pampanga|Tarlac|Zambales|Angeles City|"
+    r"Olongapo|Calabarzon|Batangas|Cavite|Laguna|Rizal|Lucena|Mimaropa|"
+    r"Marinduque|Mindoro|Palawan|Romblon|Puerto Princesa|Bicol|Albay|"
+    r"Camarines (?:Norte|Sur)|Catanduanes|Masbate|Sorsogon|Aklan|Antique|"
+    r"Capiz|Guimaras|Iloilo|Negros|Siquijor|Bacolod|Dumaguete|Bohol|Cebu|"
+    r"Lapu[- ]Lapu|Mandaue|Biliran|Samar|Leyte|Tacloban|Sulu|Zamboanga|"
+    r"Bukidnon|Camiguin|Lanao|Misamis|Iligan|Davao|SOCCSKSARGEN|Cotabato|"
+    r"Sultan Kudarat|Sarangani|General Santos|Caraga|Agusan|Dinagat Islands|"
+    r"Surigao|Butuan|BARMM|Bangsamoro|Basilan|Tawi[- ]Tawi|Maguindanao)\b",
+    re.IGNORECASE,
+)
+_NO_PLACE = re.compile(
+    r"(?:remote|unknown|wfh|work from home|hybrid|on[- ]?site|unspecified)?",
     re.IGNORECASE,
 )
 
 
+def accepts_philippine_applicants(document: JobDocument, facts: ListingFacts) -> bool:
+    if document.source == "OnlineJobs.ph":
+        return True
+    if (
+        document.source == "JobStreet"
+        and document.url.startswith(JOB_URL_PREFIXES["JobStreet"])
+        and facts.country.strip().casefold() in ("", "unknown")
+        and _NO_PLACE.fullmatch(facts.location.strip())
+    ):
+        return True
+    return philippine_location(facts.country, facts.location, document.content)
+
+
 def philippine_location(country: str, location: str, text: str) -> bool:
-    """Only accept job or applicant geography. Board domains alone are insufficient."""
+    """Check job and applicant geography independently of the source."""
     if country.strip().casefold() not in ("", "unknown"):
         return country.strip().casefold() in (
             "philippines",
@@ -172,9 +210,7 @@ def philippine_location(country: str, location: str, text: str) -> bool:
         )
     if _PH_LOCATION.search(location) or re.search(r"\b(?:PH|PHL)\b", location):
         return True
-    if location and not re.fullmatch(
-        r"(?:remote|unknown|wfh|work from home)", location, re.IGNORECASE
-    ):
+    if not _NO_PLACE.fullmatch(location.strip()):
         return False
     return bool(
         re.search(
