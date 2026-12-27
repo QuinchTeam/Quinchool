@@ -32,6 +32,7 @@ await mkdir(units, { recursive: true });
 for (const file of [
   "runner.mjs",
   "runner-connect.mjs",
+  "runner-alerts.mjs",
   "runner-search.mjs",
   "runner-lease.mjs",
 ])

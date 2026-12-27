@@ -6,9 +6,6 @@ import {
   mkdir,
   mkdtemp,
   readFile,
-  readdir,
-  lstat,
-  open,
   rename,
   rm,
   writeFile,
@@ -17,25 +14,28 @@ import { constants } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import {
+  SearchError,
   searchAgents,
   searchListings,
   searchPrompt,
   searchSchema,
 } from "./runner-search.mjs";
 import { keepLease, submitWithRetry } from "./runner-lease.mjs";
+import { readAlerts } from "./runner-alerts.mjs";
 import { listenForPairing } from "./runner-connect.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 
+const local = process.argv.includes("--local");
 const api = new URL(
-  process.env.QUINCHOOL_API_URL ?? "https://api.quinchool.quinchy.dev",
+  local
+    ? "http://localhost:3001"
+    : (process.env.QUINCHOOL_API_URL ?? "https://api.quinchool.quinchy.dev"),
 );
-if (
-  api.protocol !== "https:" &&
-  !["localhost", "127.0.0.1"].includes(api.hostname)
-) {
+const loopback = ["localhost", "127.0.0.1"].includes(api.hostname);
+if (api.protocol !== "https:" && !(loopback && api.protocol === "http:")) {
   throw new Error("Runner requires HTTPS.");
 }
-const directory = join(homedir(), ".quinchool");
+const directory = join(homedir(), ".quinchool", loopback ? "local" : "");
 const credentials = join(directory, "device.json");
 const cliTimeout = 55_000;
 const names = ["codex", "claude", "agy"];
@@ -114,7 +114,13 @@ async function invoke(
   canExpand,
   signal,
   search = false,
+  deadline = Infinity,
 ) {
+  // Reserve time for submission, up to 210 seconds of page reads, and saving.
+  const timeout = search
+    ? Math.min(120_000, deadline - Date.now() - 240_000)
+    : cliTimeout;
+  if (timeout < 15_000) throw new SearchError("deadline");
   const cwd = await mkdtemp(join(tmpdir(), "quinchool-"));
   try {
     const prompt = search
@@ -141,7 +147,15 @@ async function invoke(
         "apps",
         "--disable",
         "plugins",
-        ...(search ? ["--json", "--output-last-message", answer] : []),
+        ...(search
+          ? [
+              "-c",
+              'model_reasoning_effort="low"',
+              "--json",
+              "--output-last-message",
+              answer,
+            ]
+          : []),
         "--skip-git-repo-check",
         "--sandbox",
         "read-only",
@@ -217,7 +231,7 @@ async function invoke(
         .filter((key) => process.env[key])
         .map((key) => [key, process.env[key]]),
     );
-    const stdout = await new Promise((resolve, reject) => {
+    const { error, stdout } = await new Promise((resolve) => {
       const child = execFile(
         executable,
         args[provider],
@@ -226,65 +240,38 @@ async function invoke(
           cwd,
           signal,
           env,
-          timeout: search ? (excerpt.broaden ? 45_000 : 75_000) : cliTimeout,
+          timeout,
           maxBuffer: search ? 2_000_000 : 256_000,
         },
-        (error, result) =>
-          error ? reject(new Error("CLI extraction failed")) : resolve(result),
+        (error, stdout) => resolve({ error, stdout }),
       );
       child.stdin.on("error", () => {});
       child.stdin.end(provider === "agy" ? undefined : prompt);
     });
-    if (search)
-      return searchListings(
-        stdout,
-        provider === "codex"
-          ? JSON.parse(await readFile(answer, "utf8"))
-          : undefined,
-        provider,
-      );
+    signal.throwIfAborted();
+    if (search) {
+      let failure =
+        error?.killed && error.signal === "SIGTERM"
+          ? "timeout"
+          : error
+            ? "cli-error"
+            : undefined;
+      let result;
+      if (!failure && provider === "codex") {
+        try {
+          result = JSON.parse(await readFile(answer, "utf8"));
+        } catch {
+          failure = "invalid-output";
+        }
+      }
+      return searchListings(stdout, result, provider, failure);
+    }
+    if (error) throw new Error("CLI extraction failed");
     const result = JSON.parse(stdout);
     return provider === "codex" ? result : result.structured_output;
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
-}
-
-// Opt-in exports only. The server never supplies a file name or directory.
-async function readAlerts() {
-  const folder = join(directory, "job-alerts");
-  const dir = await lstat(folder).catch(() => null);
-  if (!dir?.isDirectory()) return [];
-  const entries = await readdir(folder, { withFileTypes: true }).catch(
-    () => [],
-  );
-  const alerts = [];
-  for (const entry of entries) {
-    if (!entry.isFile() || !/\.html?$/i.test(entry.name)) continue;
-    const file = await open(
-      join(folder, entry.name),
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-    ).catch(() => null);
-    if (!file) continue;
-    try {
-      const info = await file.stat();
-      if (
-        !info.isFile() ||
-        info.nlink !== 1 ||
-        info.size > 180_000 ||
-        info.mtimeMs < Date.now() - 86400000
-      )
-        continue;
-      const html = await file.readFile("utf8");
-      if (html.trim() && html.length <= 180_000) alerts.push(html);
-      if (alerts.length === 5) break;
-    } catch {
-      // An export being replaced must not discard completed agent searches.
-    } finally {
-      await file.close();
-    }
-  }
-  return alerts;
 }
 
 async function run(task, token, tools) {
@@ -336,11 +323,22 @@ async function run(task, token, tools) {
                 false,
                 controller.signal,
                 true,
+                Date.parse(task.deadline),
               ),
             controller.signal,
+            (source, attempt) =>
+              console.log(
+                JSON.stringify({
+                  event: "jobs-scraper.discovery.attempt",
+                  scanId,
+                  source,
+                  ...attempt,
+                }),
+              ),
           )
         : { listings: null, stats: [] };
-      if (task.providers) result.alertHtml = await readAlerts();
+      if (task.providers)
+        Object.assign(result, await readAlerts(directory, scanId));
       controller.signal.throwIfAborted();
       await submitWithRetry(
         () =>
@@ -424,7 +422,10 @@ async function run(task, token, tools) {
 const tools = await executables();
 const providers = [...tools.keys()];
 const web = new URL(
-  process.env.QUINCHOOL_WEB_URL ?? "https://quinchool.quinchy.dev",
+  local
+    ? "http://localhost:3000"
+    : (process.env.QUINCHOOL_WEB_URL ??
+        (loopback ? "http://localhost:3000" : "https://quinchool.quinchy.dev")),
 );
 if (
   web.protocol !== "https:" &&
@@ -434,16 +435,32 @@ if (
 
 async function poll(token) {
   let delay = 2000;
+  let lastError;
   for (;;) {
+    let task;
     try {
-      const task = await request(
-        "/leases",
-        { providers, webSearch: true },
-        token,
-      );
+      task = await request("/leases", { providers, webSearch: true }, token);
       if (task) await run(task, token, tools);
+      lastError = undefined;
       delay = task ? 2000 : Math.min(delay * 2, 20_000);
     } catch (error) {
+      const status = error instanceof RunnerError ? error.status : undefined;
+      const reason =
+        status ?? (error.name === "TimeoutError" ? "timeout" : "unavailable");
+      if (task || lastError !== reason) {
+        console.warn(
+          JSON.stringify({
+            event: task
+              ? "jobs-scraper.runner.task.failed"
+              : "jobs-scraper.runner.poll.failed",
+            scanId: /^[0-9a-f-]{36}$/.test(task?.scanId)
+              ? task.scanId
+              : undefined,
+            reason,
+          }),
+        );
+      }
+      lastError = reason;
       if (error.status === 401) {
         await rm(credentials, { force: true });
         paired = false;
@@ -457,6 +474,8 @@ async function poll(token) {
 
 await mkdir(directory, { recursive: true, mode: 0o700 });
 await chmod(directory, 0o700);
+if (loopback)
+  await mkdir(join(directory, "job-alerts"), { recursive: true, mode: 0o700 });
 const saved = await readFile(credentials, "utf8")
   .then(JSON.parse)
   .catch((error) => {
@@ -471,6 +490,7 @@ if (
 
 let paired = Boolean(saved);
 listenForPairing({
+  port: loopback ? 43822 : 43821,
   web,
   providers,
   paired: () => paired,

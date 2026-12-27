@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   discoverBoards,
+  SearchError,
   searchAgents,
   searchListings,
   searchPrompt,
@@ -161,6 +162,79 @@ test("Manila midnight advances the query and date instructions", () => {
   assert.doesNotMatch(prompt, /Include older/);
 });
 
+test("OnlineJobs.ph lead searches allow missing location evidence", () => {
+  const prompt = searchPrompt({ ...criteria, broaden: true });
+  assert.match(prompt, /Location evidence is optional for OnlineJobs\.ph/);
+  assert.match(prompt, /original Posted on/);
+  for (const query of JSON.parse(prompt.split("\n").at(-1))) {
+    assert.doesNotMatch(query, /Philippines/);
+  }
+});
+
+test("JobStreet searches the Philippine host without requiring a location keyword", async () => {
+  const input = { sources: ["JobStreet"] };
+  const prompt = searchPrompt(input);
+  assert.match(prompt, /Location evidence is optional for JobStreet/);
+  for (const query of JSON.parse(prompt.split("\n").at(-1))) {
+    assert.match(query, /^site:ph\.jobstreet\.com\/job\//);
+    assert.doesNotMatch(query, /Philippines|Manila/);
+  }
+  const result = await searchAgents(
+    input,
+    ["codex"],
+    async (_, query) =>
+      query.targets
+        ? batch()
+        : batch(
+            ...["sg", "other.ph", "ph"].map((host, index) => ({
+              url: "https://" + host + ".jobstreet.com/job/" + index,
+              content: "Title: Developer\nPosted: 2026-12-26",
+            })),
+          ),
+    new AbortController().signal,
+  );
+  assert.deepEqual(
+    result.listings.map((job) => job.url),
+    ["https://ph.jobstreet.com/job/2"],
+  );
+});
+
+test("a full undated LinkedIn batch also looks for indexed cards with matching IDs", async () => {
+  const leads = Array.from({ length: 14 }, (_, id) => ({
+    url: "https://www.linkedin.com/jobs/view/developer-" + id,
+    content: "Title: Developer\nLocation: Cebu",
+  }));
+  const result = await searchAgents(
+    { sources: ["LinkedIn"] },
+    ["codex"],
+    async (_, query) => {
+      if (query.targets) return batch();
+      if (!query.broaden) return batch(...leads);
+      const prompt = searchPrompt(query);
+      assert.match(prompt, /job-search-card__listdate/);
+      const queries = JSON.parse(prompt.split("\n").at(-1));
+      assert.ok(
+        queries.every((q) => q.startsWith("site:ph.linkedin.com/jobs/ ")),
+      );
+      return batch({
+        url: "https://ph.linkedin.com/jobs/view/3",
+        content: "Title: Developer\nPosted: 2026-12-26",
+      });
+    },
+    new AbortController().signal,
+  );
+  assert.equal(result.listings.length, 14);
+  assert.deepEqual(
+    result.listings.filter((lead) => lead.content.includes("Posted:")),
+    [
+      {
+        ...leads[3],
+        content: "Title: Developer\nPosted: 2026-12-26\nLocation: Cebu",
+      },
+    ],
+  );
+});
+
 test("Claude and Antigravity require search activity and a final result", () => {
   const structured_output = {
     listings: [{ url, title: "Developer", snippet: "Posted: 2026-12-24" }],
@@ -282,9 +356,13 @@ test("later agents receive only unresolved IDs and dates survive long excerpts",
     new AbortController().signal,
   );
   assert.equal(result.listings.length, 2);
-  assert.match(
-    result.listings.find((row) => row.url === second.url).content,
-    /Date Posted: Dec 24, 2026/,
+  const enriched = result.listings.find(
+    (row) => row.url === second.url,
+  ).content;
+  assert.match(enriched, /Date Posted: Dec 24, 2026/);
+  assert.ok(
+    enriched.indexOf("Date Posted: Dec 24, 2026") <
+      enriched.indexOf("a".repeat(50)),
   );
 });
 
@@ -311,4 +389,312 @@ test("keep age and snapshot together, separate from update dates", () => {
     /Posting age: 45 minuto nakalipas \| Snapshot: 2026-12-24T10:00:00\+08:00/,
   );
   assert.doesNotMatch(content, /^Posted:/m);
+});
+
+test("date-only search queries include the exact board job ID", () => {
+  for (const [source, jobUrl] of [
+    ["LinkedIn", "https://www.linkedin.com/jobs/view/frontend-123"],
+    ["JobStreet", "https://ph.jobstreet.com/job/123"],
+    ["OnlineJobs.ph", url],
+  ]) {
+    const prompt = searchPrompt({
+      sources: [source],
+      scannedAt: "2026-12-26T03:00:00Z",
+      dateOnly: true,
+      targets: [{ id: "123", url: jobUrl, title: "Frontend Developer" }],
+    });
+    assert.match(prompt, /site:\S+ inurl:123\b/);
+    assert.match(prompt, /exact same board and numeric job ID/);
+  }
+});
+
+test("partial timeout attempts keep safe telemetry and later provider results", async () => {
+  const reports = [];
+  const result = await searchAgents(
+    { ...criteria, sources: ["OnlineJobs.ph"] },
+    ["codex", "claude"],
+    async (provider) => {
+      if (provider === "codex") throw new SearchError("timeout", 2);
+      return batch({
+        ...hit,
+        content: "Title: Full Stack Developer\nPosted: 2026-12-26",
+      });
+    },
+    new AbortController().signal,
+    (source, attempt) => reports.push({ source, ...attempt }),
+  );
+
+  assert.equal(result.listings.length, 1);
+  assert.deepEqual(result.stats[0].failedProviders, ["codex"]);
+  assert.equal(result.stats[0].searches, 4);
+  assert.equal(reports[0].outcome, "timeout");
+  assert.equal(reports[0].searches, 2);
+  assert.equal(reports[1].outcome, "success");
+  assert.equal(reports.length, 3);
+  for (const report of reports) {
+    assert.equal(report.source, "OnlineJobs.ph");
+    assert.equal(typeof report.durationMs, "number");
+    assert.equal("url" in report, false);
+    assert.equal("title" in report, false);
+  }
+});
+
+test("broaden an underfilled board while preserving undated leads", async () => {
+  const second = {
+    url: "https://www.onlinejobs.ph/jobseekers/job/frontend-456",
+    content: "Title: Frontend Developer\nNo posting date in this excerpt",
+  };
+  const result = await searchAgents(
+    { ...criteria, sources: ["OnlineJobs.ph"] },
+    ["codex"],
+    async (_, input) => {
+      if (input.broaden) return batch(second);
+      if (input.targets)
+        return batch(
+          {
+            ...hit,
+            content: "Title: Full Stack Developer\nPosted: 2026-12-26",
+          },
+          {
+            ...second,
+            content: "Title: Frontend Developer\nPosted: 2026-12-26",
+          },
+        );
+      return batch(hit);
+    },
+    new AbortController().signal,
+  );
+
+  assert.equal(result.listings.length, 2);
+  assert.equal(
+    result.listings.some((row) => row.url === second.url),
+    true,
+  );
+});
+
+test("JobStreet apply URLs enrich and normalize to the same job ID", async () => {
+  const applyUrl = "https://ph.jobstreet.com/job/123/apply";
+  const result = await searchAgents(
+    { ...criteria, sources: ["JobStreet"] },
+    ["codex"],
+    async (_, input) => {
+      if (input.targets)
+        return batch({
+          url: applyUrl,
+          content: "Title: Developer\nCompany: Example",
+        });
+      return batch({
+        url: applyUrl,
+        content: "Title: Developer\nPosted: 2026-12-26",
+      });
+    },
+    new AbortController().signal,
+  );
+
+  assert.deepEqual(result.listings, [
+    {
+      url: "https://ph.jobstreet.com/job/123",
+      content: "Title: Developer\nPosted: 2026-12-26\nCompany: Example",
+    },
+  ]);
+});
+
+test("category links and duplicates do not use the board's listing allowance", async () => {
+  const listings = Array.from({ length: 30 }, () => ({
+    url: "https://ph.jobstreet.com/developer-jobs",
+    title: "Developer jobs",
+    snippet: "Location: Cebu",
+  }));
+  const link = { ...listings[0], url: "https://ph.jobstreet.com/job/789" };
+  const result = await searchAgents(
+    { sources: ["JobStreet"] },
+    ["codex"],
+    async (_, input) => {
+      if (input.targets) return batch();
+      return searchListings(
+        JSON.stringify({
+          type: "item.completed",
+          item: { type: "web_search" },
+        }),
+        { listings: [...listings, link, { ...link, posted: "2026-12-26" }] },
+      );
+    },
+    new AbortController().signal,
+  );
+  assert.equal(result.listings.length, 1);
+  assert.match(result.listings[0].content, /Posted: 2026-12-26/);
+  const initial = result.stats[0].attempts[0];
+  assert.equal(initial.skippedCount, 30);
+  assert.equal(initial.duplicateCount, 1);
+  assert.equal(initial.postingLabelCount, 1);
+});
+
+test("date lookup reaches all 30 leads in batches after eight detail targets", async () => {
+  const leads = Array.from({ length: 30 }, (_, index) => {
+    const id = String(100 + index);
+    return {
+      url: `https://www.onlinejobs.ph/jobseekers/job/developer-${id}`,
+      content: `Title: Developer ${id}\nLocation: Manila`,
+    };
+  });
+  const detailBatches = [];
+  const dateBatches = [];
+  const result = await searchAgents(
+    { ...criteria, sources: ["OnlineJobs.ph"] },
+    ["codex"],
+    async (_, input) => {
+      if (!input.targets) return batch(...leads);
+      if (!input.dateOnly) {
+        detailBatches.push(input.targets.map((target) => target.id));
+        return batch(
+          ...input.targets.map((target) => ({
+            url: target.url,
+            content: `Title: ${target.title}\nPosted: 2026-12-26`,
+          })),
+        );
+      }
+      const ids = input.targets.map((target) => target.id);
+      dateBatches.push(ids);
+      const rows = input.targets.map((target, index) => ({
+        url: target.url,
+        content: `Title: ${target.title}\n${index % 2 ? "Updated" : "Created"}: 2026-12-24`,
+      }));
+      if (dateBatches.length === 1)
+        rows.push({
+          url: "https://www.onlinejobs.ph/jobseekers/job/wrong-999",
+          content: "Title: Other\nCreated: 2026-12-24",
+        });
+      return batch(...rows);
+    },
+    new AbortController().signal,
+  );
+
+  assert.equal(result.listings.length, 30);
+  assert.deepEqual(
+    detailBatches.map((targets) => targets.length),
+    [8],
+  );
+  assert.deepEqual(
+    dateBatches.map((targets) => targets.length),
+    [8, 8, 6],
+  );
+  assert.equal(new Set(dateBatches.flat()).size, 22);
+  assert.equal(
+    dateBatches.flat().some((id) => detailBatches[0].includes(id)),
+    false,
+  );
+  const dateAttempts = result.stats[0].attempts.filter(
+    (attempt) => attempt.phase === "dates",
+  );
+  assert.equal(dateAttempts[0].offTargetIdCount, 1);
+  assert.equal(dateAttempts[0].postingLabelCount, 0);
+  assert.equal(dateAttempts[0].createdDateCount, 4);
+  assert.equal(dateAttempts[0].updatedDateCount, 4);
+});
+
+test("keep posted, created, and updated dates distinct in the result", () => {
+  const result = searchListings(
+    JSON.stringify({ type: "item.completed", item: { type: "web_search" } }),
+    {
+      listings: [
+        {
+          url,
+          title: "Developer",
+          snippet: "React",
+          posted: "2026-12-26",
+          created: "2026-12-20",
+          updated: "2026-12-28",
+          age: "",
+          capturedAt: "",
+        },
+      ],
+    },
+  );
+
+  for (const line of [
+    "Posted: 2026-12-26",
+    "Created: 2026-12-20",
+    "Updated: 2026-12-28",
+  ])
+    assert.match(result.results[0].content, new RegExp(line));
+});
+
+test("date phase diagnostics distinguish invalid and anchored ages", async () => {
+  const rows = [
+    {
+      url,
+      content: "Title: Developer\nPosting age: 3 hours ago",
+    },
+    {
+      url: url + "1",
+      content:
+        "Title: Developer\nPosting age: 2 hours ago | Snapshot: 2026-12-26T10:00:00+08:00",
+    },
+    {
+      url: url + "2",
+      content: "Title: Developer\nPosted: 2026-02-31",
+    },
+    { url: url + "3", content: "Title: Developer\nReact" },
+  ];
+  const result = await searchAgents(
+    { ...criteria, sources: ["OnlineJobs.ph"] },
+    ["codex"],
+    async (_, input) => {
+      if (!input.targets) return batch(...rows);
+      return batch(
+        ...input.targets.map((target) => ({
+          url: target.url,
+          content: `Title: ${target.title}\nPosted: 2026-12-26`,
+        })),
+      );
+    },
+    new AbortController().signal,
+  );
+
+  const initial = result.stats[0].attempts[0];
+  assert.equal(initial.anchoredAgeCount, 1);
+  assert.equal(initial.unanchoredAgeCount, 1);
+  assert.equal(initial.invalidDateCount, 1);
+  assert.equal(initial.noRecognizableDateCount, 1);
+});
+
+test("detail and date batch failures leave later bounded date batches usable", async () => {
+  const leads = Array.from({ length: 17 }, (_, index) => ({
+    url: `https://www.onlinejobs.ph/jobseekers/job/developer-${200 + index}`,
+    content: `Title: Developer ${index}\nLocation: Manila`,
+  }));
+  const dateBatches = [];
+  let detailFailed = false;
+  const result = await discoverBoards(
+    { sources: ["OnlineJobs.ph"] },
+    async (input) => {
+      if (!input.targets) return batch(...leads);
+      if (!input.dateOnly) {
+        detailFailed = true;
+        throw new Error("detail unavailable");
+      }
+      dateBatches.push(input.targets.map((target) => target.id));
+      if (dateBatches.length === 1) throw new Error("date batch unavailable");
+      return batch(
+        ...input.targets.map((target) => ({
+          url: target.url,
+          content: `Title: ${target.title}\nCreated: 2026-12-24`,
+        })),
+      );
+    },
+    new AbortController().signal,
+  );
+
+  assert.equal(detailFailed, true);
+  assert.deepEqual(
+    dateBatches.map((targets) => targets.length),
+    [8, 8, 1],
+  );
+  assert.equal(new Set(dateBatches.flat()).size, 17);
+  assert.equal(result.listings.length, 17);
+  assert.equal(
+    result.listings.filter((row) => row.content.includes("Created:")).length,
+    9,
+  );
+  assert.equal(result.stats[0].enrichmentFailed, true);
 });
