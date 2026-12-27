@@ -29,6 +29,7 @@ test("require a completed search and keep only bounded HTTPS results", () => {
         title: "Junior Developer",
         snippet: "Remote",
       },
+      { url: "https://ph.jobstreet.com/job/456", title: "Software Engineer" },
       { url: "javascript:void(0)", title: "Bad", snippet: "Invalid" },
     ],
   };
@@ -41,6 +42,10 @@ test("require a completed search and keep only bounded HTTPS results", () => {
     {
       url: "https://ph.jobstreet.com/job/123",
       content: "Title: Junior Developer\nRemote",
+    },
+    {
+      url: "https://ph.jobstreet.com/job/456",
+      content: "Title: Software Engineer",
     },
   ]);
   assert.deepEqual(searchListings(events, { listings: [] }).results, []);
@@ -157,8 +162,9 @@ test("Manila midnight advances the query and date instructions", () => {
     ...criteria,
     scannedAt: "2026-12-23T16:00:00Z",
   });
-  assert.match(prompt, /posted on 2026-12-24/);
-  assert.match(prompt, /after:2026-12-23/);
+  assert.match(prompt, /2026-12-18 through 2026-12-24/);
+  for (const query of JSON.parse(prompt.split("\n").at(-1)))
+    assert.match(query, /after:2026-12-17/);
   assert.doesNotMatch(prompt, /Include older/);
 });
 

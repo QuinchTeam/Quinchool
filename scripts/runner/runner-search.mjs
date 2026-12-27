@@ -65,30 +65,20 @@ export function searchPrompt({
   const site = sites[sources[0]];
   const host = site.split("/")[0];
   const now = new Date(scannedAt ?? Date.now());
-  const day = new Date(now.getTime() + 8 * 3600000).toISOString().slice(0, 10);
-  const displayDate = now.toLocaleDateString("en-US", {
-    timeZone: "Asia/Manila",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-  const shortDate = now.toLocaleDateString("en-US", {
-    timeZone: "Asia/Manila",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-  const yesterday = new Date(now.getTime() - 16 * 3600000)
-    .toISOString()
-    .slice(0, 10);
+  const localDay = (daysAgo) =>
+    new Date(now.getTime() + 8 * 3600000 - daysAgo * 86400000)
+      .toISOString()
+      .slice(0, 10);
+  const range = localDay(6) + " through " + localDay(0) + " in Asia/Manila";
+  const recency = " after:" + localDay(7);
   const freshness = [
     targets?.length
       ? "Verify posting evidence for " +
-        day +
-        " in Asia/Manila. Keep matching details even when a posting date is unavailable."
-      : "Find jobs first posted on " +
-        day +
-        " in Asia/Manila. Include jobs created or updated on that day if the original posting date is absent. Prioritize newest postings.",
+        range +
+        ". Keep matching details even when a posting date is unavailable."
+      : "Find jobs posted from " +
+        range +
+        ". Include jobs updated or created in this period when the posting date is missing. Keep individual links and titles even without dates, snippets or readable detail pages.",
     dateHints[sources[0]],
     "Copy exact values from the listing. Put just the value in each date field. Do not include label prefixes. Use empty strings for missing fields. Keep Posted, Created and Updated separate and preserve conflicting values. Preserve time zones. Keep entries without dates for verification.",
     "age = exact posting age (e.g. 3h ago), capturedAt = full ISO timestamp with offset of that SAME indexed snapshot only if explicitly given. Never use the current time, day filter or a date-only crawl label.",
@@ -144,45 +134,18 @@ export function searchPrompt({
   const location = linkedIn ? " Philippines" : "";
   const queries = families.map((family, index) => {
     if (sources[0] === "OnlineJobs.ph" && !broaden) {
-      if (index === 0)
-        return (
-          "site:" + site + ' "DATE UPDATED" "' + shortDate + '" "developer"'
-        );
-      if (index < 3)
+      if (index === 1 || index === 2)
         return (
           "site:" +
           host +
-          '/jobseekers/jobsearch "Posted on ' +
-          day +
-          '" (' +
+          '/jobseekers/jobsearch "Posted on" (' +
           family +
-          ")"
+          ")" +
+          recency
         );
       if (index < 5)
-        return (
-          "site:" +
-          site +
-          ' "DATE UPDATED" "' +
-          shortDate +
-          '" (' +
-          family +
-          ")"
-        );
+        return "site:" + site + ' "DATE UPDATED" (' + family + ")" + recency;
     }
-    if (!broaden && index === 0)
-      return (
-        "site:" +
-        domain +
-        " (" +
-        family +
-        ")" +
-        location +
-        ' ("' +
-        displayDate +
-        '" OR "' +
-        day +
-        '")'
-      );
     return (
       "site:" +
       domain +
@@ -190,7 +153,7 @@ export function searchPrompt({
       family +
       ")" +
       location +
-      (broaden ? "" : " after:" + yesterday)
+      (broaden ? "" : recency)
     );
   });
   return [
@@ -732,8 +695,7 @@ export function searchListings(events, result, provider = "codex", failure) {
       !URL.canParse(url) ||
       new URL(url).protocol !== "https:" ||
       typeof title !== "string" ||
-      !title.trim() ||
-      typeof snippet !== "string"
+      !title.trim()
     )
       continue;
     const heading = title.replace(/\s+/g, " ").trim().slice(0, 300);
@@ -749,7 +711,7 @@ export function searchListings(events, result, provider = "codex", failure) {
               singleLine(age) +
               (capturedAt ? " | Snapshot: " + singleLine(capturedAt) : "")
           : "",
-        snippet.trim(),
+        typeof snippet === "string" ? snippet.trim() : "",
       ),
     });
     if (listings.length === 90) break;
