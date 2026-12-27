@@ -1,3 +1,5 @@
+import time
+
 from opentelemetry.sdk.logs import LoggerProvider
 from opentelemetry.sdk.logs.export import (
     InMemoryLogRecordExporter,
@@ -18,6 +20,7 @@ def test_otlp_logs_preserve_severity_and_trace_without_private_fields():
         with (
             tracer.get_tracer("test").start_as_current_span("chatbot.respond") as span,
         ):
+            started = time.time_ns()
             log_event(
                 "warn",
                 "chatbot",
@@ -29,6 +32,8 @@ def test_otlp_logs_preserve_severity_and_trace_without_private_fields():
                 },
             )
         record = exporter.get_finished_logs()[0].log_record
+        assert record.timestamp is not None
+        assert started <= record.timestamp <= time.time_ns()
         assert record.trace_id == span.get_span_context().trace_id
         assert record.span_id == span.get_span_context().span_id
         assert record.severity_text == "WARN"
@@ -47,6 +52,17 @@ def test_scan_fields_reject_arbitrary_labels_and_numeric_secrets():
         "source": "JobStreet",
         "duplicateCount": 3,
         "missingDateCount": 1,
+        "documentIndex": 2,
+        "dateKind": "updated",
+        "dateFormat": "relative",
+        "dateOutcome": "no-snapshot",
+        "oldestAgeMinutes": 120,
+        "unanchoredAgeCount": 1,
+        "labelDateCount": 2,
+        "daysOutsideWindow": 7,
+        "missingCompanyCount": 1,
+        "emptySkillsCount": 2,
+        "invalidLinkCount": 1,
         "providerModelId": "@cf/meta/llama-3.3-70b",
     }
     assert (
@@ -55,6 +71,9 @@ def test_scan_fields_reject_arbitrary_labels_and_numeric_secrets():
                 **safe,
                 "token": 123,
                 "prompt": "private",
+                "pageUrl": "https://private",
+                "capturedAt": "2026-12-26T00:00:00Z",
+                "postedText": "private",
                 "discovery": "personal",
                 "providerId": "https://private",
                 "attempt": -1,
@@ -68,5 +87,8 @@ def test_scan_fields_reject_arbitrary_labels_and_numeric_secrets():
             "scanId": "a" * 36,
             "providerModelId": "https://secret",
             "operation": "private/prompt",
+            "dateKind": "Updated by user",
+            "dateFormat": "private",
+            "dateOutcome": "https://private",
         }
     )

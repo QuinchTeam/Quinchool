@@ -76,6 +76,7 @@ def log_event(
         return
     attributes = {"app.domain": domain_name(service), **safe_fields(fields or {})}
     _logger.emit(
+        timestamp=time.time_ns(),
         body=event,
         context=trace.set_span_in_context(trace.get_current_span()),
         severity_number={
