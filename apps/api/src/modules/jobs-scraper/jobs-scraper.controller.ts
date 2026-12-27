@@ -26,7 +26,6 @@ import {
   scanIdSchema,
 } from "./jobs-scraper.contract";
 
-// Return the full scraper state so the client does not need a second request.
 @Controller("jobs-scraper")
 export class JobsScraperController {
   constructor(private readonly jobsScraper: JobsScraperService) {}
@@ -40,6 +39,15 @@ export class JobsScraperController {
   @Header("Cache-Control", "private, no-store")
   getScanStatus(@UserId() userId: string) {
     return this.jobsScraper.getScanStatus(userId);
+  }
+
+  @Get("jobs/:id")
+  @Header("Cache-Control", "private, no-store")
+  getJobDetails(
+    @UserId() userId: string,
+    @Param("id", { schema: jobIdSchema }) id: string,
+  ) {
+    return this.jobsScraper.getJobDetails(userId, id);
   }
 
   @Put("config")

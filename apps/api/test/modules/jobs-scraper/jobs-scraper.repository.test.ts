@@ -22,7 +22,7 @@ function job(overrides: Partial<ScannedJob> = {}): ScannedJob {
     matchedSkills: [],
     postedAt: null,
     postedDate: manilaDay(new Date()),
-    postedText: "Today",
+    postedText: null,
     reviewReasons: [],
     source: "LinkedIn",
     sourceJobId: "123456",
@@ -58,21 +58,27 @@ test("persistence reports reasons for listings filtered from a scan", async () =
       job(),
       job({ postedDate: null }),
       job({ postedDate: manilaDay(new Date(Date.now() - 3 * 86_400_000)) }),
-      job({ country: "Unknown" }),
+      job({ country: "Unknown", location: "Unknown" }),
+      job({ postedDate: manilaDay(new Date(Date.now() - 7 * 86_400_000)) }),
+      job({ country: "Canada" }),
+      job({ url: "https://www.linkedin.com/jobs/" }),
+      job({ title: "  " }),
     ],
     [],
     "lease-id",
   );
 
   assert.deepEqual(result, {
-    savedCount: 1,
+    savedCount: 4,
     missingDateCount: 1,
+    recoveredDateCount: 0,
     outsideWindowCount: 1,
     unknownLocationCount: 1,
     unsupportedSourceCount: 0,
-    priorDayCount: 0,
+    invalidLinkCount: 1,
+    missingTitleCount: 1,
   });
-  assert.equal(writes.length, 1);
+  assert.equal(writes.length, 4);
 });
 
 test("a sparse repeated search preserves its saved summary and exact posting label", async () => {
@@ -142,9 +148,9 @@ test("a sparse repeated search preserves its saved summary and exact posting lab
   assert.deepEqual(update?.reviewReasons, existing.reviewReasons);
 });
 
-test("creation or update dates qualify only when original posting dates are absent", async () => {
+test("updates take precedence over creation dates when a posting day is missing", async () => {
   const today = manilaDay(new Date());
-  const yesterday = manilaDay(new Date(Date.now() - 86_400_000));
+  const old = manilaDay(new Date(Date.now() - 7 * 86_400_000));
   const creates: Record<string, unknown>[] = [];
   const transaction = {
     jobScraperConfig: { updateMany: async () => ({ count: 1 }) },
@@ -183,12 +189,12 @@ test("creation or update dates qualify only when original posting dates are abse
         url: "https://www.linkedin.com/jobs/view/789",
         postedDate: null,
         postedAt: null,
-        listingCreatedDate: yesterday,
+        listingCreatedDate: old,
         listingUpdatedDate: today,
       }),
       job({
         url: "https://www.linkedin.com/jobs/view/12",
-        postedDate: yesterday,
+        postedDate: old,
         listingCreatedDate: today,
       }),
     ],
@@ -196,9 +202,9 @@ test("creation or update dates qualify only when original posting dates are abse
     "lease-id",
   );
 
-  assert.equal(result?.savedCount, 2);
-  assert.equal(result?.outsideWindowCount, 2);
-  assert.equal(creates.length, 2);
+  assert.equal(result?.savedCount, 3);
+  assert.equal(result?.outsideWindowCount, 1);
+  assert.equal(creates.length, 3);
   assert.equal(
     (creates[0].listingCreatedDate as Date).toISOString().slice(0, 10),
     today,
@@ -214,10 +220,10 @@ test("creation or update dates qualify only when original posting dates are abse
   }
 });
 
-test("fallback dates cannot revive a stale posting or prior-day identity", async () => {
+test("new details can enrich a prior-day lead without reviving a stale posting", async () => {
   const now = new Date();
   const today = manilaDay(now);
-  const yesterday = manilaDay(new Date(now.getTime() - 86_400_000));
+  const weekAgo = manilaDay(new Date(now.getTime() - 7 * 86_400_000));
   const writes: unknown[] = [];
   const transaction = {
     jobScraperConfig: { updateMany: async () => ({ count: 1 }) },
@@ -230,7 +236,7 @@ test("fallback dates cannot revive a stale posting or prior-day identity", async
         where.userId_source_sourceJobId.sourceJobId === "111"
           ? {
               firstSeenAt: now,
-              postedDate: new Date(`${yesterday}T00:00:00Z`),
+              postedDate: new Date(`${weekAgo}T00:00:00Z`),
               postedAt: null,
               listingCreatedDate: null,
             }
@@ -239,7 +245,7 @@ test("fallback dates cannot revive a stale posting or prior-day identity", async
                 firstSeenAt: now,
                 postedDate: null,
                 postedAt: null,
-                listingCreatedDate: new Date(`${yesterday}T00:00:00Z`),
+                listingCreatedDate: new Date(`${weekAgo}T00:00:00Z`),
               }
             : {
                 firstSeenAt: new Date(now.getTime() - 86_400_000),
@@ -285,8 +291,131 @@ test("fallback dates cannot revive a stale posting or prior-day identity", async
     "lease-id",
   );
 
+  assert.equal(result?.savedCount, 2);
+  assert.equal(result?.outsideWindowCount, 1);
+  assert.equal(writes.length, 2);
+});
+
+test("details are read only for a job owned by the session", async () => {
+  const repository = new JobsScraperRepository({
+    scrapedJob: {
+      findFirst: async (query: unknown) => {
+        assert.deepEqual(query, {
+          where: { userId: "owner", id: "lead" },
+          select: { description: true },
+        });
+        return null;
+      },
+    },
+  } as unknown as PrismaService);
+  assert.equal(await repository.getJobDetails("owner", "lead"), null);
+});
+
+test("undated records gain a verified date without losing richer data or manual verdicts", async () => {
+  const old = new Date(Date.now() - 86_400_000);
+  const existing = {
+    ...job({
+      postedDate: null,
+      postedText: "2 hours ago",
+      classification: "MATCH",
+      matchedSkills: ["Java"],
+    }),
+    isManualClassification: true,
+    isSearchResult: true,
+    firstSeenAt: old,
+  };
+  let update: Record<string, unknown> | undefined;
+  const transaction = {
+    jobScraperConfig: { updateMany: async () => ({ count: 1 }) },
+    scrapedJob: {
+      findUnique: async () => existing,
+      upsert: async (args: { update: Record<string, unknown> }) => {
+        update = args.update;
+      },
+    },
+  };
+  const repository = new JobsScraperRepository({
+    $transaction: (run: (tx: typeof transaction) => unknown) =>
+      run(transaction),
+  } as unknown as PrismaService);
+  const result = await repository.persistScan(
+    "owner",
+    "scan",
+    new Date(),
+    [
+      job({
+        classification: "POTENTIAL",
+        postedDate: manilaDay(old),
+        postedText: manilaDay(old),
+        company: "Unknown",
+        location: "Unknown",
+        description: "Title: Engineer",
+        summary: "Engineer",
+        matchedSkills: ["Rust"],
+      }),
+    ],
+    [],
+    "lease",
+    undefined,
+    true,
+  );
+  assert.equal(result?.recoveredDateCount, 1);
+  assert.ok(update);
+  assert.equal(update.classification, undefined);
+  assert.equal(update.firstSeenAt, undefined);
+  assert.equal(update.company, existing.company);
+  assert.equal(update.location, existing.location);
+  assert.equal(update.summary, existing.summary);
+  assert.deepEqual(
+    new Set(update.matchedSkills as string[]),
+    new Set(["Java", "Rust"]),
+  );
+  assert.equal(
+    (update.postedDate as Date).toISOString().slice(0, 10),
+    manilaDay(old),
+  );
+  assert.equal(update.postedText, manilaDay(old));
+  assert.match(String(update.description), /Full listing description/);
+});
+
+test("an old posting date only updates a previously undated job with that same owner and board ID", async () => {
+  const transaction = {
+    jobScraperConfig: { updateMany: async () => ({ count: 1 }) },
+    scrapedJob: {
+      updateMany: async (query: { where: unknown }) => {
+        assert.deepEqual(query.where, {
+          userId: "owner",
+          source: "LinkedIn",
+          sourceJobId: "123456",
+          postedDate: null,
+          postedAt: null,
+        });
+        return { count: 1 };
+      },
+    },
+  };
+  const repository = new JobsScraperRepository({
+    $transaction: (run: (tx: typeof transaction) => unknown) =>
+      run(transaction),
+  } as unknown as PrismaService);
+  const result = await repository.persistScan(
+    "owner",
+    "scan",
+    new Date(),
+    [],
+    [],
+    "lease",
+    undefined,
+    true,
+    [
+      {
+        source: "LinkedIn",
+        url: job().url,
+        postedDate: "2020-04-03",
+        postedText: "Apr 3, 2020",
+      },
+    ],
+  );
+  assert.equal(result?.recoveredDateCount, 1);
   assert.equal(result?.savedCount, 0);
-  assert.equal(result?.outsideWindowCount, 2);
-  assert.equal(result?.priorDayCount, 1);
-  assert.deepEqual(writes, []);
 });

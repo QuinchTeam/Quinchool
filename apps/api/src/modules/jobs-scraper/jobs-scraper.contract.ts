@@ -25,7 +25,7 @@ export const storedJobScraperConfigSchema = z
   .transform((preferences) => ({
     ...preferences,
     sources: [...JOB_SOURCES],
-    timeRange: "TODAY" as const,
+    timeRange: "LAST_7_DAYS" as const,
     customStartDate: null,
     customEndDate: null,
   }));
@@ -36,27 +36,35 @@ export function manilaDay(now: Date) {
   return new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
 }
 
-export const PH_COUNTRIES = ["Philippines", "PH", "PHL"];
+export const LEAD_COUNTRIES = ["Philippines", "PH", "PHL", "Unknown"];
 
-export function todaysJobs(now: Date) {
-  const day = manilaDay(now);
-  const start = new Date(day + "T00:00:00+08:00");
-  const date = new Date(day + "T00:00:00Z");
+export function jobWindow(now: Date) {
+  const first = manilaDay(new Date(now.getTime() - 6 * 86_400_000));
+  return {
+    day: {
+      gte: new Date(first + "T00:00:00Z"),
+      lte: new Date(manilaDay(now) + "T00:00:00Z"),
+    },
+    time: { gte: new Date(first + "T00:00:00+08:00"), lte: now },
+  };
+}
+
+export function recentJobs(now: Date) {
+  const { day, time } = jobWindow(now);
+  const unposted = { postedDate: null, postedAt: null };
   return {
     source: { in: [...JOB_SOURCES] },
-    country: { in: PH_COUNTRIES },
+    country: { in: LEAD_COUNTRIES },
     OR: [
+      { postedDate: day, OR: [{ postedAt: null }, { postedAt: time }] },
+      { postedDate: null, postedAt: time },
+      { ...unposted, listingUpdatedDate: day },
+      { ...unposted, listingUpdatedDate: null, listingCreatedDate: day },
       {
-        postedDate: date,
-        OR: [{ postedAt: null }, { postedAt: { gte: start, lte: now } }],
-      },
-      { postedDate: null, postedAt: { gte: start, lte: now } },
-      { postedDate: null, postedAt: null, listingCreatedDate: date },
-      {
-        postedDate: null,
-        postedAt: null,
+        ...unposted,
+        listingUpdatedDate: null,
         listingCreatedDate: null,
-        listingUpdatedDate: date,
+        firstSeenAt: time,
       },
     ],
   };
@@ -94,7 +102,7 @@ export const scanOptionsSchema = options.prefault({}).refine((input) => {
       !!input.deviceId &&
       !!input.provider &&
       !!input.providers &&
-      (!input.providers.length || input.providers[0] === input.provider) &&
+      input.providers[0] === input.provider &&
       input.mode === "rule-based" &&
       !input.refresh &&
       !input.listings.length &&
@@ -217,10 +225,18 @@ export interface ScannedJob {
   workMode: (typeof JOB_WORK_MODES)[number] | "Unclear";
 }
 
+export interface ExpiredPosting {
+  source: ScannedJob["source"];
+  url: string;
+  postedDate: string;
+  postedText: string | null;
+}
+
 export interface ScanResult {
   searchResults?: boolean;
   documentCount: number;
   jobs: ScannedJob[];
+  expiredPostings?: ExpiredPosting[];
   scanId: string;
   scannedAt: string;
   sourceIssues: JobSourceIssue[];
@@ -267,7 +283,7 @@ export const DEFAULT_JOB_SCRAPER_CONFIG: JobScraperConfig = {
   excludedLevels: [],
   excludedTechnologies: [],
   sources: [...JOB_SOURCES],
-  timeRange: "TODAY",
+  timeRange: "LAST_7_DAYS",
   customStartDate: null,
   customEndDate: null,
   philippinesWorkModes: [],
@@ -342,17 +358,18 @@ export function scanExpiry(
   return null;
 }
 
-// Use the source's job ID, falling back to the lowercase URL path.
+const listingPaths = {
+  LinkedIn:
+    /^https:\/\/(?:www\.|ph\.)?linkedin\.com\/jobs\/view\/(?:[\p{L}\p{N}_.%-]+-)?(\d+)\/?$/u,
+  JobStreet: /^https:\/\/ph\.jobstreet\.com\/job\/(\d+)\/?$/,
+  "OnlineJobs.ph":
+    /^https:\/\/(?:www\.)?onlinejobs\.ph\/jobseekers\/job\/(?:[\p{L}\p{N}_.%-]+-)?(\d+)\/?$/u,
+};
+
 export function getSourceJobId(
   url: string,
   source: (typeof JOB_SOURCES)[number],
-): string {
-  const parsed = new URL(url);
-  const pathname = parsed.pathname.replace(/\/$/, "");
-  const numericId =
-    source === "JobStreet"
-      ? pathname.match(/\/job\/(\d+)/)?.[1]
-      : pathname.match(/(?:\/|-)(\d+)$/)?.[1];
-
-  return numericId ?? pathname.toLowerCase();
+) {
+  if (/%(?:2f|5c|00)/i.test(url)) return undefined;
+  return listingPaths[source].exec(url)?.[1];
 }

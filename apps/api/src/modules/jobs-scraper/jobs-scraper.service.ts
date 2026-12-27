@@ -60,6 +60,16 @@ export class JobsScraperService {
     return this.repository.getScanStatus(userId);
   }
 
+  async getJobDetails(userId: string, id: string) {
+    const details = await this.repository.getJobDetails(userId, id);
+    if (!details)
+      throw new NotFoundException({
+        code: "JOB_NOT_FOUND",
+        message: "Job not found",
+      });
+    return details;
+  }
+
   async saveConfig(userId: string, config: JobScraperConfig) {
     await this.repository.saveConfig(userId, config);
     return this.repository.getState(userId);
@@ -260,7 +270,13 @@ export class JobsScraperService {
         }
         result = await this.grade(request, prepared, []);
       } else {
-        result = await this.scan(request, progress);
+        const retryListings =
+          request.discovery === "automatic" &&
+          request.providers?.length &&
+          !request.refresh
+            ? await this.repository.undatedLeads(userId)
+            : undefined;
+        result = await this.scan({ ...request, retryListings }, progress);
       }
       await progress("SAVING", result.jobs.length);
       if (!(await this.save(userId, scanId, lease, result)))
@@ -317,6 +333,7 @@ export class JobsScraperService {
           lease,
           deviceId,
           result.searchResults,
+          result.expiredPostings,
         );
         if (saved === null) {
           domainLog("info", "jobs-scraper.write.skipped", {
@@ -330,10 +347,12 @@ export class JobsScraperService {
           acceptedCount: saved.savedCount,
           skippedCount: result.jobs.length - saved.savedCount,
           missingDateCount: saved.missingDateCount,
+          recoveredDateCount: saved.recoveredDateCount,
           outsideWindowCount: saved.outsideWindowCount,
           unknownLocationCount: saved.unknownLocationCount,
           unsupportedSourceCount: saved.unsupportedSourceCount,
-          priorDayCount: saved.priorDayCount,
+          missingTitleCount: saved.missingTitleCount,
+          invalidLinkCount: saved.invalidLinkCount,
         });
         return true;
       },
@@ -347,7 +366,7 @@ export class JobsScraperService {
 
   // The API and AI share this identifier even when the stream fails.
   async scan(
-    request: ScanRequest,
+    request: ScanRequest & { retryListings?: ScanRequest["listings"] },
     onStep: (step: string, count: number | null) => Promise<void>,
   ): Promise<ScanResult> {
     const scanId = request.scanId ?? randomUUID();

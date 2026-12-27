@@ -6,10 +6,12 @@ import { Prisma } from "../../generated/prisma/client";
 import {
   DEFAULT_JOB_SCRAPER_CONFIG,
   getSourceJobId,
+  jobWindow,
   manilaDay,
-  todaysJobs,
-  PH_COUNTRIES,
+  recentJobs,
+  LEAD_COUNTRIES,
   type JobScraperConfig,
+  type ExpiredPosting,
   storedJobScraperConfigSchema,
   JOB_SOURCES,
   type JobScraperState,
@@ -131,6 +133,30 @@ export class JobsScraperRepository {
     return { ...toScanStatus(row), id: row.activeScanId };
   }
 
+  getJobDetails(userId: string, id: string) {
+    return this.prisma.scrapedJob.findFirst({
+      where: { userId, id },
+      select: { description: true },
+    });
+  }
+
+  async undatedLeads(userId: string) {
+    const leads = await this.prisma.scrapedJob.findMany({
+      where: {
+        ...recentJobs(new Date()),
+        userId,
+        classification: { in: ["MATCH", "POTENTIAL"] },
+        isSearchResult: true,
+        postedAt: null,
+        postedDate: null,
+      },
+      orderBy: [{ lastSeenAt: "asc" }, { id: "asc" }],
+      select: { url: true, title: true },
+      take: 6,
+    });
+    return leads.map(({ url, title }) => ({ url, content: "Title: " + title }));
+  }
+
   async getState(userId: string): Promise<JobScraperState> {
     let config = await this.upsertConfigRow(userId);
     const now = new Date();
@@ -164,7 +190,7 @@ export class JobsScraperRepository {
         });
       config = await this.upsertConfigRow(userId);
     }
-    const fresh = { userId, ...todaysJobs(new Date()) };
+    const fresh = { userId, ...recentJobs(now) };
     const [jobs, counts, newJobCount] = await Promise.all([
       // Counts include every result even when the list reaches its cap.
       this.prisma.scrapedJob.findMany({
@@ -234,7 +260,7 @@ export class JobsScraperRepository {
                   userId,
                   isSearchResult: true,
                   classification: { in: ["MATCH", "POTENTIAL"] },
-                  ...todaysJobs(started),
+                  ...recentJobs(started),
                   source,
                 },
                 select: { url: true, title: true, source: true },
@@ -412,6 +438,7 @@ export class JobsScraperRepository {
     lease: string,
     deviceId?: string,
     isSearchResult = false,
+    expiredPostings: ExpiredPosting[] = [],
   ) {
     return this.prisma.$transaction(
       async (transaction) => {
@@ -434,50 +461,68 @@ export class JobsScraperRepository {
         });
         if (!claimed.count) return null;
         let savedCount = 0;
+        let missingDateCount = 0;
+        let recoveredDateCount = 0;
         const skipped = {
-          missingDateCount: 0,
+          missingTitleCount: 0,
+          invalidLinkCount: 0,
           outsideWindowCount: 0,
           unknownLocationCount: 0,
           unsupportedSourceCount: 0,
-          priorDayCount: 0,
         };
         const now = new Date();
-        const day = manilaDay(now);
+        const { day, time } = jobWindow(now);
+        // A newly verified old posting retires an undated lead without creating an old job.
+        for (const posting of expiredPostings) {
+          if (!JOB_SOURCES.includes(posting.source)) continue;
+          const sourceJobId = getSourceJobId(posting.url, posting.source);
+          const postedDate = dateValue(posting.postedDate);
+          if (!sourceJobId || !postedDate || postedDate >= day.gte) continue;
+          const result = await transaction.scrapedJob.updateMany({
+            where: {
+              userId,
+              source: posting.source,
+              sourceJobId,
+              postedAt: null,
+              postedDate: null,
+            },
+            data: { postedDate, postedText: posting.postedText },
+          });
+          recoveredDateCount += result.count;
+        }
         for (const job of jobs) {
           if (!JOB_SOURCES.includes(job.source)) {
             skipped.unsupportedSourceCount++;
             continue;
           }
-          if (!PH_COUNTRIES.includes(job.country)) {
+          if (!LEAD_COUNTRIES.includes(job.country)) {
             skipped.unknownLocationCount++;
             continue;
           }
-          const hasOriginalDate = Boolean(job.postedDate || job.postedAt);
-          const createdDateToday = job.listingCreatedDate === day;
-          const updatedDateToday =
-            job.listingCreatedDate == null && job.listingUpdatedDate === day;
-          if (job.postedDate && job.postedDate !== day) {
+          const sourceJobId = getSourceJobId(job.url, job.source);
+          if (!sourceJobId) {
+            skipped.invalidLinkCount++;
+            continue;
+          }
+          if (
+            !job.title.trim() ||
+            /^(unknown|n\/a|untitled)$/i.test(job.title.trim())
+          ) {
+            skipped.missingTitleCount++;
+            continue;
+          }
+          const postedAt = job.postedAt ? new Date(job.postedAt) : undefined;
+          const postedDate = dateValue(job.postedDate);
+          if (
+            postedAt &&
+            (!Number.isFinite(postedAt.getTime()) ||
+              postedAt < time.gte ||
+              postedAt > now ||
+              (postedDate && manilaDay(postedAt) !== job.postedDate))
+          ) {
             skipped.outsideWindowCount++;
             continue;
           }
-          if (job.postedAt) {
-            const posted = new Date(job.postedAt);
-            if (
-              !Number.isFinite(posted.getTime()) ||
-              posted > now ||
-              manilaDay(posted) !== day
-            ) {
-              skipped.outsideWindowCount++;
-              continue;
-            }
-          }
-          if (!hasOriginalDate && !createdDateToday && !updatedDateToday) {
-            if (!job.listingCreatedDate && !job.listingUpdatedDate)
-              skipped.missingDateCount++;
-            else skipped.outsideWindowCount++;
-            continue;
-          }
-          const sourceJobId = getSourceJobId(job.url, job.source);
           const existing = await transaction.scrapedJob.findUnique({
             where: {
               userId_source_sourceJobId: {
@@ -501,36 +546,55 @@ export class JobsScraperRepository {
               postedDate: true,
               postedText: true,
               listingCreatedDate: true,
+              listingUpdatedDate: true,
               matchedSkills: true,
               summary: true,
               title: true,
               description: true,
             },
           });
-          // An ID we already saw before today cannot be a new posting today.
-          if (existing && manilaDay(existing.firstSeenAt) !== day) {
-            skipped.priorDayCount++;
-            continue;
-          }
+          const created = dateValue(job.listingCreatedDate);
+          const updated = dateValue(job.listingUpdatedDate);
+          const latestUpdate =
+            existing?.listingUpdatedDate &&
+            (!updated || updated < existing.listingUpdatedDate)
+              ? existing.listingUpdatedDate
+              : updated;
+          const knownDay =
+            existing?.postedDate?.toISOString().slice(0, 10) ??
+            (existing?.postedAt ? manilaDay(existing.postedAt) : null);
+          const incomingDay =
+            job.postedDate ?? (postedAt ? manilaDay(postedAt) : null);
+          // A repeat search can show a newer relative age for the same posting.
+          const keepPosting =
+            isSearchResult && !!knownDay && knownDay !== incomingDay;
+          const originalTime = keepPosting
+            ? existing?.postedAt
+            : (postedAt ?? existing?.postedAt);
+          const originalDay = keepPosting
+            ? existing?.postedDate
+            : (postedDate ?? existing?.postedDate);
+          const fallback =
+            latestUpdate ?? created ?? existing?.listingCreatedDate;
+          const date = originalDay ?? (originalTime ? null : fallback);
+          const firstSeen = existing?.firstSeenAt ?? scannedAt;
           if (
-            !hasOriginalDate &&
-            existing &&
-            ((existing.postedDate &&
-              existing.postedDate.toISOString().slice(0, 10) !== day) ||
-              (existing.postedAt &&
-                (existing.postedAt > now ||
-                  manilaDay(existing.postedAt) !== day)) ||
-              (existing.listingCreatedDate &&
-                existing.listingCreatedDate.toISOString().slice(0, 10) !== day))
+            (date && (date < day.gte || date > day.lte)) ||
+            (originalTime && (originalTime < time.gte || originalTime > now)) ||
+            (!date &&
+              !originalTime &&
+              (firstSeen < time.gte || firstSeen > now))
           ) {
             skipped.outsideWindowCount++;
             continue;
           }
+          if (!date && !originalTime) missingDateCount++;
+          if (existing && !knownDay && incomingDay) recoveredDateCount++;
           const commonData = {
             isSearchResult,
             employmentType: job.employmentType ?? undefined,
-            listingCreatedDate: dateValue(job.listingCreatedDate),
-            listingUpdatedDate: dateValue(job.listingUpdatedDate),
+            listingCreatedDate: created,
+            listingUpdatedDate: latestUpdate,
             url: job.url,
             title: job.title,
             company: job.company,
@@ -538,14 +602,14 @@ export class JobsScraperRepository {
             country: job.country,
             workMode: job.workMode,
             level: job.level,
-            postedDate: job.postedDate
-              ? new Date(`${job.postedDate}T00:00:00Z`)
-              : undefined,
+            postedDate: keepPosting ? undefined : postedDate,
             // undefined keeps an earlier exact time once the label coarsens to "1d ago".
-            postedAt: job.postedAt ? new Date(job.postedAt) : undefined,
-            postedText: hasOriginalDate
-              ? (job.postedText ?? undefined)
-              : undefined,
+            postedAt: keepPosting ? undefined : postedAt,
+            postedText:
+              keepPosting ||
+              (!postedDate && !postedAt && (originalTime || originalDay))
+                ? undefined
+                : (job.postedText ?? undefined),
             summary: job.summary,
             description: job.description,
             matchedSkills: job.matchedSkills,
@@ -570,24 +634,43 @@ export class JobsScraperRepository {
             if (existing.postedAt && existing.postedText && !job.postedAt)
               commonData.postedText = existing.postedText;
             if (
-              job.summary === job.title &&
-              existing.summary !== existing.title
+              existing.summary !== existing.title &&
+              (job.summary === job.title ||
+                existing.summary.length > job.summary.length)
             ) {
               commonData.summary = existing.summary;
               if (
                 job.classification === "POTENTIAL" &&
                 existing.classification === job.classification &&
-                (["company", "country", "level", "workMode"] as const).every(
-                  (key) => commonData[key] === existing[key],
-                )
+                (!incomingDay || !!knownDay) &&
+                (!created || !!existing.listingCreatedDate) &&
+                (!updated || !!existing.listingUpdatedDate) &&
+                (
+                  [
+                    "company",
+                    "country",
+                    "location",
+                    "level",
+                    "workMode",
+                  ] as const
+                ).every((key) => commonData[key] === existing[key])
               )
                 commonData.reviewReasons = existing.reviewReasons;
             }
             commonData.matchedSkills = [
               ...new Set([...job.matchedSkills, ...existing.matchedSkills]),
             ];
-            if (existing.description.length > commonData.description.length)
-              commonData.description = existing.description;
+            if (existing.description !== job.description) {
+              const captures =
+                existing.description.length > job.description.length
+                  ? [existing.description, job.description]
+                  : [job.description, existing.description];
+              const lines = new Set(captures.join("\n").split("\n"));
+              commonData.description = [...lines]
+                .join("\n")
+                .trim()
+                .slice(0, 30_000);
+            }
           }
           await transaction.scrapedJob.upsert({
             where: {
@@ -609,7 +692,20 @@ export class JobsScraperRepository {
             // Only a full listing may replace a full listing.
             update:
               isSearchResult && existing && !existing.isSearchResult
-                ? { lastSeenAt: scannedAt, lastSeenScanId: scanId }
+                ? {
+                    lastSeenAt: scannedAt,
+                    lastSeenScanId: scanId,
+                    ...(!knownDay &&
+                      incomingDay && {
+                        postedAt,
+                        postedDate,
+                        postedText: job.postedText,
+                      }),
+                    ...(!existing.listingCreatedDate && {
+                      listingCreatedDate: created,
+                    }),
+                    listingUpdatedDate: latestUpdate,
+                  }
                 : existing?.isManualClassification
                   ? commonData
                   : { ...commonData, classification: job.classification },
@@ -619,6 +715,8 @@ export class JobsScraperRepository {
 
         return {
           savedCount,
+          missingDateCount,
+          recoveredDateCount,
           ...skipped,
         };
       },

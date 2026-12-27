@@ -57,7 +57,7 @@ const CONFIG: JobScraperConfig = {
     "Redis",
   ],
   sources: ["LinkedIn", "JobStreet", "OnlineJobs.ph"],
-  timeRange: "TODAY",
+  timeRange: "LAST_7_DAYS",
   customStartDate: null,
   customEndDate: null,
   philippinesWorkModes: ["Remote", "Hybrid"],
