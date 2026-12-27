@@ -44,10 +44,29 @@ test("every saved or incoming config uses the three current boards and today", (
 test("job reads switch dates at midnight in Manila and exclude future timestamps", () => {
   const now = new Date("2026-12-23T16:00:15Z");
   const filter = todaysJobs(now);
-  assert.equal(filter.postedDate.toISOString(), "2026-12-24T00:00:00.000Z");
   assert.deepEqual(filter.OR, [
-    { postedAt: null },
-    { postedAt: { gte: new Date("2026-12-23T16:00:00Z"), lte: now } },
+    {
+      postedDate: new Date("2026-12-24T00:00:00Z"),
+      OR: [
+        { postedAt: null },
+        { postedAt: { gte: new Date("2026-12-23T16:00:00Z"), lte: now } },
+      ],
+    },
+    {
+      postedDate: null,
+      postedAt: { gte: new Date("2026-12-23T16:00:00Z"), lte: now },
+    },
+    {
+      postedDate: null,
+      postedAt: null,
+      listingCreatedDate: new Date("2026-12-24T00:00:00Z"),
+    },
+    {
+      postedDate: null,
+      postedAt: null,
+      listingCreatedDate: null,
+      listingUpdatedDate: new Date("2026-12-24T00:00:00Z"),
+    },
   ]);
 });
 

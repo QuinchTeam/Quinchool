@@ -407,6 +407,7 @@ model ScrapedJob {
   isManualClassification Boolean   @default(false)
   isSearchResult         Boolean   @default(false)
   employmentType         String?
+  listingCreatedDate     DateTime? @db.Date
   listingUpdatedDate     DateTime? @db.Date
   postedDate             DateTime? @db.Date
   postedAt               DateTime? @db.Timestamptz(3)

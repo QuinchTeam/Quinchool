@@ -41,11 +41,24 @@ export const PH_COUNTRIES = ["Philippines", "PH", "PHL"];
 export function todaysJobs(now: Date) {
   const day = manilaDay(now);
   const start = new Date(day + "T00:00:00+08:00");
+  const date = new Date(day + "T00:00:00Z");
   return {
     source: { in: [...JOB_SOURCES] },
     country: { in: PH_COUNTRIES },
-    postedDate: new Date(day + "T00:00:00Z"),
-    OR: [{ postedAt: null }, { postedAt: { gte: start, lte: now } }],
+    OR: [
+      {
+        postedDate: date,
+        OR: [{ postedAt: null }, { postedAt: { gte: start, lte: now } }],
+      },
+      { postedDate: null, postedAt: { gte: start, lte: now } },
+      { postedDate: null, postedAt: null, listingCreatedDate: date },
+      {
+        postedDate: null,
+        postedAt: null,
+        listingCreatedDate: null,
+        listingUpdatedDate: date,
+      },
+    ],
   };
 }
 
@@ -141,6 +154,7 @@ export interface ScannedJob {
   country: string;
   description: string;
   employmentType?: string | null;
+  listingCreatedDate?: string | null;
   listingUpdatedDate?: string | null;
   level: string;
   location: string;

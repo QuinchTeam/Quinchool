@@ -324,12 +324,17 @@ export class JobsScraperService {
           });
           return false;
         }
-        if (saved < result.jobs.length)
-          domainLog("info", "jobs-scraper.persistence.filtered", {
-            domain: "jobs-scraper",
-            acceptedCount: saved,
-            skippedCount: result.jobs.length - saved,
-          });
+        domainLog("info", "jobs-scraper.persistence.completed", {
+          domain: "jobs-scraper",
+          scanId,
+          acceptedCount: saved.savedCount,
+          skippedCount: result.jobs.length - saved.savedCount,
+          missingDateCount: saved.missingDateCount,
+          outsideWindowCount: saved.outsideWindowCount,
+          unknownLocationCount: saved.unknownLocationCount,
+          unsupportedSourceCount: saved.unsupportedSourceCount,
+          priorDayCount: saved.priorDayCount,
+        });
         return true;
       },
       {
