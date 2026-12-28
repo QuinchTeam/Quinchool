@@ -72,7 +72,7 @@ agents the consumer prepares documents on AI and releases the
 hosted lease. The selected device polls for work, renews a 90-second lease
 every 15 seconds, and submits excerpts by document position. The API sends
 the original documents and proposed excerpts to FastAPI for verification.
-No AI request stays open while the CLI works. The runner retries temporary heartbeat and submission failures under the same lease. An expired search stops on the next status read so it cannot silently spend subscription allowance again. A disconnected device can reclaim prepared listing extraction before the ten-minute deadline. Partial results
+No AI request stays open while the CLI works. The runner retries temporary heartbeat and submission failures under the same lease. It retries a completed submission up to six times with exponential backoff, or three times for HTTP 429. A lost lease stops retries. An expired search stops on the next status read so it cannot silently spend subscription allowance again. A disconnected device can reclaim prepared listing extraction before the ten-minute deadline. Partial results
 can include per-board errors. A failed CLI login requires signing in locally.
 
 The API checks user, device, scan, deadline and lease before saving. Clearing

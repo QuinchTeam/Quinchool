@@ -75,7 +75,7 @@ function permitted(method, operation, where) {
   if (!running(where)) return false;
   if (method === "revoke") return field(where, "scanDeviceId");
   return (
-    ["cancel", "getState"].includes(method) && field(where, "activeScanId")
+    ["cancel", "currentConfig"].includes(method) && field(where, "activeScanId")
   );
 }
 

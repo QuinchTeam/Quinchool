@@ -4,8 +4,19 @@ import { requestJobsScraper } from "../api/jobs-scraper.api";
 import type { JobScraperState } from "../types/jobs";
 import { getTodayInManila, untilManilaMidnight } from "../utils/dates";
 
+export function retryScraperRead(failures: number, error: Error) {
+  if (error.name === "TimeoutError") return failures < 1;
+  return (
+    failures < 4 &&
+    (error instanceof TypeError ||
+      (error instanceof ApiError &&
+        (error.status === 408 || error.status >= 500)))
+  );
+}
+
 export const jobsOptions = queryOptions({
   queryKey: ["jobs-scraper"],
+  retry: retryScraperRead,
   staleTime: 2500,
   queryFn: async ({ client, queryKey, signal }): Promise<JobScraperState> => {
     const cached = client.getQueryData<JobScraperState>(queryKey);

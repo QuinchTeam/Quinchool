@@ -262,8 +262,17 @@ new RuleTester().run("quinchool-api/leases", rules.leases, {
       "db.jobScraperConfig.updateMany({where: {...activeLease(userId,scanId,lease),scanDeviceId:id},data})",
     ),
     example(scans, "db.jobScraperConfig.findUnique({where: {userId}})"),
+    example(
+      scans,
+      'class Repository { currentConfig() { db.jobScraperConfig.updateMany({where:{userId,activeScanId:scanId,scanStatus:"RUNNING",scanDeadline:{lte:now}},data}) } }',
+    ),
   ],
   invalid: [
+    example(
+      scans,
+      'class Repository { currentConfig() { db.jobScraperConfig.updateMany({where:{userId,scanStatus:"RUNNING"},data}) } }',
+      "write",
+    ),
     example(
       scans,
       "db.jobScraperConfig.update({where:{userId},data})",

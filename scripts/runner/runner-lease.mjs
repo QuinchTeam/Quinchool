@@ -19,7 +19,8 @@ export async function submitWithRetry(send, signal, wait = sleep) {
     try {
       return await send();
     } catch (error) {
-      if (!transientFailure(error) || attempt >= 3) throw error;
+      const retries = error.status === 429 ? 3 : 6;
+      if (!transientFailure(error) || attempt >= retries) throw error;
       await wait(1000 * 2 ** attempt, undefined, { signal });
     }
   }

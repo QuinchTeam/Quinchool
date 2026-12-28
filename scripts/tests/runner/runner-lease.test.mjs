@@ -44,7 +44,7 @@ test("retry only transient submissions with a bounded backoff", async () => {
   );
   assert.deepEqual(waits, [1000, 2000]);
   assert.equal(result, "accepted");
-  for (const status of [401, 403, 409, 422, 429]) {
+  for (const status of [401, 403, 409, 422, 429, 503]) {
     calls = 0;
     await assert.rejects(
       submitWithRetry(
@@ -56,8 +56,23 @@ test("retry only transient submissions with a bounded backoff", async () => {
         async () => {},
       ),
     );
-    assert.equal(calls, status === 429 ? 4 : 1);
+    assert.equal(calls, status === 503 ? 7 : status === 429 ? 4 : 1);
   }
+});
+
+test("a completed search survives four gateway failures under the same lease", async () => {
+  const waits = [];
+  let calls = 0;
+  const result = await submitWithRetry(
+    async () => {
+      if (++calls <= 4) throw Object.assign(new Error(), { status: 503 });
+      return "submitted";
+    },
+    new AbortController().signal,
+    async (ms) => waits.push(ms),
+  );
+  assert.equal(result, "submitted");
+  assert.deepEqual(waits, [1000, 2000, 4000, 8000]);
 });
 
 test("cancellation stops retries and a late heartbeat cannot cancel a completed task", async () => {

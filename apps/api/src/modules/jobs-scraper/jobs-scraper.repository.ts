@@ -1,6 +1,10 @@
 import { Injectable, UnprocessableEntityException } from "@nestjs/common";
 
-import { domainLog } from "@quinchool/observability/server";
+import {
+  domainLog,
+  recordFailure,
+  recordScan,
+} from "@quinchool/observability/server";
 import { PrismaService } from "../../core/database/prisma/prisma.service";
 import { Prisma } from "../../generated/prisma/client";
 import {
@@ -128,9 +132,12 @@ export class JobsScraperRepository {
         scanStepCount: true,
       },
     });
-    if (!row || (row.activeScanId && scanExpiry(row, new Date())))
-      return (await this.getState(userId)).scan;
-    return { ...toScanStatus(row), id: row.activeScanId };
+    const now = new Date();
+    const current =
+      !row || (row.activeScanId && scanExpiry(row, now))
+        ? await this.currentConfig(userId, now)
+        : row;
+    return { ...toScanStatus(current), id: current.activeScanId };
   }
 
   getJobDetails(userId: string, id: string) {
@@ -157,9 +164,8 @@ export class JobsScraperRepository {
     return leads.map(({ url, title }) => ({ url, content: "Title: " + title }));
   }
 
-  async getState(userId: string): Promise<JobScraperState> {
+  private async currentConfig(userId: string, now: Date) {
     let config = await this.upsertConfigRow(userId);
-    const now = new Date();
     const expiry = scanExpiry(config, now);
     if (expiry && config.activeScanId) {
       const deadline = config.scanDeadline && config.scanDeadline <= now;
@@ -182,14 +188,25 @@ export class JobsScraperRepository {
           scanError: expiry,
         },
       });
-      if (expired.count)
+      if (expired.count) {
+        const errorType = deadline ? "ScanDeadline" : "SearchLeaseExpired";
+        const error = new Error(expiry);
+        error.name = errorType + "Error";
+        recordScan(config.activeScanId);
+        recordFailure(error, 504);
         domainLog("warn", "jobs-scraper.expired", {
           domain: "jobs-scraper",
-          scanId: config.activeScanId,
-          errorType: deadline ? "ScanDeadline" : "SearchLeaseExpired",
+          errorType,
         });
+      }
       config = await this.upsertConfigRow(userId);
     }
+    return config;
+  }
+
+  async getState(userId: string): Promise<JobScraperState> {
+    const now = new Date();
+    const config = await this.currentConfig(userId, now);
     const fresh = { userId, ...recentJobs(now) };
     const [jobs, counts, newJobCount] = await Promise.all([
       // Counts include every result even when the list reaches its cap.
@@ -730,6 +747,7 @@ export class JobsScraperRepository {
       where: { userId },
       create: { userId, ...toConfigData(DEFAULT_JOB_SCRAPER_CONFIG) },
       update: {},
+      omit: { scanRequest: true, scanPrepared: true },
     });
   }
 }

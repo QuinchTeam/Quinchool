@@ -354,7 +354,7 @@ export function scanExpiry(
     scan.scanLeaseUntil &&
     scan.scanLeaseUntil <= now
   )
-    return "The paired computer did not renew the search in time. Check the runner and retry.";
+    return "The connection between the paired computer and the server timed out. Check that both are online, then retry.";
   return null;
 }
 

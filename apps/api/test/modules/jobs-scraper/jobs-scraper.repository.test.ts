@@ -1,12 +1,68 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
+import { observeRequest } from "@quinchool/observability/server";
 
 import type { PrismaService } from "../../../src/core/database/prisma/prisma.service";
 import { JobsScraperRepository } from "../../../src/modules/jobs-scraper/jobs-scraper.repository";
 import {
+  DEFAULT_JOB_SCRAPER_CONFIG,
   manilaDay,
   type ScannedJob,
 } from "../../../src/modules/jobs-scraper/jobs-scraper.contract";
+
+test("only the poll that expires a scan reports the failure to Sentry", async () => {
+  const scanId = "12345678-1111-4222-8333-123456789abc";
+  for (const deadline of [false, true]) {
+    const row = {
+      ...DEFAULT_JOB_SCRAPER_CONFIG,
+      activeScanId: scanId,
+      scanStatus: "RUNNING",
+      scanStep: "SEARCHING",
+      scanStartedAt: new Date(),
+      scanLeaseId: "private-lease",
+      scanLeaseUntil: new Date(0),
+      scanDeadline: new Date(deadline ? 0 : Date.now() + 60_000),
+      scanSourceIssues: [],
+    };
+    let updates = 0;
+    const repository = new JobsScraperRepository({
+      jobScraperConfig: {
+        findUnique: async () => row,
+        upsert: async ({ omit }: { omit: object }) => {
+          assert.deepEqual(omit, { scanRequest: true, scanPrepared: true });
+          return updates
+            ? { ...row, activeScanId: null, scanStatus: "FAILED" }
+            : row;
+        },
+        updateMany: async () => ({ count: ++updates === 1 ? 1 : 0 }),
+      },
+    } as unknown as PrismaService);
+    const reports: Error[] = [];
+    const poll = () =>
+      observeRequest(
+        {
+          service: "api",
+          name: "jobs-scraper.get",
+          capture: (error) => {
+            reports.push(error);
+            return "a".repeat(32);
+          },
+        },
+        () => repository.getScanStatus("private-user"),
+      );
+    for (const result of await Promise.all([poll(), poll()])) {
+      assert.equal(result.status, "FAILED");
+      assert.equal(result.id, null);
+    }
+    assert.equal(updates, 2);
+    assert.equal(reports.length, 1);
+    assert.equal(
+      reports[0].name,
+      deadline ? "ScanDeadlineError" : "SearchLeaseExpiredError",
+    );
+    assert.equal(reports[0].message, "jobs-scraper.get failed");
+  }
+});
 
 function job(overrides: Partial<ScannedJob> = {}): ScannedJob {
   return {

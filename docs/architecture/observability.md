@@ -24,6 +24,8 @@ The API records Nest route templates, queue sends, claims, runner handoffs, grad
 and persistence. The runner echoes the supplied `traceparent` only on lease requests.
 Claims link to the originating trace. Older runners still correlate by scan ID.
 
+The first request that marks a scan expired reports `SearchLeaseExpiredError` or `ScanDeadlineError`, even when the status read returns HTTP 200. If a runner reports 503s and Sentry is empty, compare the lease and discovery requests with Cloudflare's `exceededResources` counts for `quinchool-api`. A Worker can stop before it sends telemetry.
+
 After [local setup](#local-development), run `pnpm logs:scraper` in another terminal. It reads the collector's last 15 minutes and follows new records. Pass a scan UUID or prefix, for example `pnpm logs:scraper a0a0c001`, to follow one scan. Each JSON line includes the scan ID and the emitting trace ID when available. Compare event times across services because exports can arrive out of order.
 
 | Event                                          | What to check                                                                                                                                                                                                                                                                                                                        |
