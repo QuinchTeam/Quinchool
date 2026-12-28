@@ -45,6 +45,18 @@ export class AiServiceError extends Error {
   }
 }
 
+export class AiReadinessError extends AiServiceError {
+  constructor(cause?: unknown) {
+    super({
+      cause,
+      code: AI_ERROR_CODES.SERVICE_UNAVAILABLE,
+      message: "The AI service isn't ready. Try again in a moment.",
+      status: 503,
+    });
+    this.name = "AiReadinessError";
+  }
+}
+
 export class AiStreamInterruptedError extends AiServiceError {
   constructor(cause?: unknown) {
     super({

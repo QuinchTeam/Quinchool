@@ -119,7 +119,8 @@ against the previous configuration reported no changes.
    starts with zero warm containers, one maximum container, and 3072 MiB
    requested memory. Record its origin in Terraform. Confirm unauthenticated
    calls fail and the proxy token works. The API retries only readiness
-   probes on cold-start 503s within the 300-second request deadline.
+   probes on cold-start 503s for up to 60 seconds within the 300-second request
+   deadline. It sends the operation once after the service is ready.
    Set the [Modal exit grace period](https://modal.com/docs/guide/servers#container-lifecycle)
    to 300 seconds so active scans can finish during scale-down. The workflow
    verifies the value with `modal server info` before publishing the Workers.

@@ -8,12 +8,14 @@ import {
 import {
   AI_ERROR_CODES,
   type AiErrorResponse,
+  AiReadinessError,
   AiServiceError,
   AiStreamInterruptedError,
 } from "./ai-client.errors";
 
 type AiPath = keyof typeof contract.aiOperations;
 const AI_SERVICE_TIMEOUT_MS = 300_000;
+const AI_READINESS_TIMEOUT_MS = 60_000;
 
 // Only readiness probes are retried. A scan or generation POST may already have started.
 async function post(path: AiPath, body: unknown): Promise<Response> {
@@ -30,28 +32,31 @@ async function post(path: AiPath, body: unknown): Promise<Response> {
         const probeHeaders = new Headers(headers);
         const probeParent = traceparent();
         if (probeParent) probeHeaders.set("traceparent", probeParent);
+        const readyBy = Date.now() + AI_READINESS_TIMEOUT_MS;
+        const probeSignal = AbortSignal.timeout(AI_READINESS_TIMEOUT_MS);
         for (let attempt = 0; ; attempt++) {
           const probe = await fetch(`${env.AI_SERVICE_URL}/health`, {
             headers: probeHeaders,
-            signal,
+            signal: probeSignal,
             redirect: "error",
           });
-          await probe.body?.cancel();
+          await probe.body?.cancel().catch(() => undefined);
           if (probe.ok) break;
-          if (probe.status !== 503 || attempt >= 7)
+          const delay = Math.min(500 * 2 ** attempt, 5000);
+          if (probe.status !== 503 || Date.now() + delay >= readyBy)
             throw new Error("AI service unavailable");
           if (attempt === 0)
             domainLog("warn", "ai.readiness.retry", {
               domain: "ai",
               operation: contract.aiOperations[path],
             });
-          await new Promise((resolve) =>
-            setTimeout(resolve, Math.min(500 * 2 ** attempt, 5000)),
-          );
+          await new Promise((resolve) => setTimeout(resolve, delay));
         }
       },
       { operation: contract.aiOperations[path] },
-    );
+    ).catch((cause: unknown) => {
+      throw new AiReadinessError(cause);
+    });
   }
   return fetch(`${env.AI_SERVICE_URL}${path}`, {
     method: "POST",
@@ -66,6 +71,7 @@ async function request(path: AiPath, body: unknown) {
   try {
     return await post(path, body);
   } catch (error) {
+    if (error instanceof AiServiceError) throw error;
     throw new AiServiceError({
       cause: error,
       code: AI_ERROR_CODES.SERVICE_UNAVAILABLE,
@@ -77,14 +83,24 @@ async function request(path: AiPath, body: unknown) {
 
 type AiStreamEvent<T> =
   | { type: "step"; step: string; count: number | null }
+  | { type: "checkpoint"; result: T }
   | { type: "result"; result: T }
   | { type: "error"; error: string; status: number };
 
 async function* readChunks(body: NonNullable<Response["body"]>) {
+  const reader = body.getReader();
   try {
-    yield* body;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      yield value;
+    }
   } catch (cause) {
     throw new AiStreamInterruptedError(cause);
+  } finally {
+    // Closing an already disconnected stream must not replace a complete result.
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
   }
 }
 
@@ -94,6 +110,7 @@ export async function streamAiService<T>(
   body: unknown,
   fallback: string,
   onStep: (step: string, count: number | null) => Promise<void>,
+  onCheckpoint?: (result: T) => void,
 ): Promise<T> {
   return observeDomain(
     "ai.request",
@@ -113,14 +130,23 @@ export async function streamAiService<T>(
       let buffer = "";
 
       for await (const chunk of readChunks(response.body)) {
-        buffer += decoder.decode(chunk, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
+        const lines = decoder.decode(chunk, { stream: true }).split("\n");
+        const tail = lines.pop() ?? "";
+        if (!lines.length) {
+          buffer += tail;
+          continue;
+        }
+        lines[0] = buffer + lines[0];
+        buffer = tail;
 
         for (const line of lines.filter(Boolean)) {
           const event = JSON.parse(line) as AiStreamEvent<T>;
 
           if (event.type === "result") return event.result;
+          if (event.type === "checkpoint") {
+            onCheckpoint?.(event.result);
+            continue;
+          }
           if (event.type === "error") {
             throw new AiServiceError({
               code:
