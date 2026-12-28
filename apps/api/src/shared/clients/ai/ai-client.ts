@@ -9,6 +9,7 @@ import {
   AI_ERROR_CODES,
   type AiErrorResponse,
   AiServiceError,
+  AiStreamInterruptedError,
 } from "./ai-client.errors";
 
 type AiPath = keyof typeof contract.aiOperations;
@@ -79,6 +80,14 @@ type AiStreamEvent<T> =
   | { type: "result"; result: T }
   | { type: "error"; error: string; status: number };
 
+async function* readChunks(body: NonNullable<Response["body"]>) {
+  try {
+    yield* body;
+  } catch (cause) {
+    throw new AiStreamInterruptedError(cause);
+  }
+}
+
 // For NDJSON endpoints: step lines go to onStep, the result line resolves, an error line throws.
 export async function streamAiService<T>(
   path: AiPath,
@@ -103,7 +112,7 @@ export async function streamAiService<T>(
       const decoder = new TextDecoder();
       let buffer = "";
 
-      for await (const chunk of response.body) {
+      for await (const chunk of readChunks(response.body)) {
         buffer += decoder.decode(chunk, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
@@ -127,11 +136,7 @@ export async function streamAiService<T>(
       }
 
       // Stream closed without a result: the AI service crashed or was cut off.
-      throw new AiServiceError({
-        code: AI_ERROR_CODES.PROVIDER_ERROR,
-        message: fallback,
-        status: 502,
-      });
+      throw new AiStreamInterruptedError();
     },
     { operation: contract.aiOperations[path] },
   );

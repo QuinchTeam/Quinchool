@@ -23,7 +23,6 @@ import {
   type ClassificationUpdate,
   type JobScraperConfig,
   type ScanOptions,
-  type ScanRequest,
   type ScanResult,
 } from "./jobs-scraper.contract";
 import { JobsScraperRepository } from "./jobs-scraper.repository";
@@ -276,7 +275,13 @@ export class JobsScraperService {
           !request.refresh
             ? await this.repository.undatedLeads(userId)
             : undefined;
-        result = await this.scan({ ...request, retryListings }, progress);
+        // The API and AI share this identifier even when the stream fails.
+        result = await streamAiService<ScanResult>(
+          "/jobs-scraper/scan",
+          { ...request, scanId, retryListings },
+          "The job scan failed.",
+          progress,
+        );
       }
       await progress("SAVING", result.jobs.length);
       if (!(await this.save(userId, scanId, lease, result)))
@@ -362,48 +367,5 @@ export class JobsScraperService {
         sourceIssueCount: result.sourceIssues?.length ?? 0,
       },
     );
-  }
-
-  // The API and AI share this identifier even when the stream fails.
-  async scan(
-    request: ScanRequest & { retryListings?: ScanRequest["listings"] },
-    onStep: (step: string, count: number | null) => Promise<void>,
-  ): Promise<ScanResult> {
-    const scanId = request.scanId ?? randomUUID();
-
-    try {
-      return await streamAiService<ScanResult>(
-        "/jobs-scraper/scan",
-        {
-          ...request,
-          scanId,
-        },
-        "The job scan failed.",
-        onStep,
-      );
-    } catch (error) {
-      if (error instanceof InactiveScanError) throw error;
-      const failure =
-        error instanceof AiServiceError
-          ? {
-              code: `AI_${error.code.toUpperCase()}`,
-              message: error.message,
-              status: error.status,
-            }
-          : {
-              code: "AI_SERVICE_UNREACHABLE",
-              message: "The AI service is unreachable.",
-              status: 503,
-            };
-
-      throw new HttpException(
-        {
-          code: failure.code,
-          message: failure.message,
-          meta: { scanId },
-        },
-        failure.status,
-      );
-    }
   }
 }

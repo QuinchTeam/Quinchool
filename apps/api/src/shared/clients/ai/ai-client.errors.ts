@@ -45,6 +45,18 @@ export class AiServiceError extends Error {
   }
 }
 
+export class AiStreamInterruptedError extends AiServiceError {
+  constructor(cause?: unknown) {
+    super({
+      cause,
+      code: AI_ERROR_CODES.SERVICE_UNAVAILABLE,
+      message: "The AI connection closed before the scan finished. Try again.",
+      status: 502,
+    });
+    this.name = "AiStreamInterruptedError";
+  }
+}
+
 export function getAiErrorResponse(
   error: unknown,
 ): { body: ApiErrorPayload; status: number } | null {
