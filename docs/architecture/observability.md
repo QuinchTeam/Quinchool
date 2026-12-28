@@ -27,7 +27,12 @@ Claims link to the originating trace. Older runners still correlate by scan ID.
 
 The first request that marks a scan expired reports `SearchLeaseExpiredError` or `ScanDeadlineError`, even when the status read returns HTTP 200. If a runner reports 503s and Sentry is empty, compare the lease and discovery requests with Cloudflare's `exceededResources` counts for `quinchool-api`. A Worker can stop before it sends telemetry.
 
-`AiStreamInterruptedError` means the AI response started but the stream ended before a result or error arrived. Compare the event time with Modal server shutdown logs even if the scan request shows HTTP 200.
+In Sentry, `AiReadinessError` means the health check failed before submission.
+`AiStreamInterruptedError` means the stream ended before the API received a
+complete result or error and no usable checkpoint was available. Compare
+the event time with Modal server shutdown logs even if the scan request
+shows HTTP 200. When comparing job counts, separate the
+`jobs-scraper.checkpoint` span from final grading.
 
 After [local setup](#local-development), run `pnpm logs:scraper` in another terminal. It reads the collector's last 15 minutes and follows new records. Pass a scan UUID or prefix, for example `pnpm logs:scraper a0a0c001`, to follow one scan. Each JSON line includes the scan ID and the emitting trace ID when available. Compare event times across services because exports can arrive out of order.
 
@@ -43,6 +48,8 @@ After [local setup](#local-development), run `pnpm logs:scraper` in another term
 | `date.evidence`                                | Find a one-based `documentIndex` within a scan. Check `dateKind`, `dateFormat`, `dateOutcome`, `oldestAgeMinutes` and `daysOutsideWindow`. A confirmed date can still have `unknownLocationCount` equal to one.                                                                                                                      |
 | `extraction.coverage` and `extraction.partial` | Compare missing fields, unread detail pages (`missingDetailCount`) and empty skills with the candidate count for that board. Check failed extractions and rule fallbacks.                                                                                                                                                            |
 | `classification.skipped` and `scan.completed`  | Check missing titles, foreign locations and dates outside the seven-day window. Unverified ages and missing dates stay with the lead.                                                                                                                                                                                                |
+| `scan.checkpoint`                              | FastAPI graded a snapshot during a long automatic scan. A normal completion saves the final result instead.                                                                                                                                                                                                                          |
+| `jobs-scraper.stream.recovered`                | The API saved the snapshot after a disconnect. Check the affected boards in **Scan notes**.                                                                                                                                                                                                                                          |
 | `jobs-scraper.persistence.completed`           | `acceptedCount` counts successful writes including updates. `missingDateCount` counts saved leads without a usable board date. `recoveredDateCount` counts prior leads that gained an original posting date, including those that aged out.                                                                                          |
 
 The discovery phases are `initial`, `broaden`, `details` and `dates`. Within one attempt, `accepted` counts newly seen IDs. Compare `targetCount`, `offTargetIdCount`, `postedDateCount`, `createdDateCount`, `updatedDateCount`, `anchoredAgeCount`, `unanchoredAgeCount`, `invalidDateCount` and `noRecognizableDateCount`. `postingLabelCount` is the legacy alias for `postedDateCount`. One listing can have several labels or appear in several attempts. Use `extraction.coverage` for candidate counts after merging.

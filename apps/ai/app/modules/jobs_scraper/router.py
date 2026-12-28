@@ -13,6 +13,7 @@ from app.core.telemetry import annotate, domain_span
 from app.modules.jobs_scraper.schemas import (
     AgentSubmission,
     PreparedScan,
+    ScanCheckpoint,
     ScanComplete,
     ScanEvent,
     ScanFailure,
@@ -65,16 +66,24 @@ async def stream_scan(
     if scanned_at.tzinfo is None:
         scanned_at = scanned_at.replace(tzinfo=UTC)
 
-    queue: asyncio.Queue[ScanProgress | None] = asyncio.Queue()
+    queue: asyncio.Queue[ScanProgress | ScanCheckpoint | None] = asyncio.Queue()
 
     async def on_step(step: ScanStep, count: int | None) -> None:
         await queue.put(ScanProgress(step=step, count=count))
+
+    async def on_checkpoint(result: ScanResult) -> None:
+        await queue.put(ScanCheckpoint(result=result))
 
     async def run() -> ScanResult | PreparedScan:
         if request.mode == "agentic":
             async with asyncio.timeout(250):
                 return await prepare_scan(request, on_step)
-        return await scan_jobs(request, scanned_at, None, on_step)
+        return await scan_jobs(
+            request,
+            scanned_at,
+            on_step=on_step,
+            on_checkpoint=on_checkpoint if request.include_checkpoint else None,
+        )
 
     task = asyncio.create_task(run())
     task.add_done_callback(lambda _: queue.put_nowait(None))
@@ -89,7 +98,8 @@ async def stream_scan(
                 event = latest
             if event is None:
                 break
-            latest = event
+            if isinstance(event, ScanProgress):
+                latest = event
             yield event
 
         try:

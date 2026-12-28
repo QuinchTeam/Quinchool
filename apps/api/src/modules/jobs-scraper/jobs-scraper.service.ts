@@ -18,7 +18,10 @@ import {
   callAiService,
   streamAiService,
 } from "../../shared/clients/ai/ai-client";
-import { AiServiceError } from "../../shared/clients/ai/ai-client.errors";
+import {
+  AiServiceError,
+  AiStreamInterruptedError,
+} from "../../shared/clients/ai/ai-client.errors";
 import {
   type ClassificationUpdate,
   type JobScraperConfig,
@@ -229,6 +232,7 @@ export class JobsScraperService {
     };
     try {
       let result: ScanResult;
+      let checkpoint: ScanResult | undefined;
       if (request.mode === "agentic") {
         const payload = await streamAiService<unknown>(
           "/jobs-scraper/tasks",
@@ -269,23 +273,47 @@ export class JobsScraperService {
         }
         result = await this.grade(request, prepared, []);
       } else {
-        const retryListings =
+        const searchBoards =
           request.discovery === "automatic" &&
-          request.providers?.length &&
-          !request.refresh
-            ? await this.repository.undatedLeads(userId)
-            : undefined;
+          !!request.providers?.length &&
+          !request.refresh;
+        const retryListings = searchBoards
+          ? await this.repository.undatedLeads(userId)
+          : undefined;
+        const includeCheckpoint = searchBoards && request.mode === "rule-based";
         // The API and AI share this identifier even when the stream fails.
         result = await streamAiService<ScanResult>(
           "/jobs-scraper/scan",
-          { ...request, scanId, retryListings },
+          { ...request, scanId, retryListings, includeCheckpoint },
           "The job scan failed.",
           progress,
-        );
+          (snapshot) => {
+            if (
+              includeCheckpoint &&
+              snapshot?.scanId === scanId &&
+              snapshot.searchResults &&
+              Number.isFinite(Date.parse(snapshot.scannedAt)) &&
+              Array.isArray(snapshot.sourceIssues) &&
+              snapshot.sourceIssues.length &&
+              Array.isArray(snapshot.jobs) &&
+              snapshot.jobs.length
+            )
+              checkpoint = snapshot;
+          },
+        ).catch((error: unknown) => {
+          if (!(error instanceof AiStreamInterruptedError) || !checkpoint)
+            throw error;
+          return checkpoint;
+        });
       }
       await progress("SAVING", result.jobs.length);
       if (!(await this.save(userId, scanId, lease, result)))
         throw new InactiveScanError();
+      if (result === checkpoint)
+        domainLog("warn", "jobs-scraper.stream.recovered", {
+          domain: "jobs-scraper",
+          acceptedCount: result.jobs.length,
+        });
     } catch (error) {
       if (error instanceof InactiveScanError) {
         recordFailure(error, 499);

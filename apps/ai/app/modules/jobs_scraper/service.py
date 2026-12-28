@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 from app.core.logging import elapsed_ms, log_jobs_scraper
@@ -15,8 +16,8 @@ from app.lib.jobs_scraper.rules import (
     missing_location,
     within_job_window,
 )
-from app.lib.scraping.discovery import prepare_documents
-from app.lib.scraping.pages import read_listing_pages
+from app.lib.scraping.discovery import JobKey, prepare_documents
+from app.lib.scraping.pages import OnPageSnapshot, read_listing_pages
 from app.modules.jobs_scraper.schemas import (
     DiscoveredJob,
     ExpiredPosting,
@@ -24,6 +25,7 @@ from app.modules.jobs_scraper.schemas import (
     JobExtraction,
     JobScraperConfig,
     JobSourceIssue,
+    Listing,
     OnScanStep,
     PotentialJob,
     PreparedScan,
@@ -41,25 +43,16 @@ SKIP_REASONS = {
 }
 
 
-@domain_operation("jobs-scraper.prepare")
-async def prepare_scan(
-    request: ScanRequest, on_step: OnScanStep = ignore_scan_step
+async def _documents(
+    request: ScanRequest,
+    pages: dict[JobKey, Listing] | None,
+    issues: list[JobSourceIssue],
 ) -> PreparedScan:
-    await on_step("SEARCHING", None)
-    annotate(scanId=request.scan_id, discovery=request.discovery, mode=request.mode)
-    pages = None
-    issues = []
     checked_at = None
-    if (
-        request.mode == "rule-based"
-        and request.discovery in {"automatic", "codex"}
-        and (request.listings or request.search_boards)
-    ):
-        pages, issues = await read_listing_pages(request, on_step)
-        if pages:
-            # A live page can be captured minutes after the paired runner started.
-            checked_at = datetime.now(UTC)
-            request = request.model_copy(update={"scanned_at": checked_at})
+    if pages:
+        # A live page can be captured minutes after the paired runner started.
+        checked_at = datetime.now(UTC)
+        request = request.model_copy(update={"scanned_at": checked_at})
     with domain_span("jobs-scraper.discovery"):
         prepared = (
             await asyncio.to_thread(prepare_documents, request, pages)
@@ -76,6 +69,26 @@ async def prepare_scan(
             documentCount=len(prepared.documents),
             sourceIssueCount=len(prepared.source_issues),
         )
+    return prepared
+
+
+@domain_operation("jobs-scraper.prepare")
+async def prepare_scan(
+    request: ScanRequest,
+    on_step: OnScanStep = ignore_scan_step,
+    on_snapshot: OnPageSnapshot | None = None,
+) -> PreparedScan:
+    await on_step("SEARCHING", None)
+    annotate(scanId=request.scan_id, discovery=request.discovery, mode=request.mode)
+    pages = None
+    issues = []
+    if (
+        request.mode == "rule-based"
+        and request.discovery in {"automatic", "codex"}
+        and (request.listings or request.search_boards)
+    ):
+        pages, issues = await read_listing_pages(request, on_step, on_snapshot)
+    prepared = await _documents(request, pages, issues)
     if not pages and not issues:
         await on_step("READING", len(prepared.documents))
     log_jobs_scraper(
@@ -103,86 +116,130 @@ async def scan_jobs(
     prepared: PreparedScan | None = None,
     on_step: OnScanStep = ignore_scan_step,
     evidence: list[dict[str, object]] | None = None,
+    on_checkpoint: Callable[[ScanResult], Awaitable[None]] | None = None,
 ) -> ScanResult:
     annotate(scanId=request.scan_id, mode=request.mode, discovery=request.discovery)
     started = time.monotonic()
     async with asyncio.timeout(270):
         if prepared is None:
+            request = request.model_copy(update={"scanned_at": scanned_at})
+
+            async def snapshot(
+                pages: dict[JobKey, Listing], issues: list[JobSourceIssue]
+            ) -> None:
+                if not on_checkpoint:
+                    return
+                try:
+                    with domain_span("jobs-scraper.checkpoint"):
+                        documents = await _documents(request, pages, issues)
+                        result = await _grade(request, scanned_at, documents, started)
+                except (TimeoutError, ValueError) as error:
+                    log_jobs_scraper(
+                        "warn",
+                        "scan.checkpoint.skipped",
+                        request.scan_id,
+                        {"errorName": type(error).__name__},
+                    )
+                    return
+                if result.jobs:
+                    log_jobs_scraper(
+                        "info",
+                        "scan.checkpoint",
+                        request.scan_id,
+                        {
+                            "acceptedCount": len(result.jobs),
+                            "durationMs": elapsed_ms(started),
+                        },
+                    )
+                    await on_checkpoint(result)
+
+            checkpoint = (
+                on_checkpoint and request.search_boards and request.mode == "rule-based"
+            )
             prepared = await prepare_scan(
-                request.model_copy(update={"scanned_at": scanned_at}), on_step
+                request, on_step, snapshot if checkpoint else None
             )
         await on_step("ANALYZING", len(prepared.documents))
-        checked_at = prepared.checked_at or scanned_at
-        result = await extract_jobs(
-            request, prepared, checked_at, evidence, started + 260
-        )
-        with domain_span("jobs-scraper.classify"):
-            descriptions = {d.url.lower(): d.content for d in prepared.documents}
-            classified = []
-            expired_postings = []
-            first_day = job_window_start(checked_at)
-            skipped = {}
-            for entry in classify_scanned_jobs(
-                result, request.config, checked_at, descriptions
-            ):
-                job = entry[1]
-                if job.title.casefold() in {"unknown", "n/a", "untitled"}:
-                    reason = "missingTitleCount"
-                elif not within_job_window(job, checked_at):
-                    reason = "outsideWindowCount"
-                    if (
-                        request.search_results
-                        and job.posted_date
-                        and job.posted_date < first_day
-                    ):
-                        expired_postings.append(
-                            ExpiredPosting(
-                                source=job.source,
-                                url=job.url,
-                                posted_date=job.posted_date,
-                                posted_text=job.posted_text,
-                            )
-                        )
-                elif job.country != "Philippines" and not missing_location(
-                    job.country, job.location
+        result = await _grade(request, scanned_at, prepared, started, evidence)
+        _log_completed(request, result, started)
+        return result
+
+
+async def _grade(
+    request: ScanRequest,
+    scanned_at: datetime,
+    prepared: PreparedScan,
+    started: float,
+    evidence: list[dict[str, object]] | None = None,
+) -> ScanResult:
+    checked_at = prepared.checked_at or scanned_at
+    result = await extract_jobs(request, prepared, checked_at, evidence, started + 260)
+    with domain_span("jobs-scraper.classify"):
+        descriptions = {d.url.lower(): d.content for d in prepared.documents}
+        classified = []
+        expired_postings = []
+        first_day = job_window_start(checked_at)
+        skipped = {}
+        for entry in classify_scanned_jobs(
+            result, request.config, checked_at, descriptions
+        ):
+            job = entry[1]
+            if job.title.casefold() in {"unknown", "n/a", "untitled"}:
+                reason = "missingTitleCount"
+            elif not within_job_window(job, checked_at):
+                reason = "outsideWindowCount"
+                if (
+                    request.search_results
+                    and job.posted_date
+                    and job.posted_date < first_day
                 ):
-                    reason = "unknownLocationCount"
-                else:
-                    classified.append(_to_scanned_job(entry, descriptions))
-                    continue
-                skipped.setdefault(job.source, Counter())[reason] += 1
-            for source, counts in skipped.items():
-                summary = ", ".join(
-                    f"{count} {SKIP_REASONS[reason]}"
-                    for reason, count in counts.items()
-                )
-                prepared.source_issues.append(
-                    JobSourceIssue(source=source, message=f"Skipped {summary}.")
-                )
-                log_jobs_scraper(
-                    "info",
-                    "classification.skipped",
-                    request.scan_id,
-                    {
-                        "source": source,
-                        "skippedCount": sum(counts.values()),
-                        **counts,
-                    },
-                )
-            annotate(
-                scanId=request.scan_id,
-                acceptedCount=len(classified),
-                skippedCount=sum(sum(counts.values()) for counts in skipped.values()),
+                    expired_postings.append(
+                        ExpiredPosting(
+                            source=job.source,
+                            url=job.url,
+                            posted_date=job.posted_date,
+                            posted_text=job.posted_text,
+                        )
+                    )
+            elif job.country != "Philippines" and not missing_location(
+                job.country, job.location
+            ):
+                reason = "unknownLocationCount"
+            else:
+                classified.append(_to_scanned_job(entry, descriptions))
+                continue
+            skipped.setdefault(job.source, Counter())[reason] += 1
+        for source, counts in skipped.items():
+            summary = ", ".join(
+                f"{count} {SKIP_REASONS[reason]}" for reason, count in counts.items()
             )
-        return _complete(
-            request,
-            scanned_at,
-            started,
-            classified,
-            expired_postings,
-            prepared.source_issues,
-            len(prepared.documents),
+            prepared.source_issues.append(
+                JobSourceIssue(source=source, message=f"Skipped {summary}.")
+            )
+            log_jobs_scraper(
+                "info",
+                "classification.skipped",
+                request.scan_id,
+                {
+                    "source": source,
+                    "skippedCount": sum(counts.values()),
+                    **counts,
+                },
+            )
+        annotate(
+            scanId=request.scan_id,
+            acceptedCount=len(classified),
+            skippedCount=sum(sum(counts.values()) for counts in skipped.values()),
         )
+    return ScanResult(
+        scan_id=request.scan_id,
+        search_results=request.search_results,
+        scanned_at=scanned_at,
+        document_count=len(prepared.documents),
+        jobs=classified,
+        expired_postings=expired_postings,
+        source_issues=prepared.source_issues,
+    )
 
 
 def classify_scanned_jobs(
@@ -254,25 +311,21 @@ def _to_scanned_job(
     )
 
 
-def _complete(
-    request: ScanRequest,
-    scanned_at: datetime,
-    scan_started_at: float,
-    jobs: list[ScannedJob],
-    expired_postings: list[ExpiredPosting],
-    source_issues: list[JobSourceIssue],
-    document_count: int,
-) -> ScanResult:
+def _log_completed(
+    request: ScanRequest, result: ScanResult, scan_started_at: float
+) -> None:
     counts: dict[str, int] = {"MATCH": 0, "POTENTIAL": 0, "REJECTED": 0}
 
-    for job in jobs:
+    for job in result.jobs:
         counts[job.classification] += 1
 
     annotate(
-        **counts, documentCount=document_count, sourceIssueCount=len(source_issues)
+        **counts,
+        documentCount=result.document_count,
+        sourceIssueCount=len(result.source_issues),
     )
     log_jobs_scraper(
-        "warn" if source_issues else "info",
+        "warn" if result.source_issues else "info",
         "scan.completed",
         request.scan_id,
         {
@@ -280,18 +333,8 @@ def _complete(
             "mode": request.mode,
             "discovery": request.discovery,
             "refresh": request.refresh,
-            "documentCount": document_count,
+            "documentCount": result.document_count,
             "durationMs": elapsed_ms(scan_started_at),
-            "sourceIssueCount": len(source_issues),
+            "sourceIssueCount": len(result.source_issues),
         },
-    )
-
-    return ScanResult(
-        scan_id=request.scan_id,
-        search_results=request.search_results,
-        scanned_at=scanned_at,
-        document_count=document_count,
-        jobs=jobs,
-        expired_postings=expired_postings,
-        source_issues=source_issues,
     )

@@ -69,8 +69,16 @@ Linux installs a private copy. Run `pnpm runner:install` again to refresh that c
 before returning 202. Automatic search first leases discovery to the selected computer. The API accepts the returned URLs and snippets only for that active lease, then releases it. Only the scan ID enters the queue. A consumer claims the
 scan once. Local Nest invokes the same consumer directly. Web polls the authenticated status endpoint every three seconds and reloads the list on completion. A missed refresh keeps the last known progress visible. Closing the browser does not cancel the job.
 
-For hosted scans the consumer reads FastAPI's NDJSON stream. For local
-agents the consumer prepares documents on AI and releases the
+For hosted scans the consumer reads FastAPI's NDJSON stream. If a paired
+automatic scan is still reading pages after two minutes, FastAPI grades the
+available evidence once and sends a checkpoint when it has jobs. Page reads
+continue. The API holds that checkpoint in memory and saves the final result
+when it arrives. If the stream drops first, the API can save the checkpoint
+under the same scan ID and lease. **Scan notes** lists the unfinished boards.
+This recovery never repeats an agent search. Cancellation, an expired lease,
+an explicit error or an incomplete checkpoint prevents recovery.
+
+For local agents the consumer prepares documents on AI and releases the
 hosted lease. The selected device polls for work, renews a 90-second lease
 every 15 seconds, and submits excerpts by document position. The API sends
 the original documents and proposed excerpts to FastAPI for verification.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from itertools import islice
@@ -37,7 +38,11 @@ from app.modules.jobs_scraper.schemas import (
 USER_AGENT = "Quinchool/1.0"
 MAX_PAGE_BYTES = 2_000_000
 MAX_READ_SECONDS = 210.0
+CHECKPOINT_SECONDS = 120
 LINKEDIN_READ_INTERVAL = 6.0
+OnPageSnapshot = Callable[
+    [dict[JobKey, Listing], list[JobSourceIssue]], Awaitable[None]
+]
 READ_ERRORS = (httpx.HTTPError, httpx.InvalidURL, ValueError, OSError, RuntimeError)
 PARSE_ERRORS = (
     AssertionError,
@@ -381,6 +386,7 @@ async def _read_board(
 async def read_listing_pages(
     request: ScanRequest,
     on_step: OnScanStep = ignore_scan_step,
+    on_snapshot: OnPageSnapshot | None = None,
 ) -> tuple[dict[JobKey, Listing], list[JobSourceIssue]]:
     if request.discovery not in {"automatic", "codex"}:
         return {}, []
@@ -474,5 +480,26 @@ async def read_listing_pages(
         return JobSourceIssue(source=source, message=message)
 
     with domain_span("jobs-scraper.pages"):
-        issues = await asyncio.gather(*(read(*pair) for pair in boards.items()))
-    return pages, [issue for issue in issues if issue]
+        async with asyncio.TaskGroup() as group:
+            readers = {
+                source: group.create_task(read(source, targets))
+                for source, targets in boards.items()
+            }
+            if on_snapshot and budget > CHECKPOINT_SECONDS:
+                _, pending = await asyncio.wait(
+                    readers.values(), timeout=CHECKPOINT_SECONDS
+                )
+                if pending:
+                    issues = [
+                        JobSourceIssue(
+                            source=source,
+                            message="The scan was interrupted. Some listing details may be missing.",
+                        )
+                        if task in pending
+                        else task.result()
+                        for source, task in readers.items()
+                    ]
+                    await on_snapshot(
+                        pages.copy(), [issue for issue in issues if issue]
+                    )
+    return pages, [issue for task in readers.values() if (issue := task.result())]

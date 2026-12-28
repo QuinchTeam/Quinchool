@@ -1,6 +1,6 @@
 import json
 from datetime import datetime, timedelta
-from typing import cast, final, override
+from typing import final, override
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
@@ -265,8 +265,9 @@ class JobsScraperTest(IsolatedAsyncioTestCase):
             source_issues=[],
         )
 
-        async def fake_scan(*args: object) -> ScanResult:
-            on_step = cast(OnScanStep, args[3])
+        async def fake_scan(
+            *args: object, on_step: OnScanStep, **kwargs: object
+        ) -> ScanResult:
             await on_step("SEARCHING", None)
             await on_step("READING", 3)
             return result

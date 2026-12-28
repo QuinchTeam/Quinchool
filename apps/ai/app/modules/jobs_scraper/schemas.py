@@ -193,6 +193,7 @@ class BrowserSnapshot(CamelModel):
 
 
 class ScanRequest(CamelModel):
+    include_checkpoint: bool = False
     discovery: Literal["listing", "google", "codex", "automatic"] = "listing"
     providers: list[Literal["codex", "claude", "agy"]] = Field(
         default_factory=list, max_length=3
@@ -308,6 +309,12 @@ class ScanComplete(CamelModel):
     result: ScanResult | PreparedScan
 
 
+class ScanCheckpoint(CamelModel):
+    type: Literal["checkpoint"] = "checkpoint"
+    result: ScanResult
+
+
 ScanEvent = Annotated[
-    ScanProgress | ScanFailure | ScanComplete, Field(discriminator="type")
+    ScanProgress | ScanFailure | ScanComplete | ScanCheckpoint,
+    Field(discriminator="type"),
 ]
