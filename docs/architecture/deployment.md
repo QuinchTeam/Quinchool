@@ -120,6 +120,9 @@ against the previous configuration reported no changes.
    requested memory. Record its origin in Terraform. Confirm unauthenticated
    calls fail and the proxy token works. The API retries only readiness
    probes on cold-start 503s within the 300-second request deadline.
+   Set the [Modal exit grace period](https://modal.com/docs/guide/servers#container-lifecycle)
+   to 300 seconds so active scans can finish during scale-down. The workflow
+   verifies the value with `modal server info` before publishing the Workers.
 2. Verify the CI bundles and measure both Workers against [free limits](https://developers.cloudflare.com/workers/platform/limits/).
    Check compressed size, CPU for Better Auth and Prisma, and queue usage.
    Verify Modal [budgets](https://modal.com/docs/guide/budgets), cold starts,

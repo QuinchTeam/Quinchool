@@ -22,6 +22,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && (inputs.ai_only || vars.ENABLE_DEPLOYMENTS == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      MODAL_EXIT_GRACE_SECONDS: "300"
     steps:
       - uses: actions/checkout@v4
       - name: Verify telemetry delivery credentials
@@ -81,7 +83,8 @@ jobs:
           modal image build -f apps/ai/Dockerfile -t "quinchool-ai:$GITHUB_SHA" .
           modal server deploy --yes --app-name quinchool-ai --image "quinchool-ai:$GITHUB_SHA" \
             --port 8080 --secret quinchool-ai --secret-from-env OTEL_EXPORTER_OTLP_ENDPOINT,OTEL_EXPORTER_OTLP_HEADERS,SENTRY_DSN \
-            --memory 3072 --min-containers 0 --max-containers 1 --max-concurrency 3
+            --memory 3072 --min-containers 0 --max-containers 1 --max-concurrency 3 \
+            --exit-grace-period "$MODAL_EXIT_GRACE_SECONDS"
 
       - name: Verify private access and FastAPI readiness
         env:
@@ -91,7 +94,10 @@ jobs:
           MODAL_PROXY_TOKEN: ${{ secrets.MODAL_PROXY_TOKEN }}
           AI_ONLY: ${{ inputs.ai_only }}
         run: |
-          origin=$(modal server info quinchool-ai/Server --json | jq -er 'select(.unauthenticated == false) | .server_url')
+          origin=$(modal server info quinchool-ai/Server --json |
+            jq -er --argjson grace "$MODAL_EXIT_GRACE_SECONDS" '
+              if .exit_grace_period != $grace then error("Unexpected Modal exit grace period") end |
+              select(.unauthenticated == false) | .server_url')
           [[ "$origin" =~ ^https://quinchy--quinchool-ai-server\.[a-z0-9-]+\.modal\.direct$ ]]
           [[ "$AI_ONLY" == true || "$AI_SERVICE_URL" == "$origin" ]]
           status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "$origin/health")
