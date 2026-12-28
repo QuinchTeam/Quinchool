@@ -19,37 +19,32 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/shared/components/ui/tooltip";
-import { getJobMatch } from "../../matching/job-match.pure";
 import type { JobScraperConfig } from "../../schemas/job-scraper-config";
 import type { SavedJob } from "../../types/jobs";
 import { formatDate } from "../../utils/dates";
 import { JobDetails } from "./job-details";
 import { SourceLogo } from "./source-logo";
 
-function displayDate(job: SavedJob) {
-  const posted = job.postedAt ?? job.postedDate;
-  if (posted) return { label: "Posted", value: posted };
-  if (job.listingUpdatedDate)
-    return { label: "Updated", value: job.listingUpdatedDate };
-  if (job.listingCreatedDate)
-    return { label: "Created", value: job.listingCreatedDate };
-  return { label: "First seen", value: job.firstSeenAt };
-}
-
 export interface JobCardProps {
   config: JobScraperConfig;
+  date: { label: string; value: string };
   footer?: ReactNode;
   isGeneratingResume: boolean;
   job: SavedJob;
   onGenerateResume: () => void;
+  percent: number;
   resumeDisabled: boolean;
 }
 
 export function JobCard(props: JobCardProps) {
-  const { config, job, isGeneratingResume, onGenerateResume, resumeDisabled } =
-    props;
-  const { percent } = getJobMatch(job, config);
-  const date = displayDate(job);
+  const {
+    job,
+    percent,
+    date,
+    isGeneratingResume,
+    onGenerateResume,
+    resumeDisabled,
+  } = props;
   const location =
     job.location !== "Unknown"
       ? job.location

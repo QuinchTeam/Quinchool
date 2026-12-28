@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vite-plus/test";
 
 import { JobCard } from "@/features/jobs-scraper/components/shared/job-card";
+import { jobRows } from "@/features/jobs-scraper/matching/job-list.pure";
 import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
 import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
 
@@ -46,7 +47,7 @@ function row(overrides: Partial<SavedJob> = {}) {
   return renderToStaticMarkup(
     <JobCard
       config={config}
-      job={{ ...job, ...overrides }}
+      {...jobRows([{ ...job, ...overrides }], config)[0]}
       isGeneratingResume={false}
       onGenerateResume={() => {}}
       resumeDisabled={false}

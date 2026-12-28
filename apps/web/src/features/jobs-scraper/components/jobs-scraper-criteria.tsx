@@ -103,7 +103,11 @@ function FilterControls({
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Button size="xs" variant="outline" onClick={() => setFilters(config)}>
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => setFilters({ ...filters, ...config })}
+        >
           Apply preferences
         </Button>
         <Button

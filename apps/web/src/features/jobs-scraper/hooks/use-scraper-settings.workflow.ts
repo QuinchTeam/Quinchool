@@ -1,8 +1,7 @@
 "use client";
 
 import { useSession } from "@/shared/clients/auth";
-import { emptyFilters } from "../matching/criteria";
-import type { JobScraperConfig } from "../schemas/job-scraper-config";
+import { emptyFilters, type JobListFilters } from "../matching/criteria";
 import type { ScanOptions } from "../schemas/scan-options";
 import { useJobsScraperStore } from "../store/use-jobs-scraper.store";
 
@@ -16,7 +15,7 @@ export function useScraperSettings() {
       ? settings
       : { filters: emptyFilters, agents: null };
 
-  function setFilters(next: JobScraperConfig) {
+  function setFilters(next: JobListFilters) {
     if (userId) setSettings({ userId, filters: next, agents });
   }
 

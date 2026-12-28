@@ -1,6 +1,16 @@
 import type { JobScraperConfig } from "../schemas/job-scraper-config";
 
-export const emptyFilters: JobScraperConfig = {
+export interface JobOrder {
+  highestMatch?: boolean;
+  latestFirst?: boolean;
+}
+
+export type JobListFilters = JobScraperConfig &
+  JobOrder & {
+    visibleSources?: string[];
+  };
+
+export const emptyFilters: JobListFilters = {
   roles: [],
   includedLevels: [],
   excludedLevels: [],
@@ -10,6 +20,6 @@ export const emptyFilters: JobScraperConfig = {
 };
 
 export interface ListFilters {
-  filters: JobScraperConfig;
-  setFilters: (filters: JobScraperConfig) => void;
+  filters: JobListFilters;
+  setFilters: (filters: JobListFilters) => void;
 }

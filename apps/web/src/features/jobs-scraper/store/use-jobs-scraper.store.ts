@@ -1,11 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { JobScraperConfig } from "../schemas/job-scraper-config";
+import type { JobListFilters } from "../matching/criteria";
 import type { ScanOptions } from "../schemas/scan-options";
 
 interface Settings {
   userId: string;
-  filters: JobScraperConfig;
+  filters: JobListFilters;
   agents: ScanOptions | null;
 }
 

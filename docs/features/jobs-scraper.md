@@ -6,6 +6,8 @@ The location matcher uses region and province names adapted from the Philippine 
 
 The feed, counts and review list cover today and the preceding six calendar days in Philippine time (UTC+8). Each row shows one date in order of preference, **Posted**, **Updated**, **Created** or **First seen**. A recent update cannot revive a confirmed old posting. For undated leads, the first sighting starts the window. Seeing the same lead again does not reset it. Historical records stay in the database.
 
+Above the saved jobs, select one or two boards or choose **All sources**. Each count reflects the list filters in Settings. **Highest match** puts the strongest matches first. **Latest first** sorts by the date shown on each row. Enable both to sort by match and put newer jobs first within each percentage. These choices save on this device and leave future scans unchanged.
+
 Use the info icon to open a left-side sheet with the full date history, match breakdown, skills, review notes and captured text. The sheet loads the saved description from the owner-scoped `GET /jobs-scraper/jobs/:id` endpoint. The other icons open the source and generate a tailored resume. In **Review scan**, the sheet also lets you change the verdict.
 
 **Settings** groups connected agents, list filters and match preferences. Agent selections and filters save automatically on this device for the current account. Saved preferences affect scores. Filters start clear and only affect the list. Use **Apply preferences** to copy preferences into filters. A job needs any match within each active group, with exclusions taking priority. **Clear filters** restores the full list.

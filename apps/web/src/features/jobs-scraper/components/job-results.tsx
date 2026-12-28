@@ -5,9 +5,10 @@ import Link from "next/link";
 import { EmptyState } from "@/shared/components/feedback/empty-state";
 import { Button } from "@/shared/components/ui/button";
 import { emptyFilters, type ListFilters } from "../matching/criteria";
-import { matchesFilters } from "../matching/job-match.pure";
+import { filterJobs } from "../matching/job-list.pure";
 import type { JobScraperState } from "../types/jobs";
 import { formatDateTime } from "../utils/dates";
+import { JobFilterBar } from "./job-filter-bar";
 import { JobSection } from "./job-section";
 import { SourceIssues } from "./source-issues";
 
@@ -16,18 +17,28 @@ export function JobResults({
   filters,
   setFilters,
 }: ListFilters & { state: JobScraperState }) {
-  const all = state.jobs.filter((job) => job.classification !== "REJECTED");
-  const jobs = all.filter((job) => matchesFilters(job, filters));
+  const { total, matching, visible: jobs } = filterJobs(state.jobs, filters);
   const recent = jobs.filter((job) => job.isNew).length;
-  const filtered = jobs.length !== all.length;
+  const filtered = jobs.length !== total;
 
   return (
     <div className="grid min-w-0 gap-3">
+      {total > 0 && (
+        <JobFilterBar
+          jobs={matching}
+          filters={filters}
+          setFilters={setFilters}
+        />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-2">
+        <div
+          className="flex flex-wrap items-baseline gap-2"
+          aria-live="polite"
+          aria-atomic="true"
+        >
           <h2 className="text-sm font-semibold">
             {filtered ? jobs.length + " of " : ""}
-            {all.length} saved {all.length === 1 ? "job" : "jobs"}
+            {total} saved {total === 1 ? "job" : "jobs"}
           </h2>
           {recent ? (
             <span className="text-xs text-muted-foreground">{recent} new</span>
@@ -43,13 +54,15 @@ export function JobResults({
         </div>
       </div>
       {jobs.length ? (
-        <JobSection config={state.config} jobs={jobs} />
+        <JobSection config={state.config} jobs={jobs} order={filters} />
       ) : filtered ? (
         <EmptyState
           icon={BriefcaseIcon}
           title="No jobs match these filters"
           description={
-            "Clear filters to see all " + all.length + " saved jobs."
+            total === 1
+              ? "Clear filters to see your saved job."
+              : "Clear filters to see all " + total + " saved jobs."
           }
           action={
             <Button size="sm" onClick={() => setFilters(emptyFilters)}>
