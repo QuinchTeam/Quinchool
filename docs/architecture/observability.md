@@ -16,6 +16,7 @@ The [shared contract](../../packages/observability/contract.json) defines servic
 - AI uses one ASGI request boundary and `@domain_operation` around feature work. Provider spans carry model and token counts. A failed NDJSON stream changes the recorded outcome even after the response starts.
 - Emit one terminal log per request, top-level browser operation or queue delivery. Add an explicit domain event only for a distinct operational decision such as provider fallback. Never log prompt text, completions, credentials, HTTP bodies, raw URLs, personal fields or exception messages. Never use user, scan or trace IDs as metric labels.
 - Sentry captures sanitized exceptions. Its tracing, logs and session replay are disabled. User-initiated bug reports remain available. There is no separate LLM tracing exporter.
+- The browser reports network failures and non-JSON gateway errors. The API reports its own JSON errors. If the browser cannot reach Sentry, it sends only the event and trace identifiers, operation, error type and optional gateway status to the authenticated `POST /observability/web-errors` endpoint. Relayed events carry `delivery=api`. Sentry rate limits and rejected events do not trigger a retry.
 
 ## Following a job scan
 

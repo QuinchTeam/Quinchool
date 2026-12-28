@@ -16,23 +16,32 @@ import { tracer } from "./telemetry";
 export { pageDomain } from "@quinchool/observability";
 
 const captured = new WeakSet<Error>();
+
+class GatewayError extends Error {
+  readonly name = "GatewayError";
+
+  constructor(readonly status: number) {
+    super();
+  }
+}
+
 function report(operation: string, error: unknown, span: Span) {
-  // The API owns HTTP failures. The browser owns failures before a response arrives.
+  // The API owns HTTP failures it returns. The browser owns failures before a response arrives and gateway errors.
   if (
     error instanceof ApiError ||
     isAbortedConnectionError(error) ||
     errorStatus(error) < 500
   )
     return;
+  if (!isInitialized()) return;
   if (error instanceof Error) {
     if (captured.has(error)) return;
     captured.add(error);
   }
-  if (!isInitialized()) return;
-  return captureException(
-    safeError(operation, error),
-    errorContext("browser", operation, span.spanContext()),
-  );
+  const context = errorContext("browser", operation, span.spanContext());
+  if (error instanceof GatewayError)
+    Object.assign(context.tags, { "http.status_code": error.status });
+  return captureException(safeError(operation, error), context);
 }
 
 export function captureOperationError(operation: string, error: unknown) {
@@ -59,7 +68,18 @@ export async function observeOperation<T>(
       current = parent;
     }
     const result = await pending;
-    finish(span, result instanceof Response ? result.status : 200);
+    const gatewayFailure =
+      kind === SpanKind.CLIENT &&
+      result instanceof Response &&
+      result.status >= 500 &&
+      !result.headers.get("content-type")?.startsWith("application/json");
+    finish(
+      span,
+      result instanceof Response ? result.status : 200,
+      gatewayFailure
+        ? report(operation, new GatewayError(result.status), span)
+        : undefined,
+    );
     return result;
   } catch (error) {
     const status = isAbortedConnectionError(error) ? 499 : errorStatus(error);

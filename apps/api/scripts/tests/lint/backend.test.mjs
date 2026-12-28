@@ -95,6 +95,13 @@ new RuleTester().run("quinchool-api/http", rules.http, {
     example(
       controller,
       route(
+        '@Post("web-errors") @Quota("TELEMETRY_LIMIT") @HttpCode(204) report(@Body({schema}) failure: Input) {}',
+        "observability",
+      ),
+    ),
+    example(
+      controller,
+      route(
         '@Post("leases") @RunnerAuth() claim(@Device() device: Device) {}',
         "jobs-scraper/runners",
       ),
@@ -106,6 +113,11 @@ new RuleTester().run("quinchool-api/http", rules.http, {
   ],
   invalid: [
     example(controller, route("@Get() @Public() list() {}"), "auth"),
+    example(
+      controller,
+      route('@Post("web-errors") @HttpCode(204) report() {}', "observability"),
+      "quota",
+    ),
     example(
       controller,
       'import { Public as Skip } from "../../core/auth/session.guard"; ' +

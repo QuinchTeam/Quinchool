@@ -15,6 +15,10 @@ test("web telemetry requires a valid session and validates the HTTP payload", as
     await import("../../../src/core/auth/session.guard.js");
   const { ObservabilityModule } =
     await import("../../../src/modules/observability/observability.module.js");
+  const { bindBrowserErrors } =
+    await import("../../../src/modules/observability/observability.service.js");
+  const capture = mock.fn();
+  bindBrowserErrors(capture);
   @Module({
     imports: [ObservabilityModule],
     providers: [
@@ -68,6 +72,37 @@ test("web telemetry requires a valid session and validates the HTTP payload", as
       },
     };
     assert.equal((await fetch(url, authenticated)).status, 204);
+    const failure = {
+      operation: "jobs-scraper.get",
+      eventId: "a".repeat(32),
+      traceId: "b".repeat(32),
+      spanId: "c".repeat(16),
+      type: "GatewayError",
+      status: 503,
+    };
+    const errorUrl = url + "-errors";
+    const body = JSON.stringify(failure);
+    assert.equal((await fetch(errorUrl, { ...request, body })).status, 401);
+    for (const invalid of [
+      { message: "private" },
+      { operation: "jobs-scraper.private" },
+      { type: "private" },
+      { eventId: "0".repeat(32) },
+      { status: 200 },
+    ]) {
+      const response = await fetch(errorUrl, {
+        ...authenticated,
+        body: JSON.stringify({ ...failure, ...invalid }),
+      });
+      assert.equal(response.status, 400);
+    }
+    assert.equal(capture.mock.callCount(), 0);
+    assert.equal(
+      (await fetch(errorUrl, { ...authenticated, body })).status,
+      204,
+    );
+    assert.equal(capture.mock.callCount(), 1);
+    assert.deepEqual(capture.mock.calls[0].arguments[0], failure);
     assert.equal(output.mock.callCount(), 0);
     const invalid = await fetch(url, {
       ...authenticated,

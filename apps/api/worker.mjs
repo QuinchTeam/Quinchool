@@ -1,4 +1,7 @@
-import { instrumentWorker } from "@quinchool/observability/worker";
+import {
+  captureBrowserError,
+  instrumentWorker,
+} from "@quinchool/observability/worker";
 import { handleAsNodeRequest } from "cloudflare:node";
 import { env } from "cloudflare:workers";
 import { Readable } from "node:stream";
@@ -11,8 +14,10 @@ import {
   JobsScraperService,
 } from "./dist/worker/modules/jobs-scraper/jobs-scraper.service.js";
 import { useStorage } from "./dist/worker/shared/clients/storage/storage-client.js";
+import { bindBrowserErrors } from "./dist/worker/modules/observability/observability.service.js";
 
 bindScanQueue(env.SCANS);
+bindBrowserErrors(captureBrowserError);
 useStorage({
   async putObject(key, bytes, contentType) {
     await env.UPLOADS.put(key, bytes, { httpMetadata: { contentType } });

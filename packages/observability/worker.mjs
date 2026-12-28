@@ -1,6 +1,37 @@
 import * as Sentry from "@sentry/cloudflare";
-import { contract, pageDomain, requestName } from "./dist/index.js";
+import {
+  contract,
+  errorContext,
+  pageDomain,
+  requestName,
+} from "./dist/index.js";
 import { observeRequest } from "./dist/server.js";
+
+export function captureBrowserError({
+  eventId,
+  operation,
+  traceId,
+  spanId,
+  type,
+  status,
+}) {
+  if (!Sentry.isEnabled()) return;
+  const { tags, contexts } = errorContext("browser", operation, {
+    traceId,
+    spanId,
+  });
+  Sentry.captureEvent({
+    event_id: eventId,
+    level: "error",
+    tags: {
+      ...tags,
+      delivery: "api",
+      ...(status && { "http.status_code": status }),
+    },
+    contexts,
+    exception: { values: [{ type, value: operation + " failed" }] },
+  });
+}
 
 export function instrumentWorker(service, handler) {
   const options = (ctx) => ({
@@ -65,7 +96,12 @@ export function instrumentWorker(service, handler) {
         stackFrameVariables: false,
       },
       beforeSend(event) {
-        if (event.tags?.service !== contract.services[service]) return null;
+        const relayed =
+          service === "api" &&
+          event.tags?.service === contract.services.browser &&
+          event.tags.delivery === "api";
+        if (!relayed && event.tags?.service !== contract.services[service])
+          return null;
         delete event.request;
         delete event.user;
         delete event.breadcrumbs;

@@ -10,7 +10,9 @@ import { env } from "../../core/config/env";
 import { Quota } from "../../core/http/rate-limit.guard";
 import { Public } from "../../core/auth/session.guard";
 import {
+  type WebError,
   type WebTelemetry,
+  webErrorSchema,
   webTelemetrySchema,
 } from "./observability.contract";
 import { ObservabilityService } from "./observability.service";
@@ -18,6 +20,13 @@ import { ObservabilityService } from "./observability.service";
 @Controller("observability")
 export class ObservabilityController {
   constructor(private readonly service: ObservabilityService) {}
+
+  @Post("web-errors")
+  @Quota("TELEMETRY_LIMIT")
+  @HttpCode(204)
+  report(@Body({ schema: webErrorSchema }) failure: WebError) {
+    this.service.report(failure);
+  }
 
   @Post("web")
   @Quota("TELEMETRY_LIMIT")

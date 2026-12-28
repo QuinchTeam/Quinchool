@@ -24,6 +24,7 @@ const quotas = new Map([
   ["Post jobs-scraper/runners", "AUTH_LIMIT"],
   ["Post jobs-scraper/runners/pairings", "AUTH_LIMIT"],
   ["Post observability/web", "TELEMETRY_LIMIT"],
+  ["Post observability/web-errors", "TELEMETRY_LIMIT"],
   ["Post observability/web-public", "PUBLIC_TELEMETRY_LIMIT"],
   ["Post jobs-scraper/scans", "SCAN_LIMIT"],
   ["Post chatbot/messages", "AI_LIMIT"],

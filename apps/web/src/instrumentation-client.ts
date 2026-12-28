@@ -1,4 +1,5 @@
 import { init } from "@sentry/browser";
+import { browserTransport } from "./shared/observability/sentry";
 import {
   captureOperationError,
   pageDomain,
@@ -11,6 +12,7 @@ if (
 ) {
   init({
     dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    transport: browserTransport,
     environment: "production",
     defaultIntegrations: false,
     dataCollection: {

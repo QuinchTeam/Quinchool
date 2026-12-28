@@ -16,6 +16,16 @@ const operation = z
     );
   });
 
+export const webErrorSchema = z.strictObject({
+  eventId: traceId,
+  operation,
+  traceId,
+  spanId,
+  type: z.enum(contract.browserErrorTypes),
+  status: z.int().min(500).max(599).optional(),
+});
+export type WebError = z.infer<typeof webErrorSchema>;
+
 const span = z
   .object({
     operation,

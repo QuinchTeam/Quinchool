@@ -3,8 +3,10 @@ import { test, vi } from "vite-plus/test";
 import { pageDomain, requestName } from "@quinchool/observability";
 import {
   apiFetch,
+  captureOperationError,
   observeOperation,
 } from "@/shared/observability/operation.ts";
+import { runners } from "@/features/jobs-scraper/api/runners.api";
 
 vi.mock("@sentry/browser", () => ({
   isInitialized: () => true,
@@ -85,6 +87,66 @@ test("only API requests propagate trace context and retain their original option
     assert.equal(sent.mock.calls[0][1]?.credentials, "include");
     await apiFetch("https://example.org/", init);
     assert.equal(sent.mock.calls[1][1], init);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+test("runner gateway failures reach Sentry without duplicating API errors or exposing the response", async () => {
+  const { captureException } = await import("@sentry/browser");
+  const capture = vi.mocked(captureException);
+  capture.mockClear();
+  const sent = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      new Response("<html>private diagnostic</html>", {
+        status: 503,
+        headers: { "content-type": "text/html" },
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        { error: { code: "UNAVAILABLE", message: "private API error" } },
+        { status: 503 },
+      ),
+    );
+  try {
+    for (let i = 0; i < 2; i++)
+      await assert.rejects(
+        observeOperation("jobs-scraper.request", () =>
+          runners("/private-device", {}),
+        ),
+        { status: 503 },
+      );
+    assert.equal(sent.mock.calls.length, 2);
+    assert.equal(capture.mock.calls.length, 1);
+    const [error, context] = capture.mock.calls[0];
+    assert.equal((error as Error).name, "GatewayError");
+    assert.equal((error as Error).message, "jobs-scraper.get failed");
+    assert.match(JSON.stringify(context), /"http.status_code":503/);
+    assert.doesNotMatch(JSON.stringify(context), /private/);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+test("a failed agent fetch is reported once across request and render, while cancellation stays silent", async () => {
+  const { captureException } = await import("@sentry/browser");
+  const capture = vi.mocked(captureException);
+  capture.mockClear();
+  const offline = new TypeError("Failed to fetch");
+  const cancelled = new DOMException("Stopped", "AbortError");
+  vi.spyOn(globalThis, "fetch")
+    .mockRejectedValueOnce(offline)
+    .mockRejectedValueOnce(cancelled);
+  try {
+    await assert.rejects(runners("", {}), (error) => error === offline);
+    captureOperationError("jobs-scraper.render", offline);
+    await assert.rejects(runners("", {}), (error) => error === cancelled);
+    assert.equal(capture.mock.calls.length, 1);
+    const [error] = capture.mock.calls[0];
+    assert.equal((error as Error).name, "TypeError");
+    assert.equal((error as Error).message, "jobs-scraper.get failed");
   } finally {
     vi.restoreAllMocks();
   }

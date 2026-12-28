@@ -1,5 +1,14 @@
 {
   "scope": "quinchool",
+  "browserErrorTypes": [
+    "Error",
+    "GatewayError",
+    "TypeError",
+    "ReferenceError",
+    "RangeError",
+    "SyntaxError",
+    "TimeoutError"
+  ],
   "services": {
     "api": "quinchool-api",
     "ai": "quinchool-ai",
