@@ -523,6 +523,27 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         self.assertEqual(job.listing_created_date, "2026-12-24")
         self.assertIsNone(job.posted_date)
 
+    def test_jobstreet_cards_use_spare_slots_when_other_boards_are_empty(self):
+        request = ScanRequest(
+            config=DEFAULT_JOB_SCRAPER_CONFIG,
+            discovery="automatic",
+            providers=["codex"],
+            scanned_at=datetime.fromisoformat("2026-12-29T15:23:00+08:00"),
+        )
+        cards = {
+            ("JobStreet", str(i)): Listing(
+                url=f"https://ph.jobstreet.com/job/{i}",
+                content="Title: Senior Full-Stack Developer\nPosted: 2026-12-29",
+            )
+            for i in range(45)
+        }
+        prepared = prepare_documents(request, cards)
+        self.assertEqual(len(prepared.documents), 45)
+        self.assertEqual(
+            {doc.url for doc in prepared.documents},
+            {card.url for card in cards.values()},
+        )
+
     def test_full_linkedin_queue_keeps_a_live_job_over_equally_dated_snippets(self):
         base = "https://www.linkedin.com/jobs/view/"
         content = "Title: Developer\nLocation: Cebu\nPosted: 2026-12-27"
@@ -531,14 +552,25 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             discovery="automatic",
             providers=["codex"],
             scanned_at=datetime.fromisoformat("2026-12-27T14:00:00+08:00"),
-            listings=[Listing(url=base + str(i), content=content) for i in range(30)],
+            listings=[
+                Listing(url=prefix + str(i), content=content)
+                for prefix in (
+                    base,
+                    "https://ph.jobstreet.com/job/",
+                    "https://www.onlinejobs.ph/jobseekers/job/dev-",
+                )
+                for i in range(30)
+            ],
         )
         live = Listing(url=base + "31", content=content + "\nBuild Python APIs.")
         old = Listing(url=base + "32", content=content.replace("12-27", "12-26"))
         prepared = prepare_documents(
             request, {("LinkedIn", "31"): live, ("LinkedIn", "32"): old}
         )
-        self.assertEqual(len(prepared.documents), 30)
+        self.assertEqual(len(prepared.documents), 90)
+        self.assertEqual(
+            sum(doc.source == "LinkedIn" for doc in prepared.documents), 30
+        )
         self.assertIn(live.content, [doc.content for doc in prepared.documents])
         self.assertNotIn(old.url, [doc.url for doc in prepared.documents])
 

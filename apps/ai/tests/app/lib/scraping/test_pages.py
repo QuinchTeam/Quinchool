@@ -158,7 +158,7 @@ class PageReaderTest(IsolatedAsyncioTestCase):
                         "Content-Length": str(MAX_PAGE_BYTES + 1),
                     },
                 ),
-                JOBSTREET + "4": httpx.Response(200, html="<h1>Sign in</h1>"),
+                JOBSTREET + "4": httpx.Response(200, html="<p>Listing unavailable</p>"),
                 JOBSTREET + "6": httpx.Response(429),
             }
         )
@@ -247,6 +247,50 @@ class PageReaderTest(IsolatedAsyncioTestCase):
         self.assertNotIn(JOBSTREET + "13", self.requests)
         self.assertTrue(all("?" not in url for url in self.requests))
         self.assertIn("1 of 2", issues[0].message)
+
+    async def test_jobstreet_keeps_linked_cards_before_a_verification_page(self):
+        board = "https://ph.jobstreet.com"
+        self.responses[board + "/fullstack-jobs"] = httpx.Response(
+            200,
+            html="""
+              <article data-job-id="31">
+                <h3><a href="/job/31?origin=cardTitle&amp;type=standard">Tech Lead – Full Stack</a></h3>
+                <span data-automation="jobCompany">enablesGROUP</span>
+                <span data-automation="jobLocation">Ortigas, Metro Manila (Hybrid)</span>
+                <span data-automation="jobListingDate">17h ago</span>
+              </article>
+            """,
+        )
+        self.responses[board + "/.net-developer-jobs"] = httpx.Response(
+            200, html="<title>Just a moment...</title>"
+        )
+        pages, issues = await read_listing_pages(search(providers=["codex"]))
+        self.assertEqual(self.requests[-1], board + "/.net-developer-jobs")
+        self.assertEqual(list(pages), [("JobStreet", "31")])
+        card = pages["JobStreet", "31"]
+        self.assertEqual(card.url, JOBSTREET + "31")
+        self.assertIn("Title: Tech Lead – Full Stack", card.content)
+        self.assertIn("Company: enablesGROUP", card.content)
+        self.assertIn("Posting age: 17h ago | Snapshot:", card.content)
+        self.assertIn("sign-in or verification", issues[0].message)
+
+    async def test_jobstreet_prioritizes_fresh_cards_over_a_full_batch_of_links(self):
+        self.responses["https://ph.jobstreet.com/.net-developer-jobs"] = httpx.Response(
+            200,
+            html="""
+              <article><a href="/job/31">.Net Developer (SQL)</a>
+                <span data-automation="jobListingDate">57m ago</span></article>
+            """,
+        )
+        self.responses[JOBSTREET + "31"] = httpx.Response(200, html="<h1>Sign in</h1>")
+        urls = [JOBSTREET + str(i) for i in range(1, 31)]
+        pages, issues = await read_listing_pages(search(*urls, providers=["codex"]))
+        self.assertEqual(
+            [url for url in self.requests if url.startswith(JOBSTREET)],
+            [JOBSTREET + "31"],
+        )
+        self.assertIn(".Net Developer (SQL)", pages["JobStreet", "31"].content)
+        self.assertIn("sign-in or verification", issues[0].message)
 
     async def test_linkedin_reads_the_public_card_and_same_id_description_once(self):
         detail = LINKEDIN + "software-engineer-31"

@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import final, override
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
@@ -14,6 +14,7 @@ from app.modules.jobs_scraper.schemas import (
     DiscoveredJob,
     JobExtraction,
     JobScraperConfig,
+    JobSourceIssue,
     Listing,
     OnScanStep,
     PreparedScan,
@@ -24,6 +25,87 @@ from app.modules.jobs_scraper.service import classify_scanned_jobs, scan_jobs
 
 
 class AutomaticScanTest(IsolatedAsyncioTestCase):
+    async def test_empty_search_reports_agent_and_board_failures(self):
+        blocked = JobSourceIssue(source="JobStreet", message="HTTP 403")
+        for timeouts, expected in (
+            ([], "no individual job links"),
+            (["JobStreet"], "Search timed out"),
+        ):
+            request = ScanRequest(
+                discovery="automatic",
+                providers=["codex"],
+                config=JobScraperConfig(sources=["JobStreet"]),
+                timed_out_sources=timeouts,
+            )
+            with patch(
+                "app.modules.jobs_scraper.service.read_listing_pages",
+                return_value=({}, [blocked]),
+            ):
+                result = await scan_jobs(request, datetime.now(UTC))
+            notes = " ".join(issue.message for issue in result.source_issues)
+            self.assertIn(expected, notes)
+            self.assertIn("HTTP 403", notes)
+
+    async def test_jobstreet_denial_keeps_indexed_cards_across_levels_and_stacks(self):
+        titles = [
+            "Senior Full-Stack Developer",
+            "Sr. Software Engineer",
+            "Fullstack Java Developer - VueJS & React",
+            ".Net Developer (SQL)",
+            ".Net Developer (ASAP Joiner)",
+            "Tech Lead – Full Stack",
+            "Learning Tech Software Developer (Instructional Design & AI Learning Solutions)",
+            "Junior Application Developer",
+            "Mid Software Engineer",
+        ]
+        request = ScanRequest.model_validate(
+            {
+                "discovery": "automatic",
+                "providers": ["codex"],
+                "config": {
+                    "sources": ["JobStreet"],
+                    "roles": ["Mobile Developer"],
+                    "excludedLevels": ["Junior", "Mid", "Senior", "Lead"],
+                    "excludedTechnologies": ["Java", ".NET"],
+                    "philippinesWorkModes": ["Remote"],
+                },
+                "listings": [
+                    {
+                        "url": f"https://ph.jobstreet.com/job/{i}?origin=cardTitle&type=standard",
+                        "content": f"Title: {title}\nLocation: Bonifacio Global City, Metro Manila (Hybrid)\nPosting age: 57m ago",
+                    }
+                    for i, title in enumerate(titles, 1)
+                ],
+            }
+        )
+        paths = []
+
+        def respond(req):
+            paths.append(req.url.path)
+            if req.url.path == "/robots.txt":
+                return httpx.Response(200, text="User-agent: *\nAllow: /")
+            return httpx.Response(403)
+
+        client = httpx.AsyncClient
+        with (
+            patch(
+                "app.lib.scraping.pages.httpx.AsyncClient",
+                side_effect=lambda **kwargs: client(
+                    transport=httpx.MockTransport(respond), **kwargs
+                ),
+            ),
+            patch("app.lib.scraping.pages.asyncio.sleep", new_callable=AsyncMock),
+        ):
+            result = await scan_jobs(request, datetime.now(UTC))
+        self.assertEqual(len(paths), 2)
+        self.assertIn("HTTP 403", result.source_issues[0].message)
+        self.assertEqual([job.title for job in result.jobs], titles)
+        self.assertTrue(all(job.classification == "POTENTIAL" for job in result.jobs))
+        self.assertTrue(all(job.posted_date is None for job in result.jobs))
+        self.assertTrue(all(job.work_mode == "Hybrid" for job in result.jobs))
+        self.assertIn("Java", result.jobs[2].matched_skills)
+        self.assertIn(".NET", result.jobs[3].matched_skills)
+
     async def test_philippine_boards_qualify_without_a_city(self):
         request = ScanRequest(
             discovery="automatic",

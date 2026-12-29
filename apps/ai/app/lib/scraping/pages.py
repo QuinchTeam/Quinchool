@@ -67,9 +67,16 @@ RESULT_PATHS: dict[JobSource, tuple[str, ...]] = {
     ),
     "JobStreet": (
         "/software-engineer-jobs",
+        "/fullstack-jobs",
+        "/.net-developer-jobs",
+        "/java-developer-jobs",
         "/software-developer-jobs",
         "/programmer-jobs",
         "/full-stack-developer-jobs",
+        "/tech-lead-jobs",
+        "/frontend-developer-jobs",
+        "/backend-developer-jobs",
+        "/application-developer-jobs",
         "/web-developer-jobs",
         "/data-engineer-jobs",
         "/automation-engineer-jobs",
@@ -323,7 +330,7 @@ async def _read_board(
                 _select_cards, source, listings, targets, results, now
             )
             pages.update(selected)
-            if source == "LinkedIn":
+            if source in {"LinkedIn", "JobStreet"}:
                 prioritized = {
                     key: card.url
                     for key, card in selected.items()
@@ -450,7 +457,9 @@ async def read_listing_pages(
             },
         )
         if results["blockedCount"]:
-            message = f"{_blocked_reason(results)}. Kept available results."
+            message = f"{_blocked_reason(results)}."
+            if total:
+                message += " Kept available results."
         elif (total and counts["disallowedCount"] == total) or (
             not total and paths and results["disallowedCount"] == len(paths)
         ):

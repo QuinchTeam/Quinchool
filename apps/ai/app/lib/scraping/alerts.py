@@ -734,7 +734,7 @@ def alert_listings(
     soup = BeautifulSoup(html, "html.parser")
     if (
         page_url
-        and get_job_source_from_url(page_url) == "LinkedIn"
+        and get_job_source_from_url(page_url) in {"LinkedIn", "JobStreet"}
         and any(
             heading and ACCESS_TITLE.match(heading.get_text(" ", strip=True))
             for heading in (soup.title, soup.h1)

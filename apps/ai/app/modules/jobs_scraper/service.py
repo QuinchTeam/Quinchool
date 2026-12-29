@@ -60,10 +60,7 @@ async def _documents(
             else prepare_documents(request, pages)
         )
         prepared.checked_at = checked_at
-        reported = {issue.source for issue in issues}
-        prepared.source_issues = [
-            issue for issue in prepared.source_issues if issue.source not in reported
-        ] + issues
+        prepared.source_issues.extend(issues)
         annotate(
             scanId=request.scan_id,
             documentCount=len(prepared.documents),

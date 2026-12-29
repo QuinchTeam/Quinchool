@@ -245,17 +245,26 @@ def prepare_documents(
             if not is_developer_job(facts.title, document.content):
                 return 3, "", False
             day = dates.posted or dates.updated or dates.created or ""
-            live = document.source == "LinkedIn" and pages is not None and key in pages
+            live = (
+                document.source in {"LinkedIn", "JobStreet"}
+                and pages is not None
+                and key in pages
+            )
             return 4, day, live
 
         # Resolve duplicate and conflicting dates before applying the per-board cap.
         ordered = sorted(documents.items(), key=rank, reverse=True)
         counts = dict.fromkeys(sources, 0)
         documents = {}
+        overflow = []
         for key, document in ordered:
             if counts[document.source] < MAX_JOBS_PER_SOURCE:
                 counts[document.source] += 1
                 documents[key] = document
+            elif request.search_boards and request.mode == "rule-based":
+                overflow.append((key, document))
+        spare = len(sources) * MAX_JOBS_PER_SOURCE - len(documents)
+        documents.update(overflow[:spare])
     issues = [
         JobSourceIssue(
             source=source,
@@ -266,6 +275,8 @@ def prepare_documents(
                 if source in request.failed_sources
                 else "No additional details found. Saved jobs were left unchanged."
                 if request.refresh
+                else "Agent search found no individual job links."
+                if request.search_boards
                 else "No individual job links found. No posting dates to check."
             ),
         )
