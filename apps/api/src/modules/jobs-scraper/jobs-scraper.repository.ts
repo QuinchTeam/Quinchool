@@ -99,10 +99,6 @@ function toScanStatus(config: {
 export class JobsScraperRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getConfig(userId: string): Promise<JobScraperConfig> {
-    return toJobScraperConfig(await this.upsertConfigRow(userId));
-  }
-
   async saveConfig(
     userId: string,
     config: JobScraperConfig,
@@ -261,17 +257,17 @@ export class JobsScraperRepository {
   async startScan(
     userId: string,
     scanId: string,
-    config: JobScraperConfig,
     options: ScanOptions,
     parent?: string,
   ): Promise<boolean> {
+    await this.upsertConfigRow(userId);
     const started = new Date();
     const search =
       options.discovery === "codex" || options.discovery === "automatic";
     const targets = options.refresh
       ? (
           await Promise.all(
-            config.sources.map((source) =>
+            JOB_SOURCES.map((source) =>
               this.prisma.scrapedJob.findMany({
                 where: {
                   userId,
@@ -295,14 +291,13 @@ export class JobsScraperRepository {
     const request = {
       ...options,
       ...(targets && { targets }),
-      config: targets
-        ? {
-            ...config,
-            sources: config.sources.filter((source) =>
-              targets.some((t) => t.source === source),
-            ),
-          }
-        : config,
+      config: {
+        sources: targets
+          ? JOB_SOURCES.filter((source) =>
+              targets.some((target) => target.source === source),
+            )
+          : [...JOB_SOURCES],
+      },
       scanId,
       scannedAt: started.toISOString(),
     };

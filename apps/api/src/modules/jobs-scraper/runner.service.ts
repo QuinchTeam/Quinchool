@@ -322,7 +322,11 @@ export class RunnerService {
     if (!("documents" in prepared))
       throw new ConflictException("Unexpected discovery task.");
     recordScan(scanId, traceparent);
-    const result = await this.scans.grade(row.scanRequest, prepared, evidence);
+    const result = await this.scans.grade(
+      scanRequestSchema.parse(row.scanRequest),
+      prepared,
+      evidence,
+    );
     if (!(await this.scans.save(userId, scanId, lease, result, id))) {
       throw new ConflictException(
         "Scan already completed, expired or cancelled.",

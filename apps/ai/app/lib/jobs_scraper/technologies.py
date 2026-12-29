@@ -97,12 +97,15 @@ _PATTERNS = {
 }
 
 
-def extract_skills(text: str, tags: list[str]) -> list[str]:
+def extract_skills(text: str) -> list[str]:
     skills = [name for name, pattern in _PATTERNS.items() if pattern.search(text)]
-    for tag in (*_NAMES, *tags):
-        if not text_matches_criterion(text, tag):
-            continue
-        if any(pattern.fullmatch(tag) for pattern in _PATTERNS.values()):
-            continue
-        skills.append(tag)
+    skills.extend(name for name in _NAMES if text_matches_criterion(text, name))
+    # Custom tags extend the extractor vocabulary. They never control eligibility.
+    for line in re.findall(r"(?im)^skills:[ \t]*([^\n]{1,300})", text)[:5]:
+        for value in re.split(r"[,;|]", line)[:30]:
+            tag = value.strip()
+            if 0 < len(tag) <= 80 and not any(
+                pattern.fullmatch(tag) for pattern in _PATTERNS.values()
+            ):
+                skills.append(tag)
     return list({name.casefold(): name for name in skills}.values())

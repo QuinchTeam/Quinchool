@@ -106,7 +106,6 @@ export class JobsScraperService {
   }
 
   async start(userId: string, options: ScanOptions) {
-    const config = await this.repository.getConfig(userId);
     const search =
       options.discovery === "codex" || options.discovery === "automatic";
     if (options.mode === "agentic" || search) {
@@ -120,7 +119,6 @@ export class JobsScraperService {
         const accepted = await this.repository.startScan(
           userId,
           scanId,
-          config,
           options,
           traceparent(),
         );

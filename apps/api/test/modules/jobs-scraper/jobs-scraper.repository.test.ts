@@ -6,9 +6,56 @@ import type { PrismaService } from "../../../src/core/database/prisma/prisma.ser
 import { JobsScraperRepository } from "../../../src/modules/jobs-scraper/jobs-scraper.repository";
 import {
   DEFAULT_JOB_SCRAPER_CONFIG,
+  JOB_SOURCES,
   manilaDay,
+  scanOptionsSchema,
   type ScannedJob,
 } from "../../../src/modules/jobs-scraper/jobs-scraper.contract";
+
+test("scan requests contain only server-selected boards regardless of saved preferences", async () => {
+  const requests: unknown[] = [];
+  const repository = new JobsScraperRepository({
+    jobScraperConfig: {
+      upsert: async () => ({
+        ...DEFAULT_JOB_SCRAPER_CONFIG,
+        sources: ["LinkedIn"],
+        excludedLevels: ["Junior", "Mid", "Senior", "Lead"],
+        requiredTechnologies: ["CustomDB"],
+      }),
+      updateMany: async ({
+        data,
+      }: {
+        data: { scanRequest: { config: unknown } };
+      }) => {
+        requests.push(data.scanRequest.config);
+        return { count: 1 };
+      },
+    },
+    scrapedJob: {
+      findMany: async ({ where }: { where: { source: string } }) =>
+        where.source === "JobStreet"
+          ? [
+              {
+                source: where.source,
+                title: "Tech Lead – Full Stack",
+                url: "https://ph.jobstreet.com/job/123",
+              },
+            ]
+          : [],
+    },
+  } as unknown as PrismaService);
+  for (const refresh of [false, true]) {
+    await repository.startScan(
+      "owner",
+      "scan",
+      scanOptionsSchema.parse({ discovery: "codex", refresh }),
+    );
+  }
+  assert.deepEqual(requests, [
+    { sources: JOB_SOURCES },
+    { sources: ["JobStreet"] },
+  ]);
+});
 
 test("only the poll that expires a scan reports the failure to Sentry", async () => {
   const scanId = "12345678-1111-4222-8333-123456789abc";

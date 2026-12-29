@@ -22,7 +22,6 @@ from app.modules.jobs_scraper.schemas import (
     DiscoveredJob,
     JobDocument,
     JobExtraction,
-    JobScraperConfig,
     JobSourceIssue,
     ListingFacts,
     PotentialJob,
@@ -52,7 +51,6 @@ def quoted_facts(value: object, document: JobDocument) -> ListingFacts:
 def _candidate(
     facts: ListingFacts,
     document: JobDocument,
-    config: JobScraperConfig,
     now: datetime,
     search_results: bool,
     *,
@@ -89,9 +87,7 @@ def _candidate(
         )
     ):
         employment = match[0]
-    skills = extract_skills(
-        text, [*config.required_technologies, *config.excluded_technologies]
-    )
+    skills = extract_skills(text)
     country = (
         "Philippines"
         if accepts_philippine_applicants(document, facts)
@@ -240,7 +236,6 @@ async def extract_jobs(
         candidate = _candidate(
             facts,
             document,
-            request.config,
             now,
             request.search_results,
             scan_id=request.scan_id,

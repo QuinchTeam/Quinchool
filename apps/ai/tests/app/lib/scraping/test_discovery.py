@@ -6,6 +6,7 @@ from app.lib.jobs_scraper.rules import is_developer_job
 from app.lib.scraping.discovery import normalize_job_url, prepare_documents
 from app.modules.jobs_scraper.schemas import (
     DEFAULT_JOB_SCRAPER_CONFIG,
+    JobScraperConfig,
     Listing,
     ScanRequest,
 )
@@ -201,19 +202,22 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
     async def test_unverified_locations_survive_and_skills_ignore_preferences(
         self,
     ):
-        config = DEFAULT_JOB_SCRAPER_CONFIG.model_copy(
-            update={
-                "required_technologies": ["CustomDB"],
-                "excluded_technologies": ["Java"],
+        config = JobScraperConfig.model_validate(
+            {
+                "sources": ["LinkedIn"],
+                "requiredTechnologies": ["PersonalDB"],
+                "excludedTechnologies": ["Java"],
+                "excludedLevels": ["Senior"],
             }
         )
+        self.assertEqual(config.model_dump(), {"sources": ["LinkedIn"]})
         request = ScanRequest(
             config=config,
             discovery="automatic",
             listings=[
                 Listing(
                     url=f"https://ph.linkedin.com/jobs/view/{i}",
-                    content=f"Title: Senior AI Engineer\nPosted: 2026-12-24\n{location}\nOnsite. Next JS, ReactJS, Node.js, CustomDB, Java, C++, NoSQL",
+                    content=f"Title: Senior AI Engineer\nPosted: 2026-12-24\n{location}\nOnsite. Next JS, ReactJS, Node.js, PersonalDB, Java, C++, NoSQL\nSkills: CustomDB; ReactJS",
                 )
                 for i, location in enumerate(
                     [
@@ -251,6 +255,8 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
             )
             self.assertNotIn("SQL", job.matched_skills)
             self.assertNotIn("JavaScript", job.matched_skills)
+            self.assertNotIn("PersonalDB", job.matched_skills)
+            self.assertNotIn("ReactJS", job.matched_skills)
 
     async def test_nationwide_jobs_use_philippine_dates_and_keep_location_evidence(
         self,

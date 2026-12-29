@@ -3,6 +3,7 @@ import { test } from "vite-plus/test";
 import { emptyFilters } from "../../../../../src/features/jobs-scraper/matching/criteria.ts";
 import {
   getJobMatch,
+  jobSkills,
   matchesFilters,
 } from "../../../../../src/features/jobs-scraper/matching/job-match.pure.ts";
 import type { JobScraperConfig } from "../../../../../src/features/jobs-scraper/schemas/job-scraper-config.ts";
@@ -78,6 +79,25 @@ test("explicit exclusions override credit in their category", () => {
     result.factors.filter((f) => !f.credit).map((f) => f.detail),
     ["Excluded Senior", "Excluded C++"],
   );
+});
+
+test("custom stack preferences match saved text without a rescan or changing extracted skills", () => {
+  const saved = {
+    ...job,
+    title: "Senior VueJS Developer",
+    summary: "Build services with CustomDB and JavaScript.",
+    matchedSkills: ["JavaScript"],
+  };
+  const preferred = ["Vue.js", "CustomDB", "Java"];
+  const filters = { ...emptyFilters, requiredTechnologies: preferred };
+  assert.equal(getJobMatch(saved, filters).percent, 67);
+  assert.deepEqual(
+    [...jobSkills(saved, preferred).values()],
+    ["JavaScript", "Vue.js", "CustomDB"],
+  );
+  assert.ok(!matchesFilters(saved, { ...filters, excludedLevels: ["Senior"] }));
+  assert.ok(matchesFilters(saved, emptyFilters));
+  assert.deepEqual(saved.matchedSkills, ["JavaScript"]);
 });
 
 test("empty settings give a finite score and no categories", () => {

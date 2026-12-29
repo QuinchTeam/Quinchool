@@ -124,6 +124,17 @@ test("scanId and scannedAt are optional", () => {
   assert.equal(parsed.data!.scanId, undefined);
 });
 
+test("legacy requests drop personal preferences before discovery and grading", () => {
+  const { config } = scanRequestSchema.parse({
+    config: { ...validConfig, sources: [...JOB_SOURCES] },
+  });
+  assert.deepEqual(config, { sources: JOB_SOURCES });
+  assert.deepEqual(
+    scanRequestSchema.parse({ config: { sources: ["JobStreet"] } }).config,
+    { sources: ["JobStreet"] },
+  );
+});
+
 test("forwards the AI service's own wording and retryable status", () => {
   const failure = mapScanFailure(503, {
     error: "The embedded browser is unavailable.",

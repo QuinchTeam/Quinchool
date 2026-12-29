@@ -195,7 +195,13 @@ export const scanRequestSchema = z.object({
     .array(options.shape.listings.unwrap().element)
     .max(90)
     .default([]),
-  config: jobScraperConfigSchema,
+  config: z.object({
+    sources: z
+      .array(z.enum(JOB_SOURCES))
+      .min(1)
+      .max(JOB_SOURCES.length)
+      .default([...JOB_SOURCES]),
+  }),
   scanId: z.string().min(1).optional(),
   scannedAt: z.iso.datetime({ offset: true }).optional(),
 });

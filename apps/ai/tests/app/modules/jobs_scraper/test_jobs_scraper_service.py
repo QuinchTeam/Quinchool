@@ -226,10 +226,13 @@ class JobsScraperTest(IsolatedAsyncioTestCase):
                 "summary": "Requires Java.",
             }
         )
-        config = self.config.model_copy(
-            update={
-                "excluded_technologies": ["Java"],
-                "required_technologies": ["React"],
+        config = JobScraperConfig.model_validate(
+            {
+                "sources": self.config.sources,
+                "excludedTechnologies": ["Java"],
+                "requiredTechnologies": ["React"],
+                "includedLevels": ["Junior"],
+                "excludedLevels": ["Senior"],
             }
         )
         self.assertEqual(get_job_rejection_reasons(java_job, config, self.now), [])

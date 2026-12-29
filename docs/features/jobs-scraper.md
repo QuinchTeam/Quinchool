@@ -10,7 +10,7 @@ Above the saved jobs, select one or two boards or choose **All sources**. Each c
 
 Use the info icon to open a left-side sheet with the full date history, match breakdown, skills, review notes and captured text. The sheet loads the saved description from the owner-scoped `GET /jobs-scraper/jobs/:id` endpoint. The other icons open the source and generate a tailored resume. In **Review scan**, the sheet also lets you change the verdict.
 
-**Settings** groups connected agents, list filters and match preferences. Agent selections and filters save automatically on this device for the current account. Saved preferences affect scores. Filters start clear and only affect the list. Use **Apply preferences** to copy preferences into filters. A job needs any match within each active group, with exclusions taking priority. **Clear filters** restores the full list.
+**Settings** groups connected agents, list filters and match preferences. Agent selections and filters save automatically on this device for the current account. The browser uses saved preferences for scores and filters for the visible list. Scans and detail lookups run across all seniority levels, roles, stacks and work modes within the Philippine developer search. The API keeps personal preferences out of scan requests. Use **Apply preferences** to copy preferences into filters. A job needs any match within each active group, with exclusions taking priority. **Clear filters** restores the full list.
 
 ## One scan
 
@@ -46,7 +46,7 @@ Automatic scans send HTML from up to five regular files modified in the last 24 
 Open the job details and tap the percentage to see how its details match your current preferences. Editing preferences updates the score immediately, including on older jobs. Each configured category carries equal weight.
 
 - A matching role, seniority and location with work mode each earn full credit for their category.
-- The stack earns the fraction of preferred technologies confirmed in the saved skills. Two of four earns half credit.
+- The stack earns the fraction of preferred technologies found in the saved skills, title or summary. The extractor records known technologies and explicitly listed skills independently of your preferences. Two of four earns half credit.
 - An excluded level or technology earns zero for that category. Unconfirmed details earn no points. With no preferences the card shows 0% and prompts you to set preferences.
 
 The percentage measures confirmed fit. Scan eligibility also considers the source and date window. Manual decisions and scan verdicts stay independent of the score.
@@ -65,7 +65,7 @@ Linux installs a private copy. Run `pnpm runner:install` again to refresh that c
 
 ## Execution and recovery
 
-`POST /jobs-scraper/scans` persists one active scan, preferences and deadline
+`POST /jobs-scraper/scans` persists one active scan, its boards, options and deadline
 before returning 202. Automatic search first leases discovery to the selected computer. The API accepts the returned URLs and snippets only for that active lease, then releases it. Only the scan ID enters the queue. A consumer claims the
 scan once. Local Nest invokes the same consumer directly. Web polls the authenticated status endpoint every three seconds and reloads the list on completion. A missed refresh keeps the last known progress visible. Closing the browser does not cancel the job.
 

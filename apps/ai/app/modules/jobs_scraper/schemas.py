@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable
 from datetime import date, datetime
 from typing import Annotated, ClassVar, Literal
 from urllib.parse import urlparse
@@ -41,9 +41,6 @@ ReviewedWorkMode = Literal["Remote", "Hybrid", "Onsite", "Unclear"]
 JobClassification = Literal["MATCH", "POTENTIAL", "REJECTED"]
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-Criterion = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
-]
 
 
 class CamelModel(BaseModel):
@@ -54,35 +51,13 @@ class CamelModel(BaseModel):
     )
 
 
-def unique_strings(values: Iterable[str]) -> list[str]:
-    seen: set[str] = set()
-    result: list[str] = []
-
-    for value in values:
-        key = value.lower()
-
-        if key not in seen:
-            seen.add(key)
-            result.append(value)
-
-    return result
-
-
 class JobScraperConfig(CamelModel):
-    # Custom tags extend the extractor vocabulary. They never control eligibility.
-    required_technologies: Annotated[list[Criterion], Field(max_length=30)] = []
-    excluded_technologies: Annotated[list[Criterion], Field(max_length=30)] = []
     sources: Annotated[list[JobSource], Field(min_length=1)]
 
-    @field_validator(
-        "required_technologies",
-        "excluded_technologies",
-        "sources",
-        mode="after",
-    )
+    @field_validator("sources", mode="after")
     @classmethod
-    def _dedupe(cls, value: list[str]) -> list[str]:
-        return unique_strings(value)
+    def _dedupe(cls, value: list[JobSource]) -> list[JobSource]:
+        return list(dict.fromkeys(value))
 
 
 DEFAULT_JOB_SCRAPER_CONFIG = JobScraperConfig(sources=list(JOB_SOURCES))

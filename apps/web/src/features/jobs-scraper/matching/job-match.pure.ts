@@ -33,19 +33,32 @@ export function normalizeTerm(value: string) {
 }
 
 // Match whole terms so Java doesn't match JavaScript and C++ stays literal.
+function hasTerm(value: string, key: string) {
+  const start = /^\w/.test(key) ? "\\b" : "";
+  const end = /\w$/.test(key) ? "\\b" : "";
+  return (
+    key &&
+    new RegExp(start + key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + end).test(
+      value,
+    )
+  );
+}
+
 function findTerm(text: string, terms: string[]) {
   const value = normalizeTerm(text);
-  return terms.find((term) => {
-    const key = normalizeTerm(term);
-    const start = /^\w/.test(key) ? "\\b" : "";
-    const end = /\w$/.test(key) ? "\\b" : "";
-    return (
-      key &&
-      new RegExp(start + key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + end).test(
-        value,
-      )
-    );
-  });
+  return terms.find((term) => hasTerm(value, normalizeTerm(term)));
+}
+
+export function jobSkills(job: JobDetails, preferred: string[]) {
+  const skills = new Map(
+    job.matchedSkills.map((name) => [normalizeTerm(name), name]),
+  );
+  const text = normalizeTerm(job.title + "\n" + job.summary);
+  for (const name of preferred) {
+    const key = normalizeTerm(name);
+    if (!skills.has(key) && hasTerm(text, key)) skills.set(key, name);
+  }
+  return skills;
 }
 
 // Current preferences can change after a scan. Keep fit independent of the saved verdict.
@@ -102,7 +115,6 @@ export function getJobMatch(job: JobDetails, config: JobScraperConfig) {
   }
 
   const required = [...new Set(config.requiredTechnologies.map(normalizeTerm))];
-  const skills = new Set(job.matchedSkills.map(normalizeTerm));
   const excludedSkill = findTerm(
     [job.title, job.summary, ...job.matchedSkills].join("\n"),
     config.excludedTechnologies,
@@ -110,6 +122,7 @@ export function getJobMatch(job: JobDetails, config: JobScraperConfig) {
   if (excludedSkill) {
     exclude("Stack", excludedSkill);
   } else if (required.length) {
+    const skills = jobSkills(job, config.requiredTechnologies);
     const count = required.filter((skill) => skills.has(skill)).length;
     factors.push({
       label: "Stack",

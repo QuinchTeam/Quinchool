@@ -16,7 +16,7 @@ import {
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { JOB_CLASSIFICATION_LABELS } from "../../constants/jobs";
 import { useJobDetails } from "../../hooks/use-jobs-scraper.query";
-import { normalizeTerm } from "../../matching/job-match.pure";
+import { jobSkills, normalizeTerm } from "../../matching/job-match.pure";
 import type { SavedJob } from "../../types/jobs";
 import { formatAge, formatDate, formatDateTime } from "../../utils/dates";
 import type { JobCardProps } from "./job-card";
@@ -33,7 +33,7 @@ export function JobDetails({
   resumeDisabled,
 }: JobCardProps & { location: string }) {
   const requiredStack = new Set(config.requiredTechnologies.map(normalizeTerm));
-  const stack = job.matchedSkills
+  const stack = [...jobSkills(job, config.requiredTechnologies).values()]
     .map((skill) => ({
       isMatch: requiredStack.has(normalizeTerm(skill)),
       skill,

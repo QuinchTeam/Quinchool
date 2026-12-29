@@ -2,7 +2,7 @@ from datetime import datetime
 from unittest import TestCase
 
 from app.lib.scraping.listings import parse_listing
-from app.modules.jobs_scraper.schemas import DEFAULT_JOB_SCRAPER_CONFIG, JobDocument
+from app.modules.jobs_scraper.schemas import JobDocument
 from app.modules.jobs_scraper.strategies import _candidate
 
 
@@ -25,7 +25,6 @@ class JobsScraperStrategiesTest(TestCase):
         candidate = _candidate(
             facts,
             document,
-            DEFAULT_JOB_SCRAPER_CONFIG,
             datetime.fromisoformat("2026-12-26T12:00:00+08:00"),
             search_results=False,
         )
@@ -59,7 +58,6 @@ class JobsScraperStrategiesTest(TestCase):
         candidate = _candidate(
             parse_listing(document),
             document,
-            DEFAULT_JOB_SCRAPER_CONFIG,
             datetime.fromisoformat("2026-12-26T12:00:00+08:00"),
             search_results=False,
         )
