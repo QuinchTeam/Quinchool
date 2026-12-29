@@ -177,13 +177,18 @@ test("OnlineJobs.ph lead searches allow missing location evidence", () => {
   }
 });
 
-test("JobStreet searches the Philippine host without requiring a location keyword", async () => {
+test("JobStreet reads indexed Philippine result cards without restricting the page date", async () => {
   const input = { sources: ["JobStreet"] };
   const prompt = searchPrompt(input);
   assert.match(prompt, /Location evidence is optional for JobStreet/);
+  assert.match(prompt, /ph\.jobstreet\.com\/fullstack-jobs/);
+  assert.match(
+    prompt,
+    /Keep the title and individual link even if there is no date/,
+  );
   for (const query of JSON.parse(prompt.split("\n").at(-1))) {
-    assert.match(query, /^site:ph\.jobstreet\.com\/job\//);
-    assert.doesNotMatch(query, /Philippines|Manila/);
+    assert.match(query, /^site:ph\.jobstreet\.com /);
+    assert.doesNotMatch(query, /Philippines|Manila|after:/);
   }
   const result = await searchAgents(
     input,
@@ -203,6 +208,125 @@ test("JobStreet searches the Philippine host without requiring a location keywor
     result.listings.map((job) => job.url),
     ["https://ph.jobstreet.com/job/2"],
   );
+});
+
+test("JobStreet broadens a sparse dated search and enriches every level by ID", async () => {
+  const base = "https://ph.jobstreet.com/job/";
+  const titles = [
+    "Senior Full-Stack Developer",
+    "Sr. Software Engineer",
+    "Fullstack Java Developer - VueJS & React",
+    ".Net Developer (SQL)",
+    "Tech Lead – Full Stack",
+    "Mid Web Developer",
+    "Junior Programmer",
+  ];
+  const cards = titles.map((title, i) => ({
+    url: base + (100 + i) + "?origin=cardTitle&type=standard",
+    content:
+      "Title: " +
+      title +
+      (i ? "\nPosting age: 57m ago" : "\nPosted: 2026-12-29"),
+  }));
+  const prompts = [];
+  const result = await searchAgents(
+    {
+      sources: ["JobStreet"],
+      roles: ["personal role"],
+      includedLevels: ["personal level"],
+      excludedLevels: ["Senior", "Lead", "Mid", "Junior"],
+      excludedTechnologies: ["personal stack"],
+      scannedAt: "2026-12-29T07:23:00Z",
+    },
+    ["codex"],
+    async (_, query) => {
+      prompts.push(searchPrompt(query));
+      if (query.targets)
+        return batch(
+          ...query.targets.map(({ url, title, id }) => ({
+            url,
+            content:
+              "Title: " +
+              title +
+              "\nCompany: Company " +
+              id +
+              "\nPosted: 2026-12-29",
+          })),
+        );
+      if (query.broaden)
+        return batch(...cards, {
+          url: "https://ph.jobstreet.com/fullstack-jobs",
+          content: "Title: Category",
+        });
+      return batch(cards[0]);
+    },
+    new AbortController().signal,
+  );
+  assert.deepEqual(
+    result.stats[0].attempts.map((attempt) => attempt.phase),
+    ["initial", "broaden", "details"],
+  );
+  assert.match(prompts[1], /\.NET developer.*Java developer.*VueJS.*tech lead/);
+  for (const prompt of prompts)
+    assert.doesNotMatch(prompt, /personal |excludedLevels|includedLevels/);
+  assert.equal(result.listings.length, titles.length);
+  for (const [index, title] of titles.entries()) {
+    const id = 100 + index;
+    const row = result.listings.find((job) => job.url === base + id);
+    assert.equal(row.content.split("\n")[0], "Title: " + title);
+    assert.ok(row.content.includes("Company: Company " + id));
+  }
+});
+
+test("a JobStreet timeout gets one short search and can still enrich its links", async () => {
+  const link = "https://ph.jobstreet.com/job/123";
+  const result = await searchAgents(
+    { sources: ["JobStreet"], scannedAt: "2026-12-29T07:23:00Z" },
+    ["codex"],
+    async (_, query) => {
+      if (query.targets) {
+        return batch({
+          url: link,
+          content:
+            "Title: Sr. Software Engineer\nCompany: NCS Philippines\nPosted: 2026-12-29",
+        });
+      }
+      if (!query.broaden) throw new SearchError("timeout", 3);
+      const prompt = searchPrompt(query);
+      assert.equal(JSON.parse(prompt.split("\n").at(-1)).length, 2);
+      assert.match(prompt, /2026-12-23 through 2026-12-29/);
+      return batch({ url: link, content: "Title: Sr. Software Engineer" });
+    },
+    new AbortController().signal,
+  );
+  assert.deepEqual(
+    result.stats[0].attempts.map(({ phase, outcome }) => [phase, outcome]),
+    [
+      ["initial", "timeout"],
+      ["broaden", "success"],
+      ["details", "success"],
+    ],
+  );
+  assert.equal(result.stats[0].failed, false);
+  assert.match(result.listings[0].content, /Company: NCS Philippines/);
+});
+
+test("JobStreet limits timeout retries and leaves CLI errors and deadlines alone", async () => {
+  for (const outcome of ["timeout", "cli-error", "deadline"]) {
+    const result = await searchAgents(
+      { sources: ["JobStreet"] },
+      ["codex"],
+      async () => {
+        throw new SearchError(outcome);
+      },
+      new AbortController().signal,
+    );
+    assert.equal(
+      result.stats[0].attempts.length,
+      outcome === "timeout" ? 2 : 1,
+    );
+    assert.equal(result.listings, null);
+  }
 });
 
 test("a full undated LinkedIn batch also looks for indexed cards with matching IDs", async () => {
