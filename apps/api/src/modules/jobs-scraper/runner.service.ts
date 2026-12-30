@@ -180,7 +180,7 @@ export class RunnerService {
           );
           return {
             url: job.url,
-            content: [...lines].join("\n").slice(0, 6000),
+            content: [...lines].join("\n").slice(0, 30_000),
           };
         });
     }

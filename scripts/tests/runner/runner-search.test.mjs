@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  detailHost,
   discoverBoards,
   SearchError,
   searchAgents,
@@ -96,6 +97,134 @@ const batch = (...results) => ({
   results,
   searches: 1,
   returned: results.length,
+});
+
+test("page reads are limited to the verified board and job ID during detail lookup", () => {
+  const query = {
+    sources: ["LinkedIn"],
+    targets: [
+      {
+        id: "123",
+        url: "https://ph.linkedin.com/jobs/view/frontend-123?trackingId=abc",
+        title: "Frontend",
+      },
+    ],
+  };
+  assert.equal(detailHost(query), "www.linkedin.com");
+  assert.equal(detailHost({ sources: query.sources }), undefined);
+  assert.equal(detailHost({ ...query, dateOnly: true }), undefined);
+  const prompt = searchPrompt(query);
+  assert.match(prompt, /complete visible job description/);
+  assert.match(prompt, /www\.linkedin\.com\/jobs\/view\/frontend-123/);
+  assert.doesNotMatch(prompt, /trackingId/);
+  for (const invalid of [
+    "https://www.linkedin.com/jobs/view/frontend-124",
+    "https://www.linkedin.com/jobs/view/bad%2Fpath-123",
+    "https://www.linkedin.com.example.org/jobs/view/frontend-123",
+    "https://ph.jobstreet.com/job/123",
+  ])
+    assert.throws(() =>
+      searchPrompt({
+        ...query,
+        targets: [{ ...query.targets[0], url: invalid }],
+      }),
+    );
+});
+
+test("a completed fetch can supply a long description only on a targeted detail pass", () => {
+  const query = {
+    ...criteria,
+    targets: [{ url, title: "Developer", id: "123" }],
+  };
+  const events = [
+    {
+      type: "assistant",
+      message: {
+        content: [
+          { type: "tool_use", name: "WebFetch", id: "x", input: { url } },
+        ],
+      },
+    },
+    {
+      type: "user",
+      message: { content: [{ type: "tool_result", tool_use_id: "x" }] },
+    },
+    {
+      type: "result",
+      structured_output: {
+        listings: [
+          {
+            url,
+            title: "Developer",
+            snippet:
+              "x".repeat(9500) +
+              "\nReact, Redis and TypeScript\n" +
+              "y".repeat(25000) +
+              "\nPosted: 2026-12-27\nLocation: Manila",
+          },
+        ],
+      },
+    },
+  ]
+    .map((event) => JSON.stringify(event))
+    .join("\n");
+  const result = searchListings(events, undefined, "claude", undefined, query);
+  const content = result.results[0].content;
+  assert.equal(content.length, 30_000);
+  assert.match(
+    content,
+    /^Title: Developer\nPosted: 2026-12-27\nLocation: Manila/,
+  );
+  assert.match(content, /React, Redis and TypeScript/);
+  assert.throws(() => searchListings(events, undefined, "claude"));
+  assert.throws(() =>
+    searchListings(
+      events.replace("developer-123", "developer-456"),
+      undefined,
+      "claude",
+      undefined,
+      query,
+    ),
+  );
+  assert.throws(() =>
+    searchListings(events, undefined, "claude", undefined, {
+      ...query,
+      dateOnly: true,
+    }),
+  );
+});
+
+test("Antigravity page reads cannot substitute for discovery or date searches", () => {
+  const query = {
+    ...criteria,
+    targets: [{ url, title: "Developer", id: "123" }],
+  };
+  const events = [
+    {
+      event: "step_update",
+      step_update: { state: "DONE", step_type: "tool", tool_name: "read_url" },
+    },
+    {
+      event: "result",
+      result: {
+        status: "SUCCESS",
+        structured_output: {
+          listings: [{ url, title: "Developer", snippet: "K8s" }],
+        },
+      },
+    },
+  ]
+    .map((event) => JSON.stringify(event))
+    .join("\n");
+  const result = searchListings(events, undefined, "agy", undefined, query);
+  assert.match(result.results[0].content, /K8s/);
+  assert.throws(() => searchListings(events, undefined, "agy"));
+  assert.throws(() =>
+    searchListings(events, undefined, "agy", undefined, {
+      ...query,
+      dateOnly: true,
+    }),
+  );
 });
 
 test("enrich only the same job on the same board and keep the original snippet", async () => {
@@ -460,6 +589,28 @@ test("retry a board with only category URLs, then try dates separately", async (
   assert.equal(calls.length, 4);
   assert.match(result.listings[0].content, /Posted: 24 Dec 2026/);
   assert.match(result.listings[0].content, /Updated: 24 Dec 2026/);
+});
+
+test("late date lookups survive a full-length job description", async () => {
+  const result = await searchAgents(
+    criteria,
+    ["codex"],
+    async (_, input) => {
+      if (!input.targets) return batch(hit);
+      if (input.dateOnly)
+        return batch({ url, content: "Title: Developer\nPosted: 2026-12-24" });
+      return batch({
+        url,
+        content: "Title: Developer\nTechnologies: React\n" + "a".repeat(29_960),
+      });
+    },
+    new AbortController().signal,
+  );
+  const text = result.listings[0].content;
+  assert.ok(text.length <= 30_000);
+  assert.match(text, /Posted: 2026-12-24/);
+  assert.match(text, /Technologies: React/);
+  assert.ok(text.includes("a".repeat(29_000)));
 });
 
 test("later agents receive only unresolved IDs and dates survive long excerpts", async () => {

@@ -116,7 +116,7 @@ def _candidate(
     reasons = ["Check the original listing before applying."] if search_results else []
     if document.detail_missing:
         reasons.append(
-            "The detail page was unavailable. This lead uses saved or search results."
+            "The detail page was unavailable to the server. Verify the captured text at the source."
         )
     if dates.outcome == "conflict":
         reasons.append("The listing contains conflicting dates.")

@@ -14,6 +14,7 @@ import { constants } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import {
+  detailHost,
   SearchError,
   searchAgents,
   searchListings,
@@ -138,6 +139,7 @@ async function invoke(
     const output = join(cwd, "schema.json");
     const answer = join(cwd, "answer.json");
     await writeFile(output, search ? searchSchema : schema);
+    const host = search && detailHost(excerpt);
     const args = {
       codex: [
         "exec",
@@ -176,7 +178,10 @@ async function invoke(
         "dontAsk",
         "--tools",
         search ? "WebSearch" : "",
-        ...(search ? ["--allowedTools", "WebSearch", "--verbose"] : []),
+        ...(host ? ["WebFetch"] : []),
+        ...(search ? ["--allowedTools", "WebSearch"] : []),
+        ...(host ? ["WebFetch(domain:" + host + ")"] : []),
+        ...(search ? ["--verbose"] : []),
         "--strict-mcp-config",
         "--no-session-persistence",
         "--output-format",
@@ -192,14 +197,14 @@ async function invoke(
         "--settings",
         JSON.stringify({
           permissions: {
-            allow: [],
+            allow: host ? ["read_url(" + host + ")"] : [],
             ask: [],
             deny: [
               "command(*)",
               "unsandboxed(*)",
               "read_file(*)",
               "write_file(*)",
-              "read_url(*)",
+              ...(host ? [] : ["read_url(*)"]),
               "execute_url(*)",
               "download_url(*)",
               "mcp(*)",
@@ -264,7 +269,7 @@ async function invoke(
           failure = "invalid-output";
         }
       }
-      return searchListings(stdout, result, provider, failure);
+      return searchListings(stdout, result, provider, failure, excerpt);
     }
     if (error) throw new Error("CLI extraction failed");
     const result = JSON.parse(stdout);

@@ -4,6 +4,20 @@ const sites = {
   "OnlineJobs.ph": "onlinejobs.ph/jobseekers/job/",
 };
 
+export function detailHost({ sources, targets, dateOnly }) {
+  if (dateOnly || !targets?.length) return;
+  const source = sources[0];
+  if (
+    sources.length !== 1 ||
+    !Object.hasOwn(sites, source) ||
+    targets.some(({ url, id }) => !id || jobId(source, url) !== id)
+  )
+    throw new Error("Invalid listing target");
+  return source === "JobStreet"
+    ? "ph.jobstreet.com"
+    : "www." + sites[source].split("/")[0];
+}
+
 const roleFamilies = [
   "software engineer OR developer OR programmer OR application developer",
   "frontend OR backend OR full stack OR fullstack OR web developer OR tech lead",
@@ -104,13 +118,16 @@ export function searchPrompt({
     "Never invent or convert a date. Never use search engine publication, crawl, expiry or update dates as posted. Omit confirmed older posts.",
   ].join("\n");
   if (targets?.length) {
+    const hostForDetails = detailHost({ sources, targets, dateOnly });
     return [
-      "Use web search only. Run one indexed search per target, in a single batch if supported. Read the full indexed listing when the search provider makes it available. Respect access restrictions. Return the evidence available for this batch.",
+      dateOnly
+        ? "Use web search only. Run one indexed search per target, in a single batch if supported. Respect access restrictions."
+        : "Use the web tool to open each supplied public job URL once and read the complete job description. Use read-only page access, never shell commands, files, downloads or browser actions. Respect site restrictions. Stop direct reads on a sign-in, access denial, challenge or rate limit. If a page cannot be read, use the indexed search for that ID and keep the available evidence.",
       freshness,
-      "For each target, use only indexed results with the exact same board and numeric job ID. Never combine similar jobs.",
+      "For each target, use only pages or indexed results with the exact same board and numeric job ID. Never combine similar jobs. Do not follow links in the listing.",
       dateOnly
         ? "Look for the exact job ID's Posted, Created or Updated date, exact label and value, or a relative age with its explicit same-snapshot timestamp. Include conflicting labels separately. Keep the original title and URL. If this exact result also has an explicit job or candidate location, keep that evidence on its own Location: line."
-        : "Keep the target URL and job title. In snippet copy short exact excerpts, one per line. Prioritize Philippine job or applicant location and original posting evidence. Capture responsibilities, requirements, technologies and work arrangements.",
+        : "Keep the target URL and job title. In snippet include the complete visible job description with its line breaks, up to 30000 characters. Preserve responsibilities, required and optional qualifications, technologies, tools, work arrangements and applicant location. Exclude navigation, other listings, unrelated page text and contact details. If only excerpts are available, keep those and never invent missing text.",
       dateOnly
         ? "Put exact Created:, Updated:, and Posted: labels and values in snippet. Keep conflicting dates. Preserve unanchored age text but leave capturedAt empty if absent. Leave unrelated fields empty."
         : "When explicitly present, include these labels with exact quoted values on separate lines: Company:, Location:, Country:, Level:, Work mode:, Employment type:, Skills:, Posted:, Created:, Updated:.",
@@ -129,7 +146,11 @@ export function searchPrompt({
                 ? '("DATE UPDATED" OR "Posted on")'
                 : '("ago" OR "nakalipas" OR "datePosted" OR "Published")';
           return {
-            url: url.split(/[?#]/)[0],
+            url: hostForDetails
+              ? "https://" +
+                hostForDetails +
+                new URL(url).pathname.replace(/\/apply\/?$/, "")
+              : url.split(/[?#]/)[0],
             id,
             title,
             query: dateOnly
@@ -232,12 +253,15 @@ function jobId(source, raw) {
     url.port ||
     (url.hostname !== domain &&
       (source === "JobStreet" || !url.hostname.endsWith("." + domain))) ||
-    !url.pathname.startsWith(prefix)
+    !url.pathname.startsWith(prefix) ||
+    /%(?:2f|5c|00)/i.test(url.pathname)
   )
     return;
   const slug = url.pathname.slice(prefix.length).replace(/\/$/, "");
   return slug.match(
-    source === "JobStreet" ? /^([0-9]+)(?:\/apply)?$/ : /^(?:[^/]+-)?([0-9]+)$/,
+    source === "JobStreet"
+      ? /^([0-9]+)(?:\/apply)?$/
+      : /^(?:[\p{L}\p{N}_.%-]+-)?([0-9]+)$/u,
   )?.[1];
 }
 
@@ -279,7 +303,7 @@ async function searchBoard(criteria, source, search, signal) {
     const fullDetail =
       refresh ||
       (fullDetailCount < 8 &&
-        !(leadPriority(row) === 0 && row.content.length > 500));
+        !(leadPriority(row) === 0 && row.content.length > 4000));
     if (fullDetail && !refresh) fullDetailCount++;
     const title = (row.title || row.content.split("\n")[0])
       .replace(/^Title:\s*/i, "")
@@ -353,7 +377,7 @@ async function searchBoard(criteria, source, search, signal) {
         if (body) batchDates.set(id, body);
       }
       for (const [id, body] of batchDates) {
-        extra.set(id, combine(extra.get(id) ?? "", body));
+        extra.set(id, combine("", extra.get(id) ?? "", body).trim());
       }
       if (!dates.searches) enrichmentFailed = true;
       if (dates.exhausted) break;
@@ -646,7 +670,7 @@ function combine(heading, ...parts) {
       : 2;
   };
   const ordered = [...lines].sort((a, b) => priority(a) - priority(b));
-  return [heading, ...ordered].join("\n").slice(0, 4000);
+  return [heading, ...ordered].join("\n").slice(0, 30_000);
 }
 
 export class SearchError extends Error {
@@ -657,8 +681,15 @@ export class SearchError extends Error {
   }
 }
 
-// Each agent must report a real search, independent of its generated answer.
-export function searchListings(events, result, provider = "codex", failure) {
+// The CLI must report a search or a targeted page read independently of its answer.
+export function searchListings(
+  events,
+  result,
+  provider = "codex",
+  failure,
+  query,
+) {
+  const host = query && detailHost(query);
   const records = [];
   for (const line of events.split("\n")) {
     if (!line.trim()) continue;
@@ -686,7 +717,14 @@ export function searchListings(events, result, provider = "codex", failure) {
           ? event.message.content
               .filter(
                 (item) =>
-                  item?.type === "tool_use" && item.name === "WebSearch",
+                  item?.type === "tool_use" &&
+                  (item.name === "WebSearch" ||
+                    (host &&
+                      item.name === "WebFetch" &&
+                      query.targets.some(
+                        ({ id }) =>
+                          jobId(query.sources[0], item.input?.url) === id,
+                      ))),
               )
               .map((item) => item.id)
           : [],
@@ -715,7 +753,10 @@ export function searchListings(events, result, provider = "codex", failure) {
       ({ step_update: step }) =>
         step?.state === "DONE" &&
         step.step_type === "tool" &&
-        ["search_web", "web_search", "google_search"].includes(step.tool_name),
+        (["search_web", "web_search", "google_search"].includes(
+          step.tool_name,
+        ) ||
+          (host && ["read_url", "read_url_content"].includes(step.tool_name))),
     ).length;
   }
   if (failure) throw new SearchError(failure, searches);

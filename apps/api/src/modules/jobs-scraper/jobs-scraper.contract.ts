@@ -74,6 +74,12 @@ export type JobScraperConfig = z.infer<typeof jobScraperConfigSchema>;
 
 export const runnerProvider = z.enum(["codex", "claude", "agy"]);
 
+const listing = z.object({
+  url: z.url({ protocol: /^https$/ }).max(2048),
+  content: z.string().trim().min(1).max(30_000),
+});
+export const discoveredListings = z.array(listing).max(90);
+
 const options = z.object({
   discovery: z
     .enum(["listing", "codex", "google", "automatic"])
@@ -85,15 +91,7 @@ const options = z.object({
   deviceId: z.uuid().optional(),
   provider: runnerProvider.optional(),
   providers: z.array(runnerProvider).max(3).optional(),
-  listings: z
-    .array(
-      z.object({
-        url: z.url({ protocol: /^https$/ }).max(2048),
-        content: z.string().trim().min(1).max(30_000),
-      }),
-    )
-    .max(40)
-    .default([]),
+  listings: z.array(listing).max(40).default([]),
 });
 
 export const scanOptionsSchema = options.prefault({}).refine((input) => {
@@ -191,10 +189,7 @@ export const scanRequestSchema = z.object({
   failedSources: z.array(z.enum(JOB_SOURCES)).max(3).optional(),
   timedOutSources: z.array(z.enum(JOB_SOURCES)).max(3).optional(),
   ...options.shape,
-  listings: z
-    .array(options.shape.listings.unwrap().element)
-    .max(90)
-    .default([]),
+  listings: discoveredListings.default([]),
   config: z.object({
     sources: z
       .array(z.enum(JOB_SOURCES))

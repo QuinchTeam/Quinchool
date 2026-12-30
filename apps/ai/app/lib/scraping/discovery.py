@@ -78,7 +78,7 @@ def copied_listings(text: str) -> list[Listing]:
         content = body.strip(" \t\r\n-|")
         if not content or len(url) > 2048:
             continue
-        listings.append(Listing(url=url, content=content[:4000]))
+        listings.append(Listing(url=url, content=content[:30_000]))
         if len(listings) == 40:
             break
     return listings
@@ -195,7 +195,9 @@ def prepare_documents(
         if previous := documents.get(key):
             duplicates += 1
             if request.discovery == "automatic":
-                previous.content = merge_listing_text(previous.content, listing.content)
+                previous.content = merge_listing_text(
+                    previous.content, listing.content, limit=30_000
+                )
                 continue
             if len(previous.content) >= len(listing.content):
                 continue

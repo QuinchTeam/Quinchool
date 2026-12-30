@@ -43,6 +43,19 @@ test("a browser export needs a page URL, an offset-aware capture, and bounded di
     assert.equal(discovery.safeParse({ ...input, ...invalid }).success, false);
 });
 
+test("discovery accepts full descriptions within the listing limit", () => {
+  const lease = randomUUID();
+  for (const length of [4001, 30_000, 30_001]) {
+    const listings = [
+      { url: "https://ph.jobstreet.com/job/123", content: "x".repeat(length) },
+    ];
+    assert.equal(
+      discovery.safeParse({ lease, listings }).success,
+      length <= 30_000,
+    );
+  }
+});
+
 test("only hand off as many listings as the runner can process and submit", () => {
   const lease = randomUUID();
   const listing = {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   boardSearchStats,
+  discoveredListings,
   jobAlerts,
   JOB_SOURCES,
   runnerProvider,
@@ -50,15 +51,7 @@ export const discovery = z.object({
   alertHtml: jobAlerts.default([]),
   stats: z.array(boardSearchStats).max(3).default([]),
   lease: z.uuid(),
-  listings: z
-    .array(
-      z.object({
-        url: z.url({ protocol: /^https$/ }).max(2048),
-        content: z.string().trim().min(1).max(4000),
-      }),
-    )
-    .max(90)
-    .nullable(),
+  listings: discoveredListings.nullable(),
 });
 const proof = z.string().regex(/^[0-9a-f]{64}$/);
 export const approval = z.object({ challenge: proof });

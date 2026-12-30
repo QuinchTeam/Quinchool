@@ -52,6 +52,29 @@ class DiscoveryTest(IsolatedAsyncioTestCase):
         self.assertIn("failed", messages["LinkedIn"])
         self.assertIn("No individual", messages["JobStreet"])
 
+    def test_pasted_and_merged_listings_keep_late_technology_evidence(self):
+        url = "https://ph.jobstreet.com/job/123"
+        title = "Title: Senior Developer"
+        body = "Build software. " * 1500 + "Experience with PostgreSQL."
+        for request in [
+            ScanRequest(
+                config=DEFAULT_JOB_SCRAPER_CONFIG,
+                discovery="google",
+                search_text=f"{url}\n{title}\n{body}",
+            ),
+            ScanRequest(
+                config=DEFAULT_JOB_SCRAPER_CONFIG,
+                discovery="automatic",
+                listings=[
+                    Listing(url=url, content=title),
+                    Listing(url=url, content=body),
+                ],
+            ),
+        ]:
+            documents = prepare_documents(request).documents
+            self.assertEqual(len(documents), 1)
+            self.assertIn("PostgreSQL", documents[0].content)
+
     def test_only_individual_jobs_on_the_selected_board(self):
         for url in (
             "https://onlinejobs.ph.example.com/jobseekers/job/developer-123",
