@@ -7,6 +7,7 @@ import {
 } from "@quinchool/observability/server";
 import { PrismaService } from "../../core/database/prisma/prisma.service";
 import { Prisma } from "../../generated/prisma/client";
+import { technologyMatcher } from "./technologies.contract";
 import {
   DEFAULT_JOB_SCRAPER_CONFIG,
   getSourceJobId,
@@ -106,7 +107,7 @@ export class JobsScraperRepository {
     const saved = await this.prisma.jobScraperConfig.upsert({
       where: { userId },
       create: { userId, ...toConfigData(config) },
-      update: toConfigData(config),
+      update: { requiredTechnologies: config.requiredTechnologies },
     });
 
     return toJobScraperConfig(saved);
@@ -236,10 +237,12 @@ export class JobsScraperRepository {
       }
     }
 
+    const preferences = toJobScraperConfig(config);
+    const match = technologyMatcher(preferences.requiredTechnologies);
     return {
       classificationCounts,
-      config: toJobScraperConfig(config),
-      jobs: jobs.map((job) => toSavedJob(job, config.lastScanId)),
+      config: preferences,
+      jobs: jobs.map((job) => toSavedJob(job, config.lastScanId, match)),
       lastScannedAt: config.lastScannedAt?.toISOString() ?? null,
       newJobCount,
       savedJobCount: Object.values(classificationCounts).reduce(
@@ -758,18 +761,18 @@ export class JobsScraperRepository {
 
 function toConfigData(config: JobScraperConfig) {
   return {
-    roles: config.roles,
-    includedLevels: config.includedLevels,
+    roles: [],
+    includedLevels: [],
     requiredTechnologies: config.requiredTechnologies,
-    excludedLevels: config.excludedLevels,
-    excludedTechnologies: config.excludedTechnologies,
+    excludedLevels: [],
+    excludedTechnologies: [],
     sources: config.sources,
     timeRange: config.timeRange,
     customStartDate: null,
     customEndDate: null,
     // The legacy NOT NULL column is kept for rollback.
     worldwideWorkModes: [],
-    philippinesWorkModes: config.philippinesWorkModes,
+    philippinesWorkModes: [],
   };
 }
 
@@ -806,6 +809,7 @@ function toSavedJob(
     workMode: string;
   },
   lastScanId: string | null,
+  match: ReturnType<typeof technologyMatcher>,
 ): SavedJob {
   return {
     classification: job.classification as SavedJob["classification"],
@@ -824,7 +828,7 @@ function toSavedJob(
     lastSeenAt: job.lastSeenAt.toISOString(),
     level: job.level,
     location: job.location,
-    matchedSkills: job.matchedSkills,
+    ...match(job.matchedSkills),
     postedAt: job.postedAt?.toISOString() ?? null,
     postedDate: job.postedDate?.toISOString().slice(0, 10) ?? null,
     postedText: job.postedText,

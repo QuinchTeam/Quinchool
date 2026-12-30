@@ -21,6 +21,8 @@ export interface SavedJob {
   level: string;
   location: string;
   matchedSkills: string[];
+  matchPercent: number;
+  preferredSkills: string[];
   postedAt: string | null;
   postedDate: string | null;
   postedText: string | null;

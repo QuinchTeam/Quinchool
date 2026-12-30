@@ -13,7 +13,6 @@ import {
 } from "@/features/jobs-scraper/matching/criteria";
 import { normalizeTerm } from "@/features/jobs-scraper/matching/job-match.pure";
 import type { JobScraperState } from "@/features/jobs-scraper/types/jobs";
-import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
 import { useScraperSettings } from "../hooks/use-scraper-settings.workflow";
 
 export function JobsScraperCriteria() {
@@ -42,13 +41,17 @@ function FilterControls({
 }: ListFilters & { state: JobScraperState }) {
   const { config } = state;
   const jobs = state.jobs.filter((job) => job.classification !== "REJECTED");
-  const groups: [keyof JobScraperConfig, string, readonly string[]][] = [
+  type Field =
+    | "roles"
+    | "includedLevels"
+    | "requiredTechnologies"
+    | "philippinesWorkModes";
+  const groups: [Field, string, readonly string[]][] = [
     ["philippinesWorkModes", "Work arrangement", JOB_WORK_MODES],
     [
       "roles",
       "Roles",
       [
-        ...config.roles,
         "Frontend",
         "Backend",
         "Full stack",
@@ -66,7 +69,6 @@ function FilterControls({
       "includedLevels",
       "Levels",
       [
-        ...config.includedLevels,
         "Intern",
         "Entry",
         "Junior",
@@ -86,11 +88,9 @@ function FilterControls({
         ...jobs.flatMap((job) => job.matchedSkills),
       ],
     ],
-    ["excludedLevels", "Hide levels", config.excludedLevels],
-    ["excludedTechnologies", "Hide technologies", config.excludedTechnologies],
   ];
 
-  function toggle(field: keyof JobScraperConfig, value: string) {
+  function toggle(field: Field, value: string) {
     const current: string[] = filters[field];
     const matches = (item: string) =>
       normalizeTerm(item) === normalizeTerm(value);
@@ -106,9 +106,14 @@ function FilterControls({
         <Button
           size="xs"
           variant="outline"
-          onClick={() => setFilters({ ...filters, ...config })}
+          onClick={() =>
+            setFilters({
+              ...filters,
+              requiredTechnologies: config.requiredTechnologies,
+            })
+          }
         >
-          Apply preferences
+          Filter by preferred technologies
         </Button>
         <Button
           size="xs"

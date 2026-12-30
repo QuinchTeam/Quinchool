@@ -2,7 +2,9 @@
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/ssr/ArrowSquareOut";
 import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText";
+import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { AppIcon } from "@/shared/components/ui/icon";
@@ -16,7 +18,8 @@ import {
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { JOB_CLASSIFICATION_LABELS } from "../../constants/jobs";
 import { useJobDetails } from "../../hooks/use-jobs-scraper.query";
-import { jobSkills, normalizeTerm } from "../../matching/job-match.pure";
+import { useSaveScraperConfig } from "../../hooks/use-jobs-scraper.mutation";
+import { jobScraperConfigSchema } from "../../schemas/job-scraper-config";
 import type { SavedJob } from "../../types/jobs";
 import { formatAge, formatDate, formatDateTime } from "../../utils/dates";
 import type { JobCardProps } from "./job-card";
@@ -32,13 +35,23 @@ export function JobDetails({
   isGeneratingResume,
   resumeDisabled,
 }: JobCardProps & { location: string }) {
-  const requiredStack = new Set(config.requiredTechnologies.map(normalizeTerm));
-  const stack = [...jobSkills(job, config.requiredTechnologies).values()]
-    .map((skill) => ({
-      isMatch: requiredStack.has(normalizeTerm(skill)),
-      skill,
-    }))
-    .toSorted((a, b) => Number(b.isMatch) - Number(a.isMatch));
+  const { matchedSkills, preferredSkills } = job;
+  const save = useSaveScraperConfig();
+
+  function addTechnology(skill: string) {
+    const next = jobScraperConfigSchema.safeParse({
+      requiredTechnologies: [...config.requiredTechnologies, skill],
+    });
+    if (!next.success) {
+      toast.error(next.error.issues[0].message);
+      return;
+    }
+    save.mutate(next.data, {
+      onSuccess: () =>
+        toast.success("Added " + skill + " to preferred technologies"),
+      onError: () => toast.error("Couldn’t save " + skill + ". Try again."),
+    });
+  }
 
   return (
     <>
@@ -54,7 +67,7 @@ export function JobDetails({
       </SheetHeader>
       <SheetBody className="grid content-start gap-5 wrap-anywhere">
         <div className="flex flex-wrap items-center gap-2">
-          <JobMatchBadge job={job} config={config} />
+          <JobMatchBadge job={job} />
           <Badge
             variant={
               job.classification === "REJECTED" ? "destructive" : "secondary"
@@ -78,23 +91,44 @@ export function JobDetails({
         </div>
         {footer}
         <JobDates job={job} />
-        {stack.length ? (
+        {matchedSkills.length ? (
           <section className="grid gap-2">
-            <h3 className="font-medium">Skills</h3>
-            <div className="flex flex-wrap gap-2">
-              {stack.map(({ isMatch, skill }) => (
-                <Badge key={skill} variant={isMatch ? "default" : "outline"}>
-                  {skill}
-                </Badge>
-              ))}
+            <h3 className="font-medium">Technologies</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              {matchedSkills.map((skill) =>
+                preferredSkills.includes(skill) ? (
+                  <Badge key={skill} className="h-9 max-w-full">
+                    <span className="truncate">{skill}</span>
+                  </Badge>
+                ) : (
+                  <Button
+                    key={skill}
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    className="h-9 max-w-full rounded-full px-3"
+                    disabled={save.isPending}
+                    aria-label={"Add " + skill + " to preferred technologies"}
+                    onClick={() => addTechnology(skill)}
+                  >
+                    <PlusIcon weight="regular" />
+                    <span className="truncate">{skill}</span>
+                  </Button>
+                ),
+              )}
             </div>
-            {stack.some(({ isMatch }) => isMatch) ? (
-              <p className="text-xs text-muted-foreground">
-                Highlighted skills match your preferences.
-              </p>
-            ) : null}
+            <p className="text-xs text-muted-foreground" role="status">
+              {preferredSkills.length} of {matchedSkills.length} preferred.
+              {preferredSkills.length < matchedSkills.length
+                ? " Select + to add a technology for all jobs."
+                : null}
+            </p>
           </section>
-        ) : null}
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            No technologies detected in the available listing.
+          </p>
+        )}
         {job.summary && job.summary !== job.title ? (
           <section className="grid gap-2">
             <h3 className="font-medium">Summary</h3>
@@ -103,11 +137,7 @@ export function JobDetails({
         ) : null}
         {job.reviewReasons.length ? (
           <section className="grid gap-2">
-            <h3 className="font-medium">
-              {job.classification === "REJECTED"
-                ? "Why it was rejected"
-                : "Review notes"}
-            </h3>
+            <h3 className="font-medium">Review notes</h3>
             <ul className="grid list-disc gap-1.5 pl-5 text-muted-foreground marker:text-primary">
               {job.reviewReasons.map((reason) => (
                 <li key={reason}>{reason}</li>

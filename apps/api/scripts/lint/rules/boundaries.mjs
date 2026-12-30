@@ -96,8 +96,14 @@ export const boundaries = {
         )
       )
         return report(node, "contract");
+      const technologyCatalog =
+        source === "@quinchool/job-technologies" &&
+        feature &&
+        owner === "jobs-scraper" &&
+        role === "contract";
       if (
         source.startsWith("@quinchool/") &&
+        !technologyCatalog &&
         source !== "@quinchool/observability" &&
         !source.startsWith("@quinchool/observability/")
       )

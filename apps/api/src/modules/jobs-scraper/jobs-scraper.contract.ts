@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { distinctTechnologies } from "./technologies.contract";
 
 export const JOB_SOURCES = ["LinkedIn", "JobStreet", "OnlineJobs.ph"] as const;
 export const JOB_WORK_MODES = ["Remote", "Hybrid", "Onsite"] as const;
@@ -7,20 +8,13 @@ export const JOB_CLASSIFICATIONS = ["MATCH", "POTENTIAL", "REJECTED"] as const;
 const criterionSchema = z.string().trim().min(1).max(80);
 const criteriaSchema = z
   .array(criterionSchema)
-  .max(30)
-  .transform(uniqueStrings);
+  .max(300)
+  .transform(distinctTechnologies);
 
 // Old saved filters and stale clients cannot narrow the boards or widen the date window.
 export const storedJobScraperConfigSchema = z
   .object({
-    roles: criteriaSchema,
-    includedLevels: criteriaSchema,
     requiredTechnologies: criteriaSchema,
-    excludedLevels: criteriaSchema,
-    excludedTechnologies: criteriaSchema,
-    philippinesWorkModes: z
-      .array(z.enum(JOB_WORK_MODES))
-      .transform(uniqueStrings),
   })
   .transform((preferences) => ({
     ...preferences,
@@ -264,31 +258,10 @@ export function mapScanFailure(status: number, body: unknown): ScanFailure {
   };
 }
 
-function uniqueStrings<T extends string>(values: T[]): T[] {
-  const seen = new Set<string>();
-
-  return values.filter((value) => {
-    const key = value.toLowerCase();
-
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
 // Start with empty personal criteria; only boards and the date window have defaults.
-export const DEFAULT_JOB_SCRAPER_CONFIG: JobScraperConfig = {
-  roles: [],
-  includedLevels: [],
+export const DEFAULT_JOB_SCRAPER_CONFIG = jobScraperConfigSchema.parse({
   requiredTechnologies: [],
-  excludedLevels: [],
-  excludedTechnologies: [],
-  sources: [...JOB_SOURCES],
-  timeRange: "LAST_7_DAYS",
-  customStartDate: null,
-  customEndDate: null,
-  philippinesWorkModes: [],
-};
+});
 
 export const jobClassificationSchema = z.enum(JOB_CLASSIFICATIONS);
 
@@ -302,6 +275,8 @@ export const classificationUpdateSchema = z.object({
 export type ClassificationUpdate = z.infer<typeof classificationUpdateSchema>;
 
 export interface SavedJob extends Omit<ScannedJob, "description" | "source"> {
+  matchPercent: number;
+  preferredSkills: string[];
   source: string;
   firstSeenAt: string;
   id: string;

@@ -137,6 +137,64 @@ function job(overrides: Partial<ScannedJob> = {}): ScannedJob {
   };
 }
 
+test("saving technologies refreshes all scores while preserving the jobs and verdicts", async () => {
+  const now = new Date();
+  const config = {
+    ...DEFAULT_JOB_SCRAPER_CONFIG,
+    requiredTechnologies: ["React"],
+    roles: ["Manager"],
+    excludedLevels: ["Senior"],
+    excludedTechnologies: ["Docker"],
+    scanSourceIssues: [],
+    lastScanId: null,
+  };
+  const presets = [
+    { id: "one", matchedSkills: ["React", "Docker", "Docker"] },
+    { id: "two", matchedSkills: ["Docker", "Python"] },
+  ];
+  const jobs = presets.map((preset) => ({
+    ...job({
+      classification: "POTENTIAL",
+      level: "Senior",
+      workMode: "Onsite",
+    }),
+    ...preset,
+    postedDate: now,
+    firstSeenAt: now,
+    lastSeenAt: now,
+  }));
+  const repository = new JobsScraperRepository({
+    jobScraperConfig: {
+      upsert: async ({ update }: { update: Partial<typeof config> }) =>
+        Object.assign(config, update),
+    },
+    scrapedJob: {
+      findMany: async () => jobs,
+      groupBy: async () => [
+        { classification: "POTENTIAL", _count: { _all: 2 } },
+      ],
+    },
+  } as unknown as PrismaService);
+  const before = await repository.getState("owner");
+  assert.deepEqual(
+    before.jobs.map((item) => item.matchPercent),
+    [50, 0],
+  );
+  await repository.saveConfig("owner", {
+    ...before.config,
+    requiredTechnologies: ["React", "Docker"],
+  });
+  const after = await repository.getState("owner");
+  assert.deepEqual(
+    after.jobs.map((item) => item.matchPercent),
+    [100, 50],
+  );
+  assert.deepEqual(after.jobs[0].preferredSkills, ["React", "Docker"]);
+  assert.deepEqual(after.jobs[1].preferredSkills, ["Docker"]);
+  assert.deepEqual(after.classificationCounts, before.classificationCounts);
+  assert.deepEqual(jobs[0].matchedSkills, ["React", "Docker", "Docker"]);
+});
+
 test("persistence reports reasons for listings filtered from a scan", async () => {
   const writes: unknown[] = [];
   const transaction = {

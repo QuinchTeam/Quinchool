@@ -87,7 +87,12 @@ def _candidate(
         )
     ):
         employment = match[0]
-    skills = extract_skills(text)
+    body = [
+        line.strip()
+        for line in text.splitlines()
+        if line.strip() and not METADATA_LINE.match(line.strip())
+    ]
+    skills = extract_skills("\n".join([facts.title, *body]))
     country = (
         "Philippines"
         if accepts_philippine_applicants(document, facts)
@@ -159,12 +164,7 @@ def _candidate(
         "posted_at": dates.posted_at,
         "posted_date": dates.posted,
         "matched_skills": skills,
-        "summary": " ".join(
-            line.strip()
-            for line in text.splitlines()
-            if line.strip() and not METADATA_LINE.match(line.strip())
-        )[:1000]
-        or facts.title,
+        "summary": " ".join(body)[:1000] or facts.title,
     }
     if reasons:
         return PotentialJob.model_validate({**fields, "review_reasons": reasons})

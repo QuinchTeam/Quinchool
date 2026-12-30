@@ -1,6 +1,8 @@
 # The only image is built from the repository root for the AI service.
 **
 !packages/
+!packages/job-technologies/
+!packages/job-technologies/catalog.json
 !packages/observability/
 !packages/observability/contract.json
 !apps/

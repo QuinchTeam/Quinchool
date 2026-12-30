@@ -7,14 +7,7 @@ import { jobRows } from "@/features/jobs-scraper/matching/job-list.pure";
 import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
 import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
 
-const config: JobScraperConfig = {
-  roles: [],
-  includedLevels: [],
-  requiredTechnologies: [],
-  excludedLevels: [],
-  excludedTechnologies: [],
-  philippinesWorkModes: [],
-};
+const config: JobScraperConfig = { requiredTechnologies: [] };
 
 const job: SavedJob = {
   classification: "POTENTIAL",
@@ -32,6 +25,8 @@ const job: SavedJob = {
   level: "Unknown",
   location: "Manila",
   matchedSkills: [],
+  matchPercent: 0,
+  preferredSkills: [],
   postedAt: null,
   postedDate: null,
   postedText: null,
@@ -47,7 +42,7 @@ function row(overrides: Partial<SavedJob> = {}) {
   return renderToStaticMarkup(
     <JobCard
       config={config}
-      {...jobRows([{ ...job, ...overrides }], config)[0]}
+      {...jobRows([{ ...job, ...overrides }])[0]}
       isGeneratingResume={false}
       onGenerateResume={() => {}}
       resumeDisabled={false}
@@ -88,5 +83,6 @@ test("row actions name their job and link directly to the source", () => {
   assert.match(html, /aria-label="Generate resume for Engineer"/);
   assert.ok(html.includes('href="' + job.url + '"'));
   assert.match(html, /Manila/);
-  assert.match(html, /% match/);
+  assert.match(html, /0% match/);
+  assert.match(row({ matchPercent: 67 }), /67% match/);
 });

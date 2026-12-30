@@ -8,49 +8,30 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/shared/components/ui/popover";
-import { getJobMatch } from "@/features/jobs-scraper/matching/job-match.pure";
-import type { SavedJob } from "@/features/jobs-scraper/types/jobs";
-import type { JobScraperConfig } from "@/features/jobs-scraper/schemas/job-scraper-config";
+import type { SavedJob } from "../../types/jobs";
 
-export function JobMatchBadge({
-  job,
-  config,
-}: {
-  job: SavedJob;
-  config: JobScraperConfig;
-}) {
-  const { percent, factors } = getJobMatch(job, config);
+export function JobMatchBadge({ job }: { job: SavedJob }) {
+  const { title, matchPercent, matchedSkills, preferredSkills } = job;
   return (
     <Popover>
       <PopoverTrigger
         className={badgeVariants({ variant: "outline" })}
-        aria-label={percent + "% match for " + job.title + ". Show breakdown"}
+        aria-label={matchPercent + "% match for " + title + ". Show breakdown"}
       >
-        {percent}% match
+        {matchPercent}% match
         <AppIcon icon={InfoIcon} />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72">
-        <PopoverTitle>{percent}% match with your preferences</PopoverTitle>
-        {factors.length ? (
-          <>
-            <dl className="grid gap-2">
-              {factors.map(({ label, detail }) => (
-                <div key={label} className="flex justify-between gap-3">
-                  <dt className="shrink-0">{label}</dt>
-                  <dd className="text-right wrap-anywhere">{detail}</dd>
-                </div>
-              ))}
-            </dl>
-            <PopoverDescription>
-              Each category counts equally. Unconfirmed details earn no points.
-              List filters have no effect on scores.
-            </PopoverDescription>
-          </>
-        ) : (
-          <PopoverDescription>
-            Set your preferences to compare jobs.
-          </PopoverDescription>
-        )}
+        <PopoverTitle>{matchPercent}% technology match</PopoverTitle>
+        <PopoverDescription>
+          {matchedSkills.length
+            ? "You prefer " +
+              preferredSkills.length +
+              " of " +
+              matchedSkills.length +
+              " detected technologies. Each counts equally."
+            : "No technologies detected in the available listing."}
+        </PopoverDescription>
       </PopoverContent>
     </Popover>
   );

@@ -24,6 +24,10 @@ new RuleTester().run("quinchool-api/boundaries", rules.boundaries, {
   valid: [
     example(controller, 'import { JobsService } from "./jobs.service"'),
     example(
+      "modules/jobs-scraper/technologies.contract.ts",
+      'import catalog from "@quinchool/job-technologies"',
+    ),
+    example(
       repository,
       'import { PrismaService } from "../../core/database/prisma/prisma.service"',
     ),
@@ -36,6 +40,21 @@ new RuleTester().run("quinchool-api/boundaries", rules.boundaries, {
   invalid: [
     example("modules/jobs/helpers.ts", "export {}", "structure"),
     example("modules/jobs/Jobs.service.ts", "export {}", "structure"),
+    example(
+      "modules/profile/profile.contract.ts",
+      'import catalog from "@quinchool/job-technologies"',
+      "outside",
+    ),
+    example(
+      "modules/jobs-scraper/jobs-scraper.service.ts",
+      'import catalog from "@quinchool/job-technologies"',
+      "outside",
+    ),
+    example(
+      "modules/jobs-scraper/technologies.contract.ts",
+      'import catalog from "@quinchool/job-technologies/other"',
+      "outside",
+    ),
     example(
       controller,
       'import { JobsRepository } from "./jobs.repository"',

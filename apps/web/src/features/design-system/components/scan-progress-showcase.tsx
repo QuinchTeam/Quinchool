@@ -22,14 +22,7 @@ const COUNTS: Record<ScanStep, number | null> = {
 function mockState(step: ScanStep): JobScraperState {
   return {
     classificationCounts: { MATCH: 0, POTENTIAL: 0, REJECTED: 0 },
-    config: {
-      roles: [],
-      includedLevels: [],
-      requiredTechnologies: [],
-      excludedLevels: [],
-      excludedTechnologies: [],
-      philippinesWorkModes: [],
-    },
+    config: { requiredTechnologies: [] },
     jobs: [],
     lastScannedAt: null,
     newJobCount: 0,

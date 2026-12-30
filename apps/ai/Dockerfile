@@ -10,6 +10,7 @@ RUN groupadd --system --gid 1001 app \
 COPY apps/ai/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir --requirement requirements.txt
 COPY --chown=ai:app packages/observability/contract.json ./contract.json
+COPY --chown=ai:app packages/job-technologies/catalog.json ./job-technologies.json
 COPY --chown=ai:app apps/ai/app ./app
 # Modal may ignore USER. Drop privileges before importing any application code.
 COPY apps/ai/start.py ./start.py

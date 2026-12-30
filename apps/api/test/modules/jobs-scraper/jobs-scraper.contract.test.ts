@@ -64,13 +64,22 @@ test("job reads switch dates at midnight in Manila and exclude future timestamps
   ]);
 });
 
-test("dedupes criteria case-insensitively and keeps the first spelling", () => {
+test("normalizes technology aliases and ignores retired preferences", () => {
   const parsed = jobScraperConfigSchema.parse({
     ...validConfig,
-    roles: ["Software Engineer", "software engineer", "Full Stack Engineer"],
+    requiredTechnologies: ["ReactJS", "react", "TS", "TypeScript"],
   });
 
-  assert.deepEqual(parsed.roles, ["Software Engineer", "Full Stack Engineer"]);
+  assert.deepEqual(parsed.requiredTechnologies, ["React", "TypeScript"]);
+  assert.equal("roles" in parsed, false);
+  assert.equal("excludedTechnologies" in parsed, false);
+  assert.equal("philippinesWorkModes" in parsed, false);
+  assert.deepEqual(
+    jobScraperConfigSchema.parse({
+      requiredTechnologies: ["React", "TypeScript"],
+    }),
+    parsed,
+  );
 });
 
 test("an empty config stores and reads back, so a new account has one", () => {

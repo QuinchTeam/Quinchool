@@ -1,8 +1,7 @@
 import { JOB_SOURCES } from "../constants/jobs";
-import type { JobScraperConfig } from "../schemas/job-scraper-config";
 import type { SavedJob } from "../types/jobs";
 import type { JobListFilters, JobOrder } from "./criteria";
-import { getJobMatch, matchesFilters } from "./job-match.pure";
+import { matchesFilters } from "./job-match.pure";
 
 export function toggleSource(selected: string[], source: string) {
   if (selected.includes(source))
@@ -37,14 +36,12 @@ function listingTime(value: string) {
 
 export function jobRows(
   jobs: SavedJob[],
-  config: JobScraperConfig,
   { highestMatch, latestFirst }: JobOrder = {},
 ) {
   const rows = jobs.map((job) => {
     const date = displayDate(job);
     return {
       job,
-      percent: getJobMatch(job, config).percent,
       date,
       timestamp: latestFirst ? listingTime(date.value) : 0,
     };
@@ -52,7 +49,8 @@ export function jobRows(
   if (highestMatch || latestFirst) {
     rows.sort(
       (a, b) =>
-        (highestMatch ? b.percent - a.percent : 0) || b.timestamp - a.timestamp,
+        (highestMatch ? b.job.matchPercent - a.job.matchPercent : 0) ||
+        b.timestamp - a.timestamp,
     );
   }
   return rows;

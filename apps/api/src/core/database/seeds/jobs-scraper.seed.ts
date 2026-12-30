@@ -8,13 +8,6 @@ import { JobsScraperRepository } from "../../../modules/jobs-scraper/jobs-scrape
 import { PrismaService } from "../prisma/prisma.service";
 
 const CONFIG: JobScraperConfig = {
-  roles: [
-    "Software Developer",
-    "Full Stack Developer",
-    "Software Engineer",
-    "Full Stack Engineer",
-  ],
-  includedLevels: ["Entry", "Junior", "Mid"],
   requiredTechnologies: [
     "React",
     "Next.js",
@@ -29,38 +22,10 @@ const CONFIG: JobScraperConfig = {
     "MySQL",
     "SQL",
   ],
-  excludedLevels: [
-    "Senior",
-    "Sr",
-    "Lead",
-    "Manager",
-    "Staff",
-    "Principal",
-    "Director",
-    "Head",
-    "CTO",
-  ],
-  excludedTechnologies: [
-    "C#",
-    ".NET",
-    "dotnet",
-    "Java",
-    "OOP",
-    "object-oriented programming",
-    "NoSQL",
-    "MongoDB",
-    "DynamoDB",
-    "Cassandra",
-    "Firestore",
-    "Cosmos DB",
-    "Neo4j",
-    "Redis",
-  ],
   sources: ["LinkedIn", "JobStreet", "OnlineJobs.ph"],
   timeRange: "LAST_7_DAYS",
   customStartDate: null,
   customEndDate: null,
-  philippinesWorkModes: ["Remote", "Hybrid"],
 };
 
 async function main() {

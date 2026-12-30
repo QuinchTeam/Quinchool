@@ -23,12 +23,7 @@ import {
   jobScraperConfigSchema,
 } from "@/features/jobs-scraper/schemas/job-scraper-config";
 
-import {
-  LevelsSection,
-  RolesSection,
-  TechnologiesSection,
-} from "./criteria-sections";
-import { LocationsSection } from "./locations-section";
+import { TechnologiesSection } from "./criteria-sections";
 import { ConnectedAgents } from "./connected-agents";
 import { JobsScraperCriteria } from "../jobs-scraper-criteria";
 
@@ -41,12 +36,14 @@ export function ScraperSettingsForm() {
   const saveConfig = useSaveScraperConfig();
   const form = useForm<JobScraperConfig>({
     resolver: zodResolver(jobScraperConfigSchema),
+    defaultValues: { requiredTechnologies: [] },
     values: state?.config,
   });
 
   async function save(config: JobScraperConfig) {
     try {
-      await saveConfig.mutateAsync(config);
+      const saved = await saveConfig.mutateAsync(config);
+      form.reset(saved.config);
       toast.success("Preferences saved");
     } catch (error) {
       toast.error(
@@ -90,11 +87,7 @@ export function ScraperSettingsForm() {
         ) : isLoading || !state ? (
           <SettingsLoading />
         ) : (
-          <div className="grid items-start gap-6 lg:grid-cols-3">
-            <aside className="grid min-w-0 gap-6">
-              <ConnectedAgents />
-              <JobsScraperCriteria />
-            </aside>
+          <div className="grid items-start gap-6 lg:grid-cols-2">
             <Form {...form}>
               <form
                 id={FORM_ID}
@@ -104,14 +97,15 @@ export function ScraperSettingsForm() {
                     description: Object.values(errors)[0]?.message,
                   }),
                 )}
-                className="grid min-w-0 gap-6 md:grid-cols-2 lg:col-span-2 lg:grid-cols-1 xl:grid-cols-2"
+                className="min-w-0"
               >
-                <LocationsSection />
-                <RolesSection />
-                <LevelsSection />
                 <TechnologiesSection />
               </form>
             </Form>
+            <ConnectedAgents />
+            <div className="min-w-0 lg:col-span-2">
+              <JobsScraperCriteria />
+            </div>
           </div>
         )}
       </div>
@@ -122,7 +116,7 @@ export function ScraperSettingsForm() {
 function SettingsLoading() {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      {[0, 1, 2, 3].map((item) => (
+      {[0, 1, 2].map((item) => (
         <Skeleton key={item} className="h-48 w-full" />
       ))}
     </div>

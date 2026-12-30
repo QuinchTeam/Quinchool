@@ -1,21 +1,22 @@
-import type { JobScraperConfig } from "../schemas/job-scraper-config";
+import type { JOB_WORK_MODES } from "../constants/jobs";
 
 export interface JobOrder {
   highestMatch?: boolean;
   latestFirst?: boolean;
 }
 
-export type JobListFilters = JobScraperConfig &
-  JobOrder & {
-    visibleSources?: string[];
-  };
+export interface JobListFilters extends JobOrder {
+  visibleSources?: string[];
+  roles: string[];
+  includedLevels: string[];
+  requiredTechnologies: string[];
+  philippinesWorkModes: (typeof JOB_WORK_MODES)[number][];
+}
 
 export const emptyFilters: JobListFilters = {
   roles: [],
   includedLevels: [],
-  excludedLevels: [],
   requiredTechnologies: [],
-  excludedTechnologies: [],
   philippinesWorkModes: [],
 };
 

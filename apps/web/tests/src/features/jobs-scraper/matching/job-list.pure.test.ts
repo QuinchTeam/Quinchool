@@ -22,6 +22,8 @@ function job(id: string, overrides: Partial<SavedJob> = {}): SavedJob {
     level: "Mid",
     location: "Manila",
     matchedSkills: ["React", "TypeScript"],
+    matchPercent: 100,
+    preferredSkills: ["React", "TypeScript"],
     postedAt: null,
     postedDate: "2026-12-26",
     postedText: null,
@@ -67,31 +69,32 @@ test("board counts include other sources after applying list filters and exclude
 
 test("highest match uses the displayed score and latest breaks ties only when active", () => {
   const jobs = [
-    job("partial", { postedDate: "2026-12-28", matchedSkills: ["React"] }),
+    job("partial", {
+      postedDate: "2026-12-28",
+      matchedSkills: ["React", "Python"],
+      matchPercent: 50,
+      preferredSkills: ["React"],
+    }),
     job("older"),
     job("other board", { source: "JobStreet" }),
     job("newer", { postedDate: "2026-12-27" }),
   ];
-  const config = {
-    ...emptyFilters,
-    requiredTechnologies: ["React", "TypeScript"],
-  };
   const { visible } = filterJobs(jobs, {
     ...emptyFilters,
     visibleSources: ["LinkedIn"],
     roles: ["Developer"],
   });
-  const byMatch = jobRows(visible, config, { highestMatch: true });
+  const byMatch = jobRows(visible, { highestMatch: true });
   assert.deepEqual(
     byMatch.map(({ job }) => job.id),
     ["older", "newer", "partial"],
   );
-  const both = jobRows(visible, config, {
+  const both = jobRows(visible, {
     highestMatch: true,
     latestFirst: true,
   });
   assert.deepEqual(
-    both.map(({ job, percent }) => [job.id, percent]),
+    both.map(({ job }) => [job.id, job.matchPercent]),
     [
       ["newer", 100],
       ["older", 100],
@@ -99,7 +102,7 @@ test("highest match uses the displayed score and latest breaks ties only when ac
     ],
   );
   assert.deepEqual(
-    jobRows(visible, config).map(({ job }) => job.id),
+    jobRows(visible).map(({ job }) => job.id),
     ["partial", "older", "newer"],
   );
 });
@@ -119,7 +122,7 @@ test("latest uses the row date, comparing date-only values at Manila midnight", 
       postedDate: "2026-12-27",
     }),
   ];
-  const rows = jobRows(jobs, emptyFilters, { latestFirst: true });
+  const rows = jobRows(jobs, { latestFirst: true });
   assert.deepEqual(
     rows.map(({ job }) => job.id),
     ["seen", "updated", "timed", "created", "posted"],

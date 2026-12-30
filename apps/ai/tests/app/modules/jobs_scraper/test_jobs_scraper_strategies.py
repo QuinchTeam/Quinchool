@@ -7,6 +7,27 @@ from app.modules.jobs_scraper.strategies import _candidate
 
 
 class JobsScraperStrategiesTest(TestCase):
+    def test_reads_title_and_end_of_long_description_without_company_metadata(self):
+        document = JobDocument(
+            source="JobStreet",
+            url="https://ph.jobstreet.com/job/123",
+            content=(
+                "Title: Senior NextJS Developer\nCompany: Java\n"
+                + "Build and maintain software for customers. " * 600
+                + "\nDeploy to K8s with GitHub Actions."
+            ),
+        )
+        candidate = _candidate(
+            parse_listing(document),
+            document,
+            datetime.fromisoformat("2026-12-26T12:00:00+08:00"),
+            search_results=True,
+        )
+        self.assertEqual(
+            candidate.matched_skills, ["Next.js", "Kubernetes", "GitHub Actions"]
+        )
+        self.assertNotIn("K8s", candidate.summary)
+
     def test_jobstreet_detail_enrichment_keeps_fields_and_listed_date(self) -> None:
         document = JobDocument(
             source="JobStreet",

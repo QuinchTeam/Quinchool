@@ -32,19 +32,12 @@ export interface JobCardProps {
   isGeneratingResume: boolean;
   job: SavedJob;
   onGenerateResume: () => void;
-  percent: number;
   resumeDisabled: boolean;
 }
 
 export function JobCard(props: JobCardProps) {
-  const {
-    job,
-    percent,
-    date,
-    isGeneratingResume,
-    onGenerateResume,
-    resumeDisabled,
-  } = props;
+  const { job, date, isGeneratingResume, onGenerateResume, resumeDisabled } =
+    props;
   const location =
     job.location !== "Unknown"
       ? job.location
@@ -60,7 +53,7 @@ export function JobCard(props: JobCardProps) {
             <SourceLogo source={job.source} />
           </div>
           <Badge variant="secondary" className="w-32 tabular-nums">
-            {percent}% match
+            {job.matchPercent}% match
           </Badge>
         </div>
         <h3

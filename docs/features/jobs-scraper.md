@@ -10,7 +10,7 @@ Above the saved jobs, select one or two boards or choose **All sources**. Each c
 
 Use the info icon to open a left-side sheet with the full date history, match breakdown, skills, review notes and captured text. The sheet loads the saved description from the owner-scoped `GET /jobs-scraper/jobs/:id` endpoint. The other icons open the source and generate a tailored resume. In **Review scan**, the sheet also lets you change the verdict.
 
-**Settings** groups connected agents, list filters and match preferences. Agent selections and filters save automatically on this device for the current account. The browser uses saved preferences for scores and filters for the visible list. Scans and detail lookups run across all seniority levels, roles, stacks and work modes within the Philippine developer search. The API keeps personal preferences out of scan requests. Use **Apply preferences** to copy preferences into filters. A job needs any match within each active group, with exclusions taking priority. **Clear filters** restores the full list.
+**Settings** has a single match preference, **Preferred** under **Technologies**. Save this list to update scores across your account. Agent selections and list filters save automatically on this device. **Filter by preferred technologies** copies the saved list into the technology filter. A job needs any match within each active filter group. **Clear filters** restores the full list. Filters and preferences never narrow a scan or its detail lookups.
 
 ## One scan
 
@@ -44,13 +44,13 @@ Automatic scans send HTML from up to five regular files modified in the last 24 
 
 ## Match percentage
 
-Open the job details and tap the percentage to see how its details match your current preferences. Editing preferences updates the score immediately, including on older jobs. Each configured category carries equal weight.
+The API calculates the percentage when it returns jobs. Each distinct technology detected on a job counts once. Divide the number on your preferred list by the number on the job and round to the nearest whole percent. With no detected technologies or no preferences the score is 0%. A technology outside your list earns no credit. Role, seniority, location and work mode have no weight.
 
-- A matching role, seniority and location with work mode each earn full credit for their category.
-- The stack earns the fraction of preferred technologies found in the saved skills, title or summary. The extractor records known technologies and explicitly listed skills independently of your preferences. Two of four earns half credit.
-- An excluded level or technology earns zero for that category. Unconfirmed details earn no points. With no preferences the card shows 0% and prompts you to set preferences.
+For example, if a role lists React, TypeScript and Docker, preferring the first two gives 67%. Open job details and select **+ Docker** to save Docker to your preferences. The job rises to 100% and the other jobs update with it. Remove a preference in Settings. Tap the percentage in the job details to see the counts.
 
-The percentage measures confirmed fit. Scan eligibility also considers the source and date window. Manual decisions and scan verdicts stay independent of the score.
+FastAPI extracts technology names from the title and captured description independently of preferences. The [technology catalog](../../packages/job-technologies/catalog.json) maps aliases such as K8s and Kubernetes to one technology. Scans also retain custom technology names from labeled lists. Saving preferences reuses the stored tags. Older listings gain newly recognized tags when scanned again.
+
+Only a manual decision in **Review scan** can reject a job. The migration moves earlier automatic rejections to **Potential** and preserves manual verdicts. A low percentage never hides a job. The feed still applies its source, date and applicant location rules.
 
 ## Pair a computer
 

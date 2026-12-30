@@ -24,12 +24,11 @@ export function JobSection({
 
   return (
     <ul className="grid min-w-0 gap-2">
-      {jobRows(jobs, config, order).map(({ job, percent, date }) => (
+      {jobRows(jobs, order).map(({ job, date }) => (
         <li key={job.id} className="min-w-0">
           <JobCard
             config={config}
             job={job}
-            percent={percent}
             date={date}
             isGeneratingResume={generatingJobId === job.id}
             resumeDisabled={isProfileLoading || isPending}

@@ -62,6 +62,9 @@ importers:
       '@prisma/client':
         specifier: ^7.10.1
         version: 7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
+      '@quinchool/job-technologies':
+        specifier: workspace:*
+        version: link:../../packages/job-technologies
       '@quinchool/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -250,6 +253,8 @@ importers:
       wrangler:
         specifier: ^4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
+
+  packages/job-technologies: {}
 
   packages/observability:
     dependencies:

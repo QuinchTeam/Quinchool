@@ -5,6 +5,7 @@
     "target": "ES2023",
     "lib": ["ES2023"],
     "moduleResolution": "NodeNext",
+    "resolveJsonModule": true,
     "outDir": "./dist",
     "rootDir": ".",
     "emitDecoratorMetadata": true,
