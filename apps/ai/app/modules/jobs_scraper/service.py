@@ -9,19 +9,16 @@ from datetime import UTC, datetime
 from app.core.logging import elapsed_ms, log_jobs_scraper
 from app.core.telemetry import annotate, domain_operation, domain_span
 from app.lib.jobs_scraper.rules import (
-    get_job_rejection_reasons,
-    get_job_source_from_url,
     get_source_job_id,
     job_window_start,
     missing_location,
     within_job_window,
 )
-from app.lib.scraping.discovery import JobKey, prepare_documents
+from app.lib.scraping.discovery import JobKey, listing_identity, prepare_documents
 from app.lib.scraping.pages import OnPageSnapshot, read_listing_pages
 from app.modules.jobs_scraper.schemas import (
     DiscoveredJob,
     ExpiredPosting,
-    JobClassification,
     JobExtraction,
     JobScraperConfig,
     JobSourceIssue,
@@ -177,10 +174,7 @@ async def _grade(
         expired_postings = []
         first_day = job_window_start(checked_at)
         skipped = {}
-        for entry in classify_scanned_jobs(
-            result, request.config, checked_at, descriptions
-        ):
-            job = entry[1]
+        for job in classify_scanned_jobs(result, request.config):
             if job.title.casefold() in {"unknown", "n/a", "untitled"}:
                 reason = "missingTitleCount"
             elif not within_job_window(job, checked_at):
@@ -203,7 +197,7 @@ async def _grade(
             ):
                 reason = "unknownLocationCount"
             else:
-                classified.append(_to_scanned_job(entry, descriptions))
+                classified.append(_to_scanned_job(job, descriptions))
                 continue
             skipped.setdefault(job.source, Counter())[reason] += 1
         for source, counts in skipped.items():
@@ -242,52 +236,24 @@ async def _grade(
 def classify_scanned_jobs(
     result: JobExtraction,
     config: JobScraperConfig,
-    scanned_at: datetime,
-    descriptions: dict[str, str] | None = None,
-) -> list[tuple[JobClassification, DiscoveredJob | PotentialJob, list[str]]]:
+) -> list[DiscoveredJob | PotentialJob]:
     # Personal preferences affect ranking, never eligibility.
-    candidates: list[tuple[DiscoveredJob | PotentialJob, JobClassification]] = [
-        *((job, "MATCH") for job in result.jobs),
-        *((job, "POTENTIAL") for job in result.potential_jobs),
-        *((job, "REJECTED") for job in result.rejected_jobs),
-    ]
-    seen: set[str] = set()
-    classified: list[
-        tuple[JobClassification, DiscoveredJob | PotentialJob, list[str]]
-    ] = []
-
-    for job, proposed in candidates:
-        dedupe_key = f"{job.source}:{get_source_job_id(job.url, job.source)}"
-
-        if dedupe_key in seen:
-            continue
-
-        seen.add(dedupe_key)
-        failures = get_job_rejection_reasons(
-            job, config, scanned_at, (descriptions or {}).get(job.url.lower(), "")
-        )
-        classification: JobClassification = (
-            "REJECTED" if proposed == "REJECTED" or failures else proposed
-        )
-        model_reasons = job.review_reasons if isinstance(job, PotentialJob) else []
-        reasons = list(dict.fromkeys([*model_reasons, *failures]))[:6]
-        classified.append((classification, job, reasons))
-
-    return classified
+    jobs: dict[JobKey, DiscoveredJob | PotentialJob] = {}
+    for job in [*result.jobs, *result.potential_jobs]:
+        key = listing_identity(job.url)
+        if key and key[0] == job.source and job.source in config.sources:
+            jobs.setdefault(key, job)
+    return list(jobs.values())
 
 
 def _to_scanned_job(
-    entry: tuple[JobClassification, DiscoveredJob | PotentialJob, list[str]],
+    job: DiscoveredJob | PotentialJob,
     descriptions: dict[str, str],
 ) -> ScannedJob:
-    classification, job, review_reasons = entry
-    # Bad URLs may disagree with the source; keep that source to derive a rejected-job ID.
-    source = get_job_source_from_url(job.url) or job.source
-
     return ScannedJob(
-        classification=classification,
-        source=source,
-        source_job_id=get_source_job_id(job.url, source),
+        classification="POTENTIAL" if isinstance(job, PotentialJob) else "MATCH",
+        source=job.source,
+        source_job_id=get_source_job_id(job.url, job.source),
         employment_type=job.employment_type,
         listing_created_date=job.listing_created_date,
         listing_updated_date=job.listing_updated_date,
@@ -304,14 +270,14 @@ def _to_scanned_job(
         summary=job.summary,
         description=descriptions.get(job.url.lower(), ""),
         matched_skills=job.matched_skills,
-        review_reasons=review_reasons,
+        review_reasons=job.review_reasons if isinstance(job, PotentialJob) else [],
     )
 
 
 def _log_completed(
     request: ScanRequest, result: ScanResult, scan_started_at: float
 ) -> None:
-    counts: dict[str, int] = {"MATCH": 0, "POTENTIAL": 0, "REJECTED": 0}
+    counts: dict[str, int] = {"MATCH": 0, "POTENTIAL": 0}
 
     for job in result.jobs:
         counts[job.classification] += 1

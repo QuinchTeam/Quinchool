@@ -33,12 +33,10 @@ JOB_URL_PREFIXES = {
     "OnlineJobs.ph": "https://www.onlinejobs.ph/jobseekers/job/",
 }
 
-JOB_CLASSIFICATIONS = ("MATCH", "POTENTIAL", "REJECTED")
-
 JobSource = Literal["LinkedIn", "JobStreet", "OnlineJobs.ph"]
 WorkMode = Literal["Remote", "Hybrid", "Onsite"]
 ReviewedWorkMode = Literal["Remote", "Hybrid", "Onsite", "Unclear"]
-JobClassification = Literal["MATCH", "POTENTIAL", "REJECTED"]
+JobClassification = Literal["MATCH", "POTENTIAL"]
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -135,7 +133,6 @@ class JobExtraction(CamelModel):
 
     jobs: list[DiscoveredJob]
     potential_jobs: list[PotentialJob]
-    rejected_jobs: list[PotentialJob]
 
 
 class JobSourceIssue(CamelModel):

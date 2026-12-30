@@ -602,6 +602,9 @@ export class JobsScraperRepository {
           }
           if (!date && !originalTime) missingDateCount++;
           if (existing && !knownDay && incomingDay) recoveredDateCount++;
+          // A checkpoint from an older scanner can still contain a rejection.
+          const classification =
+            job.classification === "MATCH" ? "MATCH" : "POTENTIAL";
           const commonData = {
             isSearchResult,
             employmentType: job.employmentType ?? undefined,
@@ -625,7 +628,13 @@ export class JobsScraperRepository {
             summary: job.summary,
             description: job.description,
             matchedSkills: job.matchedSkills,
-            reviewReasons: job.reviewReasons,
+            reviewReasons:
+              job.classification === "REJECTED"
+                ? job.reviewReasons.filter(
+                    (reason) =>
+                      reason !== "The listing does not describe a coding role.",
+                  )
+                : job.reviewReasons,
             lastSeenAt: scannedAt,
             lastSeenScanId: scanId,
           };
@@ -652,8 +661,8 @@ export class JobsScraperRepository {
             ) {
               commonData.summary = existing.summary;
               if (
-                job.classification === "POTENTIAL" &&
-                existing.classification === job.classification &&
+                classification === "POTENTIAL" &&
+                existing.classification === classification &&
                 (!incomingDay || !!knownDay) &&
                 (!created || !!existing.listingCreatedDate) &&
                 (!updated || !!existing.listingUpdatedDate) &&
@@ -696,7 +705,7 @@ export class JobsScraperRepository {
               userId,
               source: job.source,
               sourceJobId,
-              classification: job.classification,
+              classification,
               ...commonData,
               firstSeenAt: scannedAt,
               firstSeenScanId: scanId,
@@ -720,7 +729,7 @@ export class JobsScraperRepository {
                   }
                 : existing?.isManualClassification
                   ? commonData
-                  : { ...commonData, classification: job.classification },
+                  : { ...commonData, classification },
           });
           savedCount++;
         }

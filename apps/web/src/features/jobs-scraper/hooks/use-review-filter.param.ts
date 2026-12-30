@@ -3,10 +3,10 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 export const REVIEW_FILTERS = [
-  "REJECTED",
+  "ALL",
   "POTENTIAL",
   "MATCH",
-  "ALL",
+  "REJECTED",
 ] as const;
 type ReviewFilter = (typeof REVIEW_FILTERS)[number];
 
@@ -15,13 +15,11 @@ export function useReviewFilter() {
   const router = useRouter();
   const pathname = usePathname();
   const param = useSearchParams().get("verdict")?.toUpperCase();
-  const filter = REVIEW_FILTERS.find((item) => item === param) ?? "REJECTED";
+  const filter = REVIEW_FILTERS.find((item) => item === param) ?? "ALL";
 
   function setFilter(next: ReviewFilter) {
     router.replace(
-      next === "REJECTED"
-        ? pathname
-        : `${pathname}?verdict=${next.toLowerCase()}`,
+      next === "ALL" ? pathname : `${pathname}?verdict=${next.toLowerCase()}`,
       { scroll: false },
     );
   }

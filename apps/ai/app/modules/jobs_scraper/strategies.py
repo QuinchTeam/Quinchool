@@ -179,7 +179,7 @@ async def extract_jobs(
     evidence: list[dict[str, object]] | None = None,
     deadline: float = float("inf"),
 ) -> JobExtraction:
-    output = JobExtraction(jobs=[], potential_jobs=[], rejected_jobs=[])
+    output = JobExtraction(jobs=[], potential_jobs=[])
     unavailable: Exception | None = None
     failed = fallbacks = 0
     annotate(

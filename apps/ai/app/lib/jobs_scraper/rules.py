@@ -9,7 +9,6 @@ from app.modules.jobs_scraper.schemas import (
     JOB_URL_PREFIXES,
     DiscoveredJob,
     JobDocument,
-    JobScraperConfig,
     JobSource,
     ListingFacts,
     PotentialJob,
@@ -51,31 +50,6 @@ def within_job_window(job: DiscoveredJob | PotentialJob, now: datetime) -> bool:
         day = get_today_in_manila(stamp)
     day = day or job.listing_updated_date or job.listing_created_date
     return not day or job_window_start(now) <= day <= get_today_in_manila(now)
-
-
-def get_job_rejection_reasons(
-    job: DiscoveredJob | PotentialJob,
-    config: JobScraperConfig,
-    now: datetime,
-    description: str = "",
-) -> list[str]:
-    reasons: list[str] = []
-
-    if get_job_source_from_url(job.url) != job.source or not job.url.startswith(
-        JOB_URL_PREFIXES[job.source]
-    ):
-        reasons.append(f"The URL is not a {job.source} job listing.")
-
-    if job.source not in config.sources:
-        reasons.append(f"{job.source} is not one of your enabled sources.")
-
-    if not within_job_window(job, now):
-        reasons.append("The listing is outside the last seven days.")
-
-    if not is_developer_job(job.title, f"{job.summary} {description}"):
-        reasons.append("The listing does not describe a coding role.")
-
-    return reasons
 
 
 _CODING_ROLE = re.compile(

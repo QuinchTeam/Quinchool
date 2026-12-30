@@ -37,7 +37,7 @@ export function JobsScraperHeader() {
       >
         <AppIcon icon={ListChecksIcon} />
         Review scan
-        {state ? ` (${state.classificationCounts.REJECTED})` : ""}
+        {state ? ` (${state.savedJobCount})` : ""}
       </Button>
       <Button
         variant="outline"

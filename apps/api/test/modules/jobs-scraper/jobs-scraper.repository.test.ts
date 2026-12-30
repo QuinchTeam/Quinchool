@@ -184,6 +184,55 @@ test("persistence reports reasons for listings filtered from a scan", async () =
   assert.equal(writes.length, 4);
 });
 
+test("only a manual decision can leave a saved job rejected", async () => {
+  const writes: Array<{
+    create: { classification: string; reviewReasons: string[] };
+    update: { classification?: string };
+  }> = [];
+  const now = new Date();
+  const transaction = {
+    jobScraperConfig: { updateMany: async () => ({ count: 1 }) },
+    scrapedJob: {
+      findUnique: async () =>
+        writes.length
+          ? {
+              firstSeenAt: now,
+              isManualClassification: true,
+              classification: "REJECTED",
+            }
+          : null,
+      upsert: async (args: (typeof writes)[number]) => writes.push(args),
+    },
+  };
+  const repository = new JobsScraperRepository({
+    $transaction: async (run: (tx: typeof transaction) => unknown) =>
+      run(transaction),
+  } as unknown as PrismaService);
+  await repository.persistScan(
+    "user-id",
+    "scan-id",
+    now,
+    [
+      job({
+        classification: "REJECTED",
+        reviewReasons: [
+          "The listing does not describe a coding role.",
+          "Check the original listing before applying.",
+        ],
+      }),
+      job({ url: "https://www.linkedin.com/jobs/view/123457" }),
+    ],
+    [],
+    "lease-id",
+  );
+  assert.equal(writes[0].create.classification, "POTENTIAL");
+  assert.deepEqual(writes[0].create.reviewReasons, [
+    "Check the original listing before applying.",
+  ]);
+  assert.equal(writes[0].update.classification, "POTENTIAL");
+  assert.equal(writes[1].update.classification, undefined);
+});
+
 test("a sparse repeated search preserves its saved summary and exact posting label", async () => {
   const now = new Date();
   const existing = {

@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 
-from app.lib.jobs_scraper.rules import get_job_rejection_reasons, infer_posted_at
+from app.lib.jobs_scraper.rules import infer_posted_at
 from app.lib.scraping.discovery import normalize_job_url
 from app.main import app
 from app.modules.jobs_scraper.schemas import (
@@ -299,31 +299,13 @@ class JobsScraperTest(IsolatedAsyncioTestCase):
         )
 
     def test_grades_and_normalizes_jobs(self) -> None:
-        self.assertEqual(get_job_rejection_reasons(self.job, self.config, self.now), [])
-        java_job = self.job.model_copy(
-            update={
-                "title": "Senior Backend Engineer",
-                "work_mode": "Onsite",
-                "level": "Senior",
-                "summary": "Requires Java.",
-            }
+        invalid = self.job.model_copy(update={"url": "https://example.com/jobs/view/5"})
+        result = JobExtraction(jobs=[self.job, self.job, invalid], potential_jobs=[])
+        self.assertEqual(classify_scanned_jobs(result, self.config), [self.job])
+        self.assertEqual(
+            classify_scanned_jobs(result, JobScraperConfig(sources=["JobStreet"])),
+            [],
         )
-        config = JobScraperConfig.model_validate(
-            {
-                "sources": self.config.sources,
-                "excludedTechnologies": ["Java"],
-                "requiredTechnologies": ["React"],
-                "includedLevels": ["Junior"],
-                "excludedLevels": ["Senior"],
-            }
-        )
-        self.assertEqual(get_job_rejection_reasons(java_job, config, self.now), [])
-        classified = classify_scanned_jobs(
-            JobExtraction(jobs=[self.job], potential_jobs=[], rejected_jobs=[]),
-            self.config,
-            self.now,
-        )
-        self.assertEqual(classified[0][0], "MATCH")
         self.assertEqual(
             normalize_job_url(
                 "https://www.linkedin.com/jobs/view/123?trackingId=abc",
@@ -331,6 +313,25 @@ class JobsScraperTest(IsolatedAsyncioTestCase):
             ),
             "https://www.linkedin.com/jobs/view/123",
         )
+
+    async def test_unrecognized_title_stays_available_for_manual_review(self) -> None:
+        request = ScanRequest(
+            discovery="automatic",
+            config=self.config,
+            listings=[
+                Listing(
+                    url=self.job.url,
+                    content="Title: Technical Lead\nLocation: Mandaluyong\nJava and Kafka",
+                )
+            ],
+        )
+        with patch(
+            "app.modules.jobs_scraper.service.read_listing_pages", return_value=({}, [])
+        ):
+            result = await scan_jobs(request, self.now)
+        self.assertEqual([job.classification for job in result.jobs], ["POTENTIAL"])
+        self.assertEqual(result.jobs[0].matched_skills, ["Java", "Kafka"])
+        self.assertNotIn("coding role", " ".join(result.jobs[0].review_reasons))
 
     def test_infers_posted_at_from_relative_label(self) -> None:
         def classify(posted_text: str) -> str | None:
