@@ -8,8 +8,8 @@ import { Button } from "@/shared/components/ui/button";
 import { useTransactions } from "@/features/finance-tracker/hooks/use-transactions.query";
 import { useFinanceTrackerStore } from "@/features/finance-tracker/store/use-finance-tracker.store";
 import { ErrorState } from "@/shared/components/feedback/error-state";
+import { ListPagination } from "@/shared/components/layout/list-pagination";
 import { HistoryFilters } from "./transactions/history-filters";
-import { HistoryPagination } from "./transactions/history-pagination";
 import { TransactionDialog } from "./transactions/transaction-dialog";
 import { TransactionsLoading } from "./shared/finance-loading";
 import { TransactionList } from "./transactions/transaction-list";
@@ -55,7 +55,8 @@ export function TransactionHistory() {
         )}
       </section>
       {data && data.total > 0 && (
-        <HistoryPagination
+        <ListPagination
+          noun="transaction"
           page={data.page}
           pageSize={data.pageSize}
           total={data.total}

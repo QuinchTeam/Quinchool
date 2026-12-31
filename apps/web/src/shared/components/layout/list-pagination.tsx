@@ -10,29 +10,31 @@ import {
   PaginationEllipsis,
   PaginationItem,
 } from "@/shared/components/ui/pagination";
-import { pageItems } from "@/features/finance-tracker/utils/pagination.pure";
+import { pageItems } from "@/shared/utils/pagination.pure";
 
 const count = new Intl.NumberFormat("en-PH");
 
-export function HistoryPagination({
+export function ListPagination({
+  noun,
   page,
   pageSize,
   total,
   pageCount,
-  busy,
+  busy = false,
   onPage,
 }: {
+  noun: string;
   page: number;
   pageSize: number;
   total: number;
   pageCount: number;
-  busy: boolean;
+  busy?: boolean;
   onPage: (page: number) => void;
 }) {
   const first = (page - 1) * pageSize + 1;
   const last = Math.min(page * pageSize, total);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+    <div className="@container flex flex-wrap items-center justify-between gap-3 border-t pt-4">
       <p className="text-sm text-muted-foreground" aria-live="polite">
         Showing{" "}
         <span className="font-medium text-foreground tabular-nums">
@@ -42,9 +44,9 @@ export function HistoryPagination({
         <span className="font-medium text-foreground tabular-nums">
           {count.format(total)}
         </span>{" "}
-        {total === 1 ? "transaction" : "transactions"}
+        {total === 1 ? noun : noun + "s"}
       </p>
-      <Pagination aria-label="Transaction pages" className="mx-0 w-auto">
+      <Pagination aria-label={noun + " pages"} className="@md:mr-0 @md:w-auto">
         <PaginationContent>
           <PaginationItem>
             <Button
@@ -54,11 +56,17 @@ export function HistoryPagination({
               aria-label="Go to previous page"
             >
               <AppIcon icon={CaretLeftIcon} />
-              <span className="hidden sm:block">Previous</span>
+              <span className="hidden @xl:block">Previous</span>
             </Button>
           </PaginationItem>
+          <PaginationItem className="px-2 text-sm tabular-nums @md:hidden">
+            Page {page} of {pageCount}
+          </PaginationItem>
           {pageItems(page, pageCount).map((item, i) => (
-            <PaginationItem key={item === "gap" ? `gap-${i}` : item}>
+            <PaginationItem
+              key={item === "gap" ? `gap-${i}` : item}
+              className="hidden @md:block"
+            >
               {item === "gap" ? (
                 <PaginationEllipsis />
               ) : (
@@ -83,7 +91,7 @@ export function HistoryPagination({
               onClick={() => onPage(page + 1)}
               aria-label="Go to next page"
             >
-              <span className="hidden sm:block">Next</span>
+              <span className="hidden @xl:block">Next</span>
               <AppIcon icon={CaretRightIcon} />
             </Button>
           </PaginationItem>

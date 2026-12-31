@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { pageItems } from "../../../../../src/features/finance-tracker/utils/pagination.pure.ts";
+import { pageItems } from "@/shared/utils/pagination.pure";
 
 test("page items keep first, last and neighbours, collapsing larger gaps", () => {
   assert.deepEqual(pageItems(1, 1), [1]);
