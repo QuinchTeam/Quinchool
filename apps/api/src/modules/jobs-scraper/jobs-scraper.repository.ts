@@ -214,7 +214,7 @@ export class JobsScraperRepository {
           { postedAt: { sort: "desc", nulls: "last" } },
           { firstSeenAt: "desc" },
         ],
-        take: 300,
+        take: 1000,
         omit: { description: true },
       }),
       this.prisma.scrapedJob.groupBy({

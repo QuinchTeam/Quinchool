@@ -4,7 +4,12 @@ import { BriefcaseIcon } from "@phosphor-icons/react/dist/ssr/Briefcase";
 import Link from "next/link";
 import { EmptyState } from "@/shared/components/feedback/empty-state";
 import { Button } from "@/shared/components/ui/button";
-import { emptyFilters, type ListFilters } from "../matching/criteria";
+import { useJobPage } from "../hooks/use-job-page.param";
+import {
+  emptyFilters,
+  type JobListFilters,
+  type ListFilters,
+} from "../matching/criteria";
 import { filterJobs } from "../matching/job-list.pure";
 import type { JobScraperState } from "../types/jobs";
 import { formatDateTime } from "../utils/dates";
@@ -20,6 +25,12 @@ export function JobResults({
   const { total, matching, visible: jobs } = filterJobs(state.jobs, filters);
   const recent = jobs.filter((job) => job.isNew).length;
   const filtered = jobs.length !== total;
+  const [, setPage] = useJobPage();
+
+  function changeFilters(next: JobListFilters) {
+    setFilters(next);
+    setPage(1);
+  }
 
   return (
     <div className="grid min-w-0 gap-3">
@@ -27,7 +38,7 @@ export function JobResults({
         <JobFilterBar
           jobs={matching}
           filters={filters}
-          setFilters={setFilters}
+          setFilters={changeFilters}
         />
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -65,7 +76,7 @@ export function JobResults({
               : "Clear filters to see all " + total + " saved jobs."
           }
           action={
-            <Button size="sm" onClick={() => setFilters(emptyFilters)}>
+            <Button size="sm" onClick={() => changeFilters(emptyFilters)}>
               Clear filters
             </Button>
           }

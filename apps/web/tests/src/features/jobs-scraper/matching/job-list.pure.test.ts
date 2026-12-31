@@ -3,6 +3,7 @@ import { test } from "vite-plus/test";
 import { emptyFilters } from "@/features/jobs-scraper/matching/criteria";
 import {
   filterJobs,
+  jobPage,
   jobRows,
   toggleSource,
 } from "@/features/jobs-scraper/matching/job-list.pure";
@@ -105,6 +106,24 @@ test("highest match uses the displayed score and latest breaks ties only when ac
     jobRows(visible).map(({ job }) => job.id),
     ["partial", "older", "newer"],
   );
+});
+
+test("pages split the sorted list by 100 and clamp a page past the end", () => {
+  const jobs = Array.from({ length: 205 }, (_, i) =>
+    job(String(i), { matchPercent: i }),
+  );
+  const ids = (requested: number) =>
+    jobPage(jobs, { highestMatch: true }, requested).rows.map(
+      ({ job }) => job.id,
+    );
+  assert.equal(ids(1).length, 100);
+  assert.equal(ids(1)[0], "204");
+  assert.equal(ids(2)[0], "104");
+  assert.deepEqual(ids(3), ["4", "3", "2", "1", "0"]);
+  assert.deepEqual(ids(9), ids(3));
+  const { page, pageCount } = jobPage(jobs, undefined, 9);
+  assert.deepEqual([page, pageCount], [3, 3]);
+  assert.deepEqual(jobPage([], undefined, 1).rows, []);
 });
 
 test("latest uses the row date, comparing date-only values at Manila midnight", () => {

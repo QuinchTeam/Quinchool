@@ -1,4 +1,4 @@
-import { JOB_SOURCES } from "../constants/jobs";
+import { JOB_SOURCES, JOBS_PER_PAGE } from "../constants/jobs";
 import type { SavedJob } from "../types/jobs";
 import type { JobListFilters, JobOrder } from "./criteria";
 import { matchesFilters } from "./job-match.pure";
@@ -54,4 +54,19 @@ export function jobRows(
     );
   }
   return rows;
+}
+
+export function jobPage(
+  jobs: SavedJob[],
+  order: JobOrder | undefined,
+  requested: number,
+) {
+  const pageCount = Math.ceil(jobs.length / JOBS_PER_PAGE);
+  const page = Math.min(requested, pageCount);
+  const end = page * JOBS_PER_PAGE;
+  return {
+    page,
+    pageCount,
+    rows: jobRows(jobs, order).slice(end - JOBS_PER_PAGE, end),
+  };
 }
